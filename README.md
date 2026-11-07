@@ -10,10 +10,10 @@ Requirement: **Java 17 or later** (JRE or JDK).
 
 * **Windows:** double-click `LudoElephant.jar`, or double-click `run.bat`.
 * **macOS / Linux:** run `./run.sh`, or `java -jar LudoElephant.jar` from this folder.
-* git clone -b habib https://github.com/Israaawad3/Elephant-Ludo-Project.git
+
+git clone -b habib https://github.com/Israaawad3/Elephant-Ludo-Project.git
 cd Elephant-Ludo-Project
 java -jar LudoElephant.jar
-
 Keep `LudoElephant.jar` and the `data` folder together. The game reads and writes:
 
 | File in `data/` | Content |
