@@ -1,2 +1,79 @@
-# Ludo-Project
-Ludo Educational Game - Software Engineering Project
+# Ludo – Educational Edition (Group Elephant)
+
+A Java desktop version of our Ludo prototype: 2–4 players, three difficulty levels with their own boards,
+Boost / UltraBoost dice, Double Blocks, question squares (software-engineering questions) and surprise squares,
+game history saved to the course CSV file, and a password-protected question bank.
+
+## Run the game (no programming tools needed)
+
+Requirement: **Java 17 or later** (JRE or JDK).
+
+* **Windows:** double-click `LudoElephant.jar`, or double-click `run.bat`.
+* **macOS / Linux:** run `./run.sh`, or `java -jar LudoElephant.jar` from this folder.
+
+Keep `LudoElephant.jar` and the `data` folder together. The game reads and writes:
+
+| File in `data/` | Content |
+|---|---|
+| `History-DataBase_Tempalte - Game.csv` | The game history: the CSV file published on the course website, used **unchanged** (same 8 columns). Every finished game appends one row. |
+| `questions.dat` | The question bank, **encrypted** (AES-GCM) so the answers cannot be read from the file. Created on the first run from the 33 default questions. |
+| `admin.dat` | Only a **salted SHA-256 hash** of the administrator password. Created on the first run. |
+
+Administrator login: **admin / ludo2026** (can be changed in Question management → Change password).
+After 3 wrong logins, login is blocked for 60 seconds.
+
+## Open, run and build in VS Code
+
+1. Install a **JDK 17+** and the VS Code **Extension Pack for Java**.
+2. *File → Open Folder…* and choose this folder (`LudoElephant`).
+3. Run: open the *Run and Debug* view and start **Run Ludo (Controller.Main)** – or open `src/Controller/Main.java` and press *Run*.
+4. Build a new runnable JAR: *Terminal → Run Task… → Build runnable JAR* (or run `build.bat` / `./build.sh`).
+   The script compiles `src`, copies `resources` and creates `LudoElephant.jar` in this folder.
+
+## Project structure (MVC)
+
+```
+LudoElephant/
+├── LudoElephant.jar          runnable JAR (java -jar LudoElephant.jar)
+├── data/                     history CSV (course template), questions.dat, admin.dat
+├── src/
+│   ├── Model/                game state and rules, board factory, questions, CSV history, admin account
+│   ├── View/                 Swing screens, board drawing, dialogs and the Elephant look
+│   └── Controller/           Main, AppController (navigation) and GameController (turn flow)
+├── resources/                artwork, fonts (OFL), default questions
+├── test/                     automated tests (EngineTest, GuiPlayTest)
+├── build.bat / build.sh      build the JAR
+├── run.bat / run.sh          start the game
+└── .vscode/                  run configuration and build tasks for VS Code
+```
+
+* **Model** – `Game` (state, legal moves, captures, Double Blocks), `Board` + `BoardFactory` (Easy 15×15, Medium 17×17, Hard 19×19 boards, random special squares), `Player`, `Move`, `Difficulty`, `Animal`, `Surprise`, `Question` + `QuestionBank`, `HistoryRecord` + `HistoryRepository`, `AdminAccount`.
+* **View** – `MainFrame` and one panel per screen (`HomePanel`, `SetupPanel`, `GamePanel`, `ResultsPanel`, `HistoryPanel`, `RulesPanel`, `LoginPanel`, `QuestionsPanel`, `QuestionFormPanel`), `BoardView`, `PlayerCard`, `DieView`, `GameDialogs`, `Theme`, `Widgets`, `Icons`, `Modal` (in-window cards), `Doodles` (background drawings).
+* **Controller** – `Main` (entry point), `AppController` (navigation, setup, admin session), `GameController` (rolling, moving, questions, surprises, extra turns, end of game), `GameUI` (what the game flow asks from the view).
+
+### Design patterns
+* **Observer** – the view registers a `GameListener` on `Game`; every change of the model repaints the board and the side panel.
+* **Singleton** – `AppController.get()` is the single application controller.
+* **Factory Method** – `BoardFactory.create(difficulty, random)` builds the board of each level.
+* **Strategy (interface)** – `GameController` talks to the view only through `GameUI`, so the same game flow runs with the Swing dialogs or with the automated test player.
+
+## Interface notes
+* Questions, surprises and confirmations open as **cards inside the window** (the game is dimmed behind them), so they are always centered and never hidden behind other windows.
+* Screens are centered in the window and adapt to its size. The board scales to the free space and always fits the visible area; the minimum window size is 1100 × 700 (on smaller screens the window shrinks to fit).
+* Text widths are corrected at start-up for the screen's resolution, so the layout looks the same on Windows, macOS and Linux.
+* Decorative background drawings (stars, mountain, lightning) are painted by `View/Doodles.java`; the animals peeking into the question card are in `resources/art`.
+
+## Game rules implemented
+Same rules as the HTML prototype and the SRS: entering on a 6 (multiplier forfeited), clockwise movement, arrows to the inner tracks and the home path,
+home path by the regular die only, exact finish, captures (safe: ★, #, home path, surprise), Double Blocks in both directions
+(another piece must move if it can; otherwise the piece stops in front of the block), the rule of 6 and the third 6,
+steps = regular × (N − 1) for Boost (1–3) and UltraBoost (1–6), questions ±1/2/3 by level (no repetition until a level’s pool is used),
+the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and end of game when all players but one have finished.
+
+## Tests
+`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 29 automated checks of the rules and full games on all three levels,
+written to a temporary copy of the history file. `GuiPlayTest` plays full games through the real window.
+
+## Notes
+* Built and tested with OpenJDK 17 (`javac --release 17`); runs on Java 17 and later.
+* Fonts: Karantina and Poppins, SIL Open Font License (see `resources/fonts`).

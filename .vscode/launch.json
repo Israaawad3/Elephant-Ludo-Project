@@ -1,0 +1,12 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "Run Ludo (Controller.Main)",
+      "request": "launch",
+      "mainClass": "Controller.Main",
+      "cwd": "${workspaceFolder}"
+    }
+  ]
+}

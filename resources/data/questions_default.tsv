@@ -1,0 +1,33 @@
+1	easy	Agile	In Agile development, working software is delivered in…	Short iterations	One final release only	Yearly phases	No fixed cycle	0
+2	easy	Scrum	Who removes impediments for the Scrum team?	Product Owner	Scrum Master	The customer	The tester	1
+3	easy	Scrum	What is a typical Sprint length?	6 months	1 day	1–4 weeks	Unlimited	2
+4	easy	MVC	Which MVC part displays information to the user?	Model	View	Controller	None of these	1
+5	easy	MVC	Which MVC part stores the game state?	Model	View	Controller	None of these	0
+6	easy	SRS	What does SRS stand for?	System Release Schedule	Software Review Summary	Source Repository Setup	Software Requirements Specification	3
+7	easy	QA	What does a unit test check?	A single unit of code in isolation	The whole system with real users	Network speed	Screen colors	0
+8	easy	Design Patterns	Which pattern ensures that a class has only one instance?	Observer	Factory Method	Singleton	Adapter	2
+9	easy	Agile	A user story describes a requirement from the point of view of…	The compiler	The user	The database	The server	1
+10	easy	QA	A defect found before release is usually…	Cheaper to fix than after release	More expensive to fix	Impossible to fix	Not worth fixing	0
+11	easy	Scrum	What is the Product Backlog?	A list of bugs only	The team vacation plan	An ordered list of everything the product needs	The final test report	2
+12	medium	Scrum	Who orders (prioritizes) the Product Backlog?	Scrum Master	Product Owner	Developers	Stakeholders	1
+13	medium	Scrum	Which event inspects the Increment with stakeholders at the end of a Sprint?	Sprint Review	Sprint Retrospective	Daily Scrum	Sprint Planning	0
+14	medium	SRS	Which IEEE standard is the recommended practice for an SRS?	IEEE 1058	IEEE 754	IEEE 830	ISO 9001	2
+15	medium	SRS	"The system shall display the main menu within 5 seconds" is a…	Functional requirement	Non-functional requirement	Design pattern	Test case	1
+16	medium	MVC	Which MVC part receives user input and updates the Model?	View	Model	Controller	Database	2
+17	medium	Design Patterns	Which pattern creates objects without naming their exact class?	Factory Method	Observer	Adapter	Singleton	0
+18	medium	Design Patterns	Which pattern lets two incompatible interfaces work together?	Strategy	Adapter	Builder	Observer	1
+19	medium	QA	Verification answers the question…	"Are we building the right product?"	"How much will it cost?"	"Are we building the product right?"	"Who wrote the code?"	2
+20	medium	QA	Black-box testing is based on…	The specification of the behavior	The internal code structure	The compiler settings	The database indexes	0
+21	medium	Agile	Which statement comes from the Agile Manifesto?	Processes over individuals	Responding to change over following a plan	Documentation over working software	Contracts over collaboration	1
+22	medium	Scrum	What is the main purpose of the Daily Scrum?	Approve the budget	Release the product	Write the SRS	Plan the next 24 hours toward the Sprint Goal	3
+23	hard	Design Patterns	In which pattern does an object automatically notify all of its dependents when its state changes?	Strategy	Observer	Builder	Facade	1
+24	hard	Design Patterns	Which pattern lets you swap an algorithm at run time?	Strategy	Singleton	Composite	Proxy	0
+25	hard	Design Patterns	Which pattern adds responsibilities to an object dynamically, without subclassing?	Facade	Singleton	Decorator	Factory Method	2
+26	hard	Design Patterns	Which pattern offers one simple interface to a complex subsystem?	Proxy	Facade	Composite	Observer	1
+27	hard	QA	What is the purpose of regression testing?	To measure response time	To check that a change did not break existing behavior	To validate the requirements with the customer	To find spelling mistakes	1
+28	hard	QA	Boundary value analysis concentrates on…	Values at the edges of input ranges	Random input values	Valid values only	Code comments	0
+29	hard	SRS	According to IEEE 830, a good SRS should NOT contain…	Verifiable requirements	Unique requirement IDs	Design and project-management details	Priorities	2
+30	hard	MVC	Why should the Model not depend on the View?	To make the GUI slower	So the rules can be tested and reused without the GUI	Because Java forbids it	To save disk space	1
+31	hard	Agile	Team velocity is used to…	Estimate how much work fits in an iteration	Measure CPU speed	Count defects	Decide salaries	0
+32	hard	Scrum	What happens in a Sprint Retrospective?	The customer accepts the product	The team inspects its own process and plans improvements	The backlog is deleted	The code is deployed	1
+33	hard	QA	Validation answers the question…	"Are we building the product right?"	"Is the code formatted?"	"Are we building the right product?"	"Is the server online?"	2

@@ -1,0 +1,7 @@
+{
+  "java.project.sourcePaths": ["src", "resources"],
+  "java.project.outputPath": "bin",
+  "java.project.referencedLibraries": [],
+  "java.configuration.updateBuildConfiguration": "automatic",
+  "files.encoding": "utf8"
+}

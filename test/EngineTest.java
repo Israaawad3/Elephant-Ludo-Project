@@ -1,0 +1,119 @@
+import Controller.*;
+import Model.*;
+import java.nio.file.*;
+import java.util.*;
+
+/** Automated checks of the game engine (no window). Run: java -cp bin:test-bin EngineTest */
+public class EngineTest {
+    static int pass = 0, fail = 0;
+    static void check(boolean ok, String m) { if (ok) pass++; else fail++; System.out.println((ok ? "PASS " : "FAIL ") + m); }
+
+    static class FakeUI implements GameUI {
+        final Random r = new Random(); int questions, surprises; Boolean answer; // null = random
+        public boolean askQuestion(Question q) { questions++; return answer != null ? answer : r.nextBoolean(); }
+        public void showSurprise(String t, String x) { surprises++; }
+        public Player chooseOpponent(List<Player> o) { return o.get(0); }
+        public int rollForOpponent(Player o) { return 5; }
+        public boolean saveFailed(String e) { return false; }
+        public Integer choosePieceDirectly(Player o, List<Integer> ks) { return ks.get(r.nextInt(ks.size())); }
+    }
+    static Path tmp; static QuestionBank bank; static HistoryRepository repo;
+    static GameController.GameResult last;
+
+    static GameController newGame(Difficulty d, int n, FakeUI ui) {
+        Animal[] an = {Animal.CAT, Animal.BIRD, Animal.RABBIT, Animal.FROG}; List<Player> ps = new ArrayList<>();
+        for (int i = 0; i < n; i++) ps.add(new Player("P" + i, an[i]));
+        Game g = new Game(d, ps, new Random());
+        return new GameController(g, ui, bank, repo, r -> last = r);
+    }
+    static void play(Difficulty d, int n) {
+        FakeUI ui = new FakeUI(); GameController c = newGame(d, n, ui); Game g = c.game(); Random r = new Random(); int rolls = 0;
+        last = null;
+        while (g.phase != Game.Phase.OVER && rolls < 200000) {
+            if (g.phase == Game.Phase.ROLL) { c.roll(null); rolls++; }
+            else if (g.phase == Game.Phase.NO_MOVE) c.afterMove();
+            else if (g.phase == Game.Phase.MOVE) { List<Integer> ks = new ArrayList<>(g.moves.keySet()); c.move(ks.get(r.nextInt(ks.size()))); }
+            else throw new IllegalStateException("phase " + g.phase);
+        }
+        check(last != null && last.real && last.ranked.size() == n && last.saveError == null,
+            d.label + " full game, " + n + " players: rolls=" + rolls + " questions=" + ui.questions + " surprises=" + ui.surprises + " winner=" + (last == null ? "-" : last.ranked.get(0).name));
+    }
+    static Game easy(GameController[] out) { FakeUI ui = new FakeUI(); out[0] = newGame(Difficulty.EASY, 2, ui); Game g = out[0].game(); g.turn = 0; for (Cell c : g.board.cells()) c.special = Cell.Special.NONE; return g; }
+
+    public static void main(String[] a) throws Exception {
+        GameController.FAST = true;
+        tmp = Files.createTempDirectory("ludo");
+        bank = new QuestionBank(tmp.resolve("questions.dat"));
+        Files.copy(Paths.get("data/History-DataBase_Tempalte - Game.csv"), tmp.resolve("h.csv"));
+        repo = new HistoryRepository(tmp.resolve("h.csv"));
+        check(bank.all().size() == 33, "default question bank loaded (" + bank.all().size() + ")");
+        check(!new String(Files.readAllBytes(tmp.resolve("questions.dat"))).contains("Scrum"), "question bank file is encrypted");
+        HistoryRepository.LoadResult lr = repo.load();
+        check(lr.records.size() == 1 && lr.records.get(0).places[0].equals("Mor"), "template CSV row is read");
+
+        // board geometry per level
+        for (Difficulty d : Difficulty.values()) {
+            Board b = BoardFactory.create(d, new Random());
+            int q = (int) b.count(Cell.Special.QUESTION);
+            check(b.size == d.gridSize && b.count(Cell.Special.SAFE) == d.safeSquares && q == 3 * d.questionsPerLevel
+                && b.count(Cell.Special.SURPRISE) == d.surpriseSquares && b.arrowCount() == (d == Difficulty.EASY ? 4 : d == Difficulty.MEDIUM ? 8 : 12),
+                d.label + " board: " + d.gridSize + "x" + d.gridSize + ", route length " + b.routeLength());
+        }
+        GameController[] c = new GameController[1]; Game g;
+        g = easy(c); c[0].roll(new int[]{5}); check(g.phase == Game.Phase.NO_MOVE, "no entry without a 6");
+        g = easy(c); c[0].roll(new int[]{6}); check(g.moves.size() == 4, "a 6 lets castle pieces enter");
+        c[0].move(0); check(g.current().pieces[0] == 0 && g.turn == 0 && g.phase == Game.Phase.ROLL, "piece on start square, same player rolls again");
+        g = easy(c); g.current().pieces[0] = 5; g.current().pieces[1] = 20;
+        for (int i = 0; i < 2; i++) { c[0].roll(new int[]{6}); c[0].move(1); }
+        c[0].roll(new int[]{6}); check(g.turn == 1, "third 6 in a row cancels the turn");
+        g = easy(c); Player p0 = g.players.get(0), p1 = g.players.get(1);
+        int idx = g.board.route(p1.animal).indexOf(g.board.route(p0.animal).get(10));
+        p0.pieces[0] = 7; p1.pieces[0] = idx; c[0].roll(new int[]{3}); c[0].move(0);
+        check(p0.pieces[0] == 10 && p1.pieces[0] == -1, "capture sends the opponent to its castle");
+        g = easy(c); p0 = g.players.get(0); p1 = g.players.get(1); g.board.cell(g.board.route(p0.animal).get(10)).special = Cell.Special.SAFE;
+        p0.pieces[0] = 7; p1.pieces[0] = idx; c[0].roll(new int[]{3}); c[0].move(0);
+        check(p0.pieces[0] == 10 && p1.pieces[0] == idx, "no capture on a safe square");
+        g = easy(c); p0 = g.players.get(0); p1 = g.players.get(1); p0.pieces[0] = 7; p0.pieces[1] = 30; p1.pieces[0] = idx; p1.pieces[1] = idx;
+        c[0].roll(new int[]{5}); check(g.moves.keySet().equals(Set.of(1)), "Double Block: another piece must make the full move");
+        g = easy(c); p0 = g.players.get(0); p1 = g.players.get(1); p0.pieces[0] = 7; p1.pieces[0] = idx; p1.pieces[1] = idx;
+        c[0].roll(new int[]{5}); c[0].move(0); check(p0.pieces[0] == 9, "Double Block: the only option stops in front of it");
+        g = easy(c); g.current().pieces[0] = 54; c[0].roll(new int[]{4}); check(g.phase == Game.Phase.NO_MOVE, "overshooting the finish is not allowed");
+        g = easy(c); g.current().pieces[0] = 54; c[0].roll(new int[]{2}); c[0].move(0); check(g.players.get(0).pieces[0] == 56, "exact roll reaches the finish");
+
+        FakeUI ui = new FakeUI(); c[0] = newGame(Difficulty.MEDIUM, 2, ui); g = c[0].game(); g.turn = 0; for (Cell cl : g.board.cells()) cl.special = Cell.Special.NONE;
+        g.current().pieces[0] = g.finish() - 5; g.current().pieces[1] = 10; c[0].roll(new int[]{2, 3});
+        check(g.moves.get(0).steps == 2 && g.moves.get(1).steps == 4, "home path uses the regular die; shared track 2×(3−1)=4");
+        for (boolean right : new boolean[]{true, false}) {
+            ui = new FakeUI(); ui.answer = right; c[0] = newGame(Difficulty.MEDIUM, 2, ui); g = c[0].game(); g.turn = 0;
+            for (Cell cl : g.board.cells()) cl.special = Cell.Special.NONE;
+            Cell q = g.board.cell(g.board.route(g.current().animal).get(20)); q.special = Cell.Special.QUESTION; q.questionLevel = Difficulty.HARD;
+            g.current().pieces[0] = 17; c[0].roll(new int[]{3, 2}); c[0].move(0);
+            check(g.players.get(0).pieces[0] == (right ? 23 : 17), "hard question " + (right ? "right: +3" : "wrong: −3"));
+        }
+        for (Surprise s : Surprise.values()) {
+            ui = new FakeUI(); c[0] = newGame(Difficulty.MEDIUM, 2, ui); g = c[0].game(); g.turn = 0;
+            for (Cell cl : g.board.cells()) cl.special = Cell.Special.NONE;
+            g.board.cell(g.board.route(g.current().animal).get(20)).special = Cell.Special.SURPRISE;
+            p0 = g.players.get(0); p1 = g.players.get(1); p0.pieces[0] = 17; p1.pieces[0] = 30; c[0].forceSurprise = s;
+            c[0].roll(new int[]{3, 2}); c[0].move(0);
+            boolean ok;
+            switch (s) {
+                case FINISH: ok = p0.pieces[0] == g.finish(); break;
+                case CASTLE: ok = p0.pieces[0] == -1; break;
+                case BACK3: ok = p0.pieces[0] == 17; break;
+                case LOSE: ok = p0.skipNextTurn && g.turn == 1; break;
+                case ULTRA: ok = g.turn == 0 && g.extraUltra && g.phase == Game.Phase.ROLL; break;
+                default: ok = p1.pieces[0] == 27;
+            }
+            check(ok, "surprise: " + s.title);
+        }
+        int before = repo.load().records.size();
+        play(Difficulty.EASY, 2); play(Difficulty.MEDIUM, 3); play(Difficulty.HARD, 4);
+        HistoryRepository.LoadResult after = repo.load();
+        check(after.records.size() == before + 3 && after.invalidRows == 0, "3 games appended to the history CSV (template columns)");
+        System.out.println(Files.readAllLines(tmp.resolve("h.csv")).get(0).equals(HistoryRepository.HEADER) ? "header unchanged" : "HEADER CHANGED");
+        System.out.println(String.join("\n", Files.readAllLines(tmp.resolve("h.csv"))));
+        System.out.println("\n" + pass + " passed, " + fail + " failed");
+        System.exit(fail == 0 ? 0 : 1);
+    }
+}

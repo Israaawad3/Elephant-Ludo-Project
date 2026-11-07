@@ -1,0 +1,7 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "Build runnable JAR (Windows)", "type": "shell", "command": ".\\build.bat", "group": "build", "windows": { "command": ".\\build.bat" } },
+    { "label": "Build runnable JAR (macOS / Linux)", "type": "shell", "command": "./build.sh", "group": "build" }
+  ]
+}

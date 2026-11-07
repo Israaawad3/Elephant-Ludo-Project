@@ -1,0 +1,124 @@
+package Model;
+
+import java.util.*;
+
+/**
+ * The state of one game and the pure board rules (legal moves, captures, Double Blocks).
+ * The turn flow (rolling, moving, questions, surprises) is driven by Controller.GameController.
+ * Observers ({@link GameListener}) are notified when the state changes.
+ */
+public class Game {
+    public enum Phase { ROLL, MOVE, NO_MOVE, CHOOSE, BUSY, OVER }
+
+    public final Difficulty difficulty;
+    public final Board board;
+    public final List<Player> players;
+    public final List<Player> ranking = new ArrayList<>();
+    public final Random random;
+    private final List<String> log = new ArrayList<>();
+    private final List<GameListener> listeners = new ArrayList<>();
+    public final Map<Difficulty, Set<Integer>> usedQuestions = new EnumMap<>(Difficulty.class);
+
+    public int turn;
+    public Phase phase = Phase.ROLL;
+    public Integer roll, boost, steps;          // null = no roll shown
+    public String multiplierName;               // die shown next to the regular die
+    public boolean rolled, ultraRoll, extraUltra, endTurn;
+    public int sixes;
+    public Map<Integer, Move> moves = new LinkedHashMap<>();
+    /** opponent pieces that may be chosen during the "move an opponent" surprise */
+    public Player chooserPlayer; public List<Integer> chooserPieces = new ArrayList<>();
+    public long startMillis, pausedAt;          // pausedAt = 0 when running
+    private String msg = "", lastLogged = null;
+
+    public Game(Difficulty d, List<Player> chosen, Random random) {
+        this.difficulty = d; this.random = random;
+        this.board = BoardFactory.create(d, random);
+        List<Player> ps = new ArrayList<>(chosen);
+        ps.sort(Comparator.comparingInt(p -> p.animal.boardIndex()));      // FR-SET-06: clockwise by castle
+        this.players = Collections.unmodifiableList(ps);
+        this.turn = random.nextInt(ps.size());                              // FR-SET-06: random first player
+        for (Difficulty l : Difficulty.values()) usedQuestions.put(l, new HashSet<>());
+        this.startMillis = System.currentTimeMillis();
+        say(current().name + " was chosen at random to start. Press \"Roll dice\".");
+    }
+
+    /* ---------- observer ---------- */
+    public void addListener(GameListener l) { listeners.add(l); }
+    public void removeListener(GameListener l) { listeners.remove(l); }
+    public void fire() { for (GameListener l : new ArrayList<>(listeners)) l.gameChanged(this); }
+
+    /* ---------- messages and move log ---------- */
+    public String message() { return msg; }
+    /** Sets the status message; every new message is added to the move log (newest first). */
+    public void say(String text) {
+        msg = text;
+        if (!text.equals(lastLogged)) { log.add(0, text); lastLogged = text; }
+        fire();
+    }
+    /** Adds text to the current message without a new log entry (it is logged with the next message). */
+    public void appendMessage(String text) { msg = msg + text; }
+    public List<String> log() { return Collections.unmodifiableList(log); }
+
+    /* ---------- queries ---------- */
+    public Player current() { return players.get(turn); }
+    public int finish() { return board.finishIndex(); }
+    public boolean inHome(int pos) { return pos >= finish() - 5; }            // 5 home-path squares + finish
+    public String keyOf(Player p, int pos) { return pos < 0 ? null : board.route(p.animal).get(pos); }
+    public int finishedCount(Player p) { int n = 0; for (int x : p.pieces) if (x == finish()) n++; return n; }
+    public boolean finishedAll(Player p) { return finishedCount(p) == 4; }
+    public long elapsedMillis() { return (pausedAt != 0 ? pausedAt : System.currentTimeMillis()) - startMillis; }
+
+    /** All pieces on a square (not castle). Each entry: {playerIndex, piece}. */
+    public List<int[]> piecesAt(String key) {
+        List<int[]> res = new ArrayList<>();
+        for (int i = 0; i < players.size(); i++) { Player p = players.get(i);
+            for (int k = 0; k < 4; k++) if (p.pieces[k] >= 0 && key.equals(keyOf(p, p.pieces[k]))) res.add(new int[]{i, k}); }
+        return res;
+    }
+    /** Safe squares: star, start, home path, surprise and the finish (question squares are not safe). */
+    public boolean isSafe(String key) {
+        if (Board.isFinishKey(key)) return true;
+        Cell c = board.cell(key);
+        return c.kind == Cell.Kind.HOME || c.startOwner != null || c.special == Cell.Special.SAFE || c.special == Cell.Special.SURPRISE;
+    }
+    /** True if an opponent of {@code a} has a Double Block (2+ pieces) on the square. */
+    public boolean opponentBlock(String key, Animal a) {
+        if (key == null || Board.isFinishKey(key)) return false;
+        Map<Animal, Integer> n = new EnumMap<>(Animal.class);
+        for (int[] o : piecesAt(key)) n.merge(players.get(o[0]).animal, 1, Integer::sum);
+        for (Map.Entry<Animal, Integer> e : n.entrySet()) if (e.getKey() != a && e.getValue() >= 2) return true;
+        return false;
+    }
+
+    /** Legal moves for the current roll (FR-MOV-01…10). A piece blocked by a Double Block may move only if no other piece can make the full move. */
+    public List<Move> legalMoves() {
+        Player p = current(); List<Move> full = new ArrayList<>(), part = new ArrayList<>();
+        for (int k = 0; k < 4; k++) {
+            int pos = p.pieces[k];
+            if (pos == finish()) continue;
+            if (pos < 0) { if (roll == 6 && !opponentBlock(keyOf(p, 0), p.animal)) full.add(new Move(k, true, 0, 0, false)); continue; }
+            int s = inHome(pos) ? roll : steps;                                  // home path: regular die only
+            if (s <= 0) continue;
+            int target = pos + s; if (target > finish()) continue;                // exact finish
+            int stop = target;
+            for (int i = pos + 1; i <= target; i++) if (opponentBlock(keyOf(p, i), p.animal)) { stop = i - 1; break; }
+            if (stop == target) full.add(new Move(k, false, s, target, false));
+            else if (stop > pos) part.add(new Move(k, false, s, stop, true));
+        }
+        return full.isEmpty() ? part : full;
+    }
+
+    /** Capture: a piece landing on an unsafe square with exactly one opponent piece sends it to its castle. Returns the captured owner or null. */
+    public Player capture(Player p, int k) {
+        String key = keyOf(p, p.pieces[k]);
+        if (key == null || isSafe(key)) return null;
+        List<int[]> opp = new ArrayList<>();
+        for (int[] o : piecesAt(key)) if (players.get(o[0]) != p) opp.add(o);
+        if (opp.size() == 1) { Player q = players.get(opp.get(0)[0]); q.pieces[opp.get(0)[1]] = -1; return q; }
+        return null;
+    }
+
+    /** Score used to rank players who did not finish (sum of their positions). */
+    public int progress(Player p) { int s = 0; for (int x : p.pieces) s += Math.max(0, x); return s; }
+}
