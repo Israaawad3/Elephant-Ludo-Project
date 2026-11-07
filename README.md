@@ -14,6 +14,7 @@ Requirement: **Java 17 or later** (JRE or JDK).
 git clone -b habib https://github.com/Israaawad3/Elephant-Ludo-Project.git
 cd Elephant-Ludo-Project
 java -jar LudoElephant.jar
+
 Keep `LudoElephant.jar` and the `data` folder together. The game reads and writes:
 
 | File in `data/` | Content |
