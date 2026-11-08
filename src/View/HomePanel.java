@@ -28,6 +28,7 @@ public class HomePanel extends JPanel implements MainFrame.Screen {
         }
     }
 
+    /** Builds the main menu: New game, Game history, Game rules, Question management, Exit (FR-MNU-01). */
     public HomePanel(AppController app) {
         setOpaque(false);
         setLayout(new GridBagLayout());

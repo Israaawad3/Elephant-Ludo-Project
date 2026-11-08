@@ -42,6 +42,14 @@ public class Modal {
         double rot;
     }
 
+    /**
+     * Prepares a card; add the content to {@link #body}, then call {@link #open(int)}.
+     *
+     * @param owner the game window (a {@link MainFrame})
+     * @param scrapTitle title on the scrap over the top-left corner, or null for no title
+     * @param scrapColor color of the scrap
+     * @param scrapSize font size of the title
+     */
     public Modal(Window owner, String scrapTitle, Color scrapColor, float scrapSize) {
         this.frame = (MainFrame) owner;
         paper.setLayout(new BorderLayout());
@@ -55,6 +63,7 @@ public class Modal {
         overlay.add(card);
     }
 
+    /** A card with a pink title in the standard size. */
     public Modal(Window owner, String scrapTitle) {
         this(owner, scrapTitle, Theme.PINK, 44);
     }
@@ -97,6 +106,12 @@ public class Modal {
         return this;
     }
 
+    /**
+     * Shows the card and <b>blocks until {@link #dispose()} is called</b> (by one of its buttons), like a modal
+     * dialog. The window keeps repainting meanwhile. Must be called on the Swing event thread.
+     *
+     * @param width minimum card width in pixels
+     */
     public void open(int width) {
         minWidth = width;
         if (closed) return;
@@ -124,10 +139,12 @@ public class Modal {
         overlay.repaint();
     }
 
+    /** Does nothing: the card is always centered. Kept so code written for JDialog still works. */
     public void setLocationRelativeTo(Component c) {
         /* the card is always centered */
     }
 
+    /** Hides the card and lets {@link #open(int)} return. Calling it again has no effect. */
     public void dispose() {
         if (closed) return;
         closed = true;
@@ -158,6 +175,14 @@ public class Modal {
         return g instanceof Overlay && g.isVisible() ? (Container) g : null;
     }
 
+    /**
+     * A left-aligned text block for a card that wraps at the given width.
+     *
+     * @param html the text (HTML tags allowed; escape user text first)
+     * @param f font
+     * @param c color
+     * @param width wrap width in CSS pixels (converted with {@link Theme#css})
+     */
     public static JLabel text(String html, Font f, Color c, int width) {
         JLabel l =
                 new JLabel(
@@ -176,10 +201,13 @@ public class Modal {
     private class CardLayout2 implements LayoutManager {
         static final int OVERLAP = 14;
 
+        @Override
         public void addLayoutComponent(String n, Component c) {}
 
+        @Override
         public void removeLayoutComponent(Component c) {}
 
+        @Override
         public Dimension preferredLayoutSize(Container p) {
             Dimension pp = paper.getPreferredSize();
             int sh = scrap == null ? 0 : scrap.getPreferredSize().height - OVERLAP,
@@ -187,10 +215,12 @@ public class Modal {
             return new Dimension(Math.max(pp.width, sw), pp.height + Math.max(0, sh));
         }
 
+        @Override
         public Dimension minimumLayoutSize(Container p) {
             return preferredLayoutSize(p);
         }
 
+        @Override
         public void layoutContainer(Container p) {
             Dimension pp = paper.getPreferredSize();
             int off = scrap == null ? 0 : Math.max(0, scrap.getPreferredSize().height - OVERLAP);

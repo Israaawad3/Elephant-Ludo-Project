@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.*;
 public class GameDialogs implements GameUI {
     private final MainFrame frame;
 
+    /** @param f the window the cards are shown in */
     public GameDialogs(MainFrame f) {
         frame = f;
     }
@@ -432,6 +433,12 @@ public class GameDialogs implements GameUI {
         return yes.get();
     }
 
+    /**
+     * Shows a message with an OK button and waits until it is closed (OK or Esc).
+     *
+     * @param title card title
+     * @param html the message (HTML allowed)
+     */
     public void info(String title, String html) {
         Modal m = new Modal(frame, title, Theme.PINK, 38);
         m.body.add(Modal.text(html, Theme.body(18), Theme.INK, 520));

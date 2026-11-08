@@ -10,6 +10,10 @@ import java.util.List;
 
 /** Game over: winner portrait, ranking, facts, and Play again / Home / History. */
 public class ResultsPanel extends JPanel implements MainFrame.Screen {
+    /**
+     * @param app for the Play again / Home / History buttons
+     * @param r the finished game: ranking, the saved history record, and the save error if saving failed
+     */
     public ResultsPanel(AppController app, GameController.GameResult r) {
         setOpaque(false);
         setLayout(new GridBagLayout());

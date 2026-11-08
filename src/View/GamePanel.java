@@ -38,6 +38,12 @@ public class GamePanel extends JPanel
     private java.awt.event.ComponentListener viewportWatcher;
     private JViewport watched;
 
+    /**
+     * Builds the game screen and starts listening to the game (Observer) and the clock.
+     *
+     * @param app the application controller (dialogs, navigation)
+     * @param ctl the controller of the running game; buttons and piece clicks go to it
+     */
     public GamePanel(AppController app, GameController ctl) {
         this.app = app;
         this.ctl = ctl;
@@ -312,14 +318,17 @@ public class GamePanel extends JPanel
             this.open = open;
         }
 
+        @Override
         public int getIconWidth() {
             return 14;
         }
 
+        @Override
         public int getIconHeight() {
             return 14;
         }
 
+        @Override
         public void paintIcon(Component c, Graphics g0, int x, int y) {
             Graphics2D g = (Graphics2D) g0.create();
             Theme.quality(g);

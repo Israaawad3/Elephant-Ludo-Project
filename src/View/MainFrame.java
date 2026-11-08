@@ -9,9 +9,10 @@ import java.awt.*;
 public class MainFrame extends JFrame {
     private final AppController app;
 
-    /** Screen markers: top aligned (tables, forms) or filling the whole height (the game). */
+    /** Marker for screens placed at the top of the window instead of centered (tables, forms). */
     public interface TopAligned {}
 
+    /** Marker for screens that fill the whole window height (the game, the question bank). */
     public interface FillHeight {}
 
     /** screens that look better without the background doodles (the game board) */
@@ -32,16 +33,19 @@ public class MainFrame extends JFrame {
 
         public void removeLayoutComponent(Component c) {}
 
+        @Override
         public Dimension preferredLayoutSize(Container p) {
             if (p.getComponentCount() == 0) return new Dimension(0, 0);
             Dimension d = p.getComponent(0).getPreferredSize();
             return new Dimension(d.width + 2 * PAD, d.height + 2 * PAD);
         }
 
+        @Override
         public Dimension minimumLayoutSize(Container p) {
             return preferredLayoutSize(p);
         }
 
+        @Override
         public void layoutContainer(Container p) {
             if (p.getComponentCount() == 0) return;
             Component c = p.getComponent(0);
@@ -64,22 +68,27 @@ public class MainFrame extends JFrame {
             setOpaque(false);
         }
 
+        @Override
         public Dimension getPreferredScrollableViewportSize() {
             return getPreferredSize();
         }
 
+        @Override
         public int getScrollableUnitIncrement(Rectangle r, int o, int d) {
             return 18;
         }
 
+        @Override
         public int getScrollableBlockIncrement(Rectangle r, int o, int d) {
             return 200;
         }
 
+        @Override
         public boolean getScrollableTracksViewportWidth() {
             return true;
         }
 
+        @Override
         public boolean getScrollableTracksViewportHeight() {
             return getParent() != null && getParent().getHeight() >= getPreferredSize().height;
         }
@@ -103,6 +112,10 @@ public class MainFrame extends JFrame {
     private Screen current;
     private final GameDialogs dialogs;
 
+    /**
+     * Creates the window, sized to fit the screen (at most 1400×930, at least 1100×700). Closing it asks the
+     * controller first, so a running game is never closed without a confirmation.
+     */
     public MainFrame(AppController app) {
         super("Ludo – Educational Edition · Group Elephant");
         this.app = app;
@@ -110,6 +123,7 @@ public class MainFrame extends JFrame {
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(
                 new java.awt.event.WindowAdapter() {
+                    @Override
                     public void windowClosing(java.awt.event.WindowEvent e) {
                         app.exitRequested();
                     }
@@ -149,10 +163,18 @@ public class MainFrame extends JFrame {
         setLocationRelativeTo(null);
     }
 
+    /** The dialogs (question, surprise, confirm, info) shown as cards inside this window. */
     public GameDialogs dialogs() {
         return dialogs;
     }
 
+    /**
+     * Replaces the current screen. The old screen's {@link Screen#leaving()} is called first so it can stop
+     * its timers and listeners.
+     *
+     * @param screen the new screen
+     * @param crumb text of the breadcrumb in the top bar, for example "Question management › Question bank"
+     */
     public void showScreen(JComponent screen, String crumb) {
         if (current != null) current.leaving();
         current = screen instanceof Screen ? (Screen) screen : null;

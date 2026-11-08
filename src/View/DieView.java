@@ -17,10 +17,12 @@ public class DieView extends JComponent {
     };
     private Integer value;
 
+    /** A die of the side-panel size (62 px). */
     public DieView() {
         this(62);
     }
 
+    /** @param size width and height in pixels */
     public DieView(int size) {
         Dimension d = new Dimension(size, size);
         setPreferredSize(d);
@@ -28,6 +30,7 @@ public class DieView extends JComponent {
         setMaximumSize(d);
     }
 
+    /** Shows a value 1–6, or {@code null} for an empty (not yet rolled) die. */
     public void setValue(Integer v) {
         value = v;
         repaint();

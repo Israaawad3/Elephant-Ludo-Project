@@ -11,6 +11,11 @@ public class PlayerCard extends JComponent {
     private final Player p;
     private final boolean active;
 
+    /**
+     * @param game the running game (for finished pieces and the ranking)
+     * @param p the player shown on this card
+     * @param active true if it is this player's turn (the card gets a frame and a YOUR TURN tag)
+     */
     public PlayerCard(Game game, Player p, boolean active) {
         this.game = game;
         this.p = p;

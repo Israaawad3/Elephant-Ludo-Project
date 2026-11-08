@@ -8,6 +8,7 @@ import java.awt.geom.*;
 public final class Icons {
     private Icons() {}
 
+    /** The available icons; {@code NONE} draws nothing. */
     public enum Kind {
         DIE,
         TROPHY,
@@ -22,6 +23,16 @@ public final class Icons {
         NONE
     }
 
+    /**
+     * Draws an icon. The icons are designed on a 24×24 grid and scaled to {@code s}.
+     *
+     * @param g0 where to draw (not modified)
+     * @param k which icon
+     * @param x left edge
+     * @param y top edge
+     * @param s size (width and height) in pixels
+     * @param c line color
+     */
     public static void draw(Graphics2D g0, Kind k, double x, double y, double s, Color c) {
         if (k == Kind.NONE) return;
         Graphics2D g = (Graphics2D) g0.create();
@@ -191,6 +202,15 @@ public final class Icons {
         g.dispose();
     }
 
+    /**
+     * A star shape (the safe-square star and the background doodles).
+     *
+     * @param cx center x
+     * @param cy center y
+     * @param ro radius of the points
+     * @param ri radius of the inner corners
+     * @param n number of points
+     */
     public static Shape star(double cx, double cy, double ro, double ri, int n) {
         Path2D p = new Path2D.Double();
         for (int i = 0; i < n * 2; i++) {

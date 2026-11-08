@@ -13,13 +13,19 @@ public final class Widgets {
     private Widgets() {}
 
     /* ---------- ticket button (.ticket) ---------- */
+    /**
+     * The game's button: a ticket shape with a title-font label and an optional icon. It lifts slightly under
+     * the mouse, shows a dashed focus ring, and can stay "pressed" to mark the selected option in a group.
+     */
     public static class Ticket extends JButton {
+        /** Fill color of a ticket: cream (normal), lime (main action) or pink (leaving / warning actions). */
         public enum Variant {
             CREAM,
             LIME,
             PINK
         }
 
+        /** Height and font size of a ticket. */
         public enum Size {
             SMALL,
             NORMAL,
@@ -33,11 +39,26 @@ public final class Widgets {
         private boolean pressedState, onPaper, hover;
         private int leftPad;
 
+        /**
+         * Reserves space on the left of the label, for something painted over the button (an animal badge).
+         *
+         * @param p extra left padding in pixels
+         * @return this ticket, for chaining
+         */
         public Ticket leftPad(int p) {
             leftPad = p;
             return this;
         }
 
+        /**
+         * Creates a ticket button with an icon.
+         *
+         * @param text label (shown in capitals)
+         * @param v fill color
+         * @param s size
+         * @param icon icon to draw, or {@link Icons.Kind#NONE}
+         * @param iconAfter true to draw the icon after the text, false before it
+         */
         public Ticket(String text, Variant v, Size s, Icons.Kind icon, boolean iconAfter) {
             super(text.toUpperCase());
             this.variant = v;
@@ -52,11 +73,13 @@ public final class Widgets {
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             addMouseListener(
                     new MouseAdapter() {
+                        @Override
                         public void mouseEntered(MouseEvent e) {
                             hover = true;
                             repaint();
                         }
 
+                        @Override
                         public void mouseExited(MouseEvent e) {
                             hover = false;
                             repaint();
@@ -64,15 +87,25 @@ public final class Widgets {
                     });
         }
 
+        /** Creates a ticket button without an icon. */
         public Ticket(String text, Variant v, Size s) {
             this(text, v, s, Icons.Kind.NONE, false);
         }
 
+        /**
+         * Uses the darker cream that stays visible on a paper background (a cream ticket would disappear on it).
+         *
+         * @return this ticket, for chaining
+         */
         public Ticket onPaper() {
             onPaper = true;
             return this;
         }
 
+        /**
+         * Marks this ticket as the selected option of a group (lime with a dark frame), for example the chosen
+         * number of players or difficulty.
+         */
         public void setPressedState(boolean b) {
             pressedState = b;
             repaint();
@@ -151,18 +184,25 @@ public final class Widgets {
         }
     }
 
+    /** Shortcut for {@code new Ticket(t, v, s)}. */
     public static Ticket ticket(String t, Ticket.Variant v, Ticket.Size s) {
         return new Ticket(t, v, s);
     }
 
+    /** A small cream "Back" style ticket with a left arrow. */
     public static Ticket back(String t) {
         return new Ticket(t, Ticket.Variant.CREAM, Ticket.Size.SMALL, Icons.Kind.BACK, false);
     }
 
     /* ---------- torn paper (.paper / .msg) ---------- */
+    /** A panel drawn as a sheet of torn paper; screens and cards place their content on it. */
     public static class Paper extends JPanel {
         private final Color color;
 
+        /**
+         * @param color paper color
+         * @param pad inner margin in pixels
+         */
         public Paper(Color color, int pad) {
             this.color = color;
             setOpaque(false);
@@ -170,6 +210,7 @@ public final class Widgets {
             setForeground(Theme.INK);
         }
 
+        /** Cream paper with the standard margin. */
         public Paper() {
             this(Theme.PAPER, 26);
         }
@@ -185,11 +226,17 @@ public final class Widgets {
     }
 
     /* ---------- scrap title (.scrap) ---------- */
+    /** A screen or card title on a slightly rotated colored paper scrap ("WHO'S PLAYING?"). */
     public static class Scrap extends JComponent {
         private final String text;
         private final Color color;
         private final float size;
 
+        /**
+         * @param text title (shown in capitals)
+         * @param color scrap color
+         * @param size font size
+         */
         public Scrap(String text, Color color, float size) {
             this.text = text.toUpperCase();
             this.color = color;
@@ -198,6 +245,7 @@ public final class Widgets {
             setAlignmentX(Component.LEFT_ALIGNMENT);
         }
 
+        /** A pink scrap title in the standard size. */
         public Scrap(String text) {
             this(text, Theme.PINK, 44);
         }
@@ -240,10 +288,18 @@ public final class Widgets {
     }
 
     /* ---------- animal badge (.badge) ---------- */
+    /**
+     * A round badge with a player's animal symbol on its pastel color. The symbol makes players distinguishable
+     * without relying on color alone.
+     */
     public static class Badge extends JComponent {
         private Animal animal;
         private final int size;
 
+        /**
+         * @param a the animal to show
+         * @param size diameter in pixels
+         */
         public Badge(Animal a, int size) {
             this.animal = a;
             this.size = size;
@@ -253,6 +309,7 @@ public final class Widgets {
             setToolTipText(a.label());
         }
 
+        /** Changes the animal shown and its tooltip. */
         public void setAnimal(Animal a) {
             animal = a;
             setToolTipText(a.label());
@@ -265,6 +322,16 @@ public final class Widgets {
         }
     }
 
+    /**
+     * Paints an animal badge (see {@link Badge}) anywhere, for example inside a button or a table row.
+     *
+     * @param g0 where to paint (not modified)
+     * @param a the animal
+     * @param x left edge
+     * @param y top edge
+     * @param s diameter
+     * @param border true to draw a dark outline
+     */
     public static void paintBadge(
             Graphics2D g0, Animal a, double x, double y, double s, boolean border) {
         Graphics2D g = (Graphics2D) g0.create();
@@ -282,6 +349,13 @@ public final class Widgets {
     }
 
     /* ---------- labels, notes, fields ---------- */
+    /**
+     * Creates a label.
+     *
+     * @param html plain text, or HTML starting with {@code <html>}
+     * @param f font
+     * @param c text color
+     */
     public static JLabel label(String html, Font f, Color c) {
         JLabel l = new JLabel(html);
         l.setFont(f);
@@ -289,26 +363,43 @@ public final class Widgets {
         return l;
     }
 
+    /**
+     * A small hint text.
+     *
+     * @param light true for the light pink used on the dark background, false for gray on paper
+     */
     public static JLabel hint(String t, boolean light) {
         return label(t, Theme.body(16), light ? new Color(0xE2C9DA) : Theme.MUTED);
     }
 
+    /** A pink capital title-font label for the dark background, such as "PLAYERS:". */
     public static JLabel lbl(String t) {
         return label(t.toUpperCase(), Theme.title(28), Theme.PINK);
     }
 
+    /** A message box with a dashed rounded frame, colored by its kind (information, error or warning). */
     public static class Note extends JPanel {
         private final JLabel text;
         private Color bg, border;
         private String raw = "";
         private int textWidth = 560;
 
+        /**
+         * Sets the width at which the text wraps.
+         *
+         * @param w width in CSS pixels (converted with {@link Theme#css} so it is the same on every platform)
+         * @return this note, for chaining
+         */
         public Note width(int w) {
             textWidth = w;
             setText(raw);
             return this;
         }
 
+        /**
+         * @param html the message (may contain HTML tags such as {@code <b>})
+         * @param kind "info" (teal), "err" (red) or anything else (yellow warning)
+         */
         public Note(String html, String kind) {
             setOpaque(false);
             setLayout(new BorderLayout());
@@ -320,6 +411,7 @@ public final class Widgets {
             setText(html);
         }
 
+        /** Replaces the message (HTML allowed); it wraps at the note's width. */
         public void setText(String html) {
             raw = html;
             text.setText(
@@ -330,6 +422,7 @@ public final class Widgets {
                             + "</div></html>");
         }
 
+        /** Changes the colors: "info", "err", or anything else for a warning. */
         public void setKind(String kind) {
             switch (kind) {
                 case "info":
@@ -372,6 +465,7 @@ public final class Widgets {
         }
     }
 
+    /** The rounded dark frame of input fields and dropdowns. */
     public static Border fieldBorder() {
         return new CompoundBorder(
                 new AbstractBorder() {
@@ -393,6 +487,11 @@ public final class Widgets {
                 new EmptyBorder(6, 10, 6, 10));
     }
 
+    /**
+     * Gives an input component the game's field look (font, colors, rounded frame).
+     *
+     * @return the same component, for chaining
+     */
     public static <T extends JComponent> T styleField(T f) {
         f.setFont(Theme.body(17));
         f.setBackground(Theme.FIELD);
@@ -403,6 +502,11 @@ public final class Widgets {
         return f;
     }
 
+    /**
+     * A styled text field that refuses input beyond {@code maxLen} characters (typed or pasted).
+     *
+     * @param maxLen maximum number of characters
+     */
     public static JTextField textField(int maxLen) {
         JTextField t = styleField(new JTextField());
         ((AbstractDocument) t.getDocument()).setDocumentFilter(new MaxLen(maxLen));
@@ -410,9 +514,11 @@ public final class Widgets {
         return t;
     }
 
+    /** Document filter that cuts typed or pasted text so the document never exceeds a maximum length. */
     public static class MaxLen extends DocumentFilter {
         private final int max;
 
+        /** @param max maximum number of characters in the document */
         public MaxLen(int max) {
             this.max = max;
         }
@@ -438,6 +544,7 @@ public final class Widgets {
         }
     }
 
+    /** A dropdown with the game's field look and a drawn arrow (see {@link ComboUI}). */
     public static <E> JComboBox<E> combo(E[] items) {
         JComboBox<E> c = new JComboBox<>(items);
         c.setUI(new ComboUI());
@@ -454,6 +561,11 @@ public final class Widgets {
     /* ---------- tables like the prototype (.tbl): no grid, dashed row lines, transparent on paper ---------- */
     static final Color ROW_LINE = new Color(0xB49CA9);
 
+    /**
+     * A dashed line under a table cell, as between the prototype's table rows.
+     *
+     * @param padLeft space before the cell text, in pixels
+     */
     public static Border dashedBottom(int padLeft) {
         return new CompoundBorder(
                 new AbstractBorder() {
@@ -481,6 +593,7 @@ public final class Widgets {
                 new EmptyBorder(0, padLeft, 0, 8));
     }
 
+    /** Table cell look: transparent on paper, dashed row line, a tooltip with the full text of cut-off cells. */
     public static class CellRenderer extends javax.swing.table.DefaultTableCellRenderer {
         @Override
         public Component getTableCellRendererComponent(
@@ -607,6 +720,7 @@ public final class Widgets {
     }
 
     /* ---------- dropdown like the prototype (.inp select) ---------- */
+    /** Dropdown look: rounded field background and a simple drawn arrow instead of the system button. */
     public static class ComboUI extends javax.swing.plaf.basic.BasicComboBoxUI {
         @Override
         protected JButton createArrowButton() {
@@ -657,18 +771,22 @@ public final class Widgets {
     public static class RadioIcon implements Icon {
         private final boolean on;
 
+        /** @param on true for the selected (filled) state */
         public RadioIcon(boolean on) {
             this.on = on;
         }
 
+        @Override
         public int getIconWidth() {
             return 24;
         }
 
+        @Override
         public int getIconHeight() {
             return 24;
         }
 
+        @Override
         public void paintIcon(Component c, Graphics g0, int x, int y) {
             Graphics2D g = (Graphics2D) g0.create();
             Theme.quality(g);
@@ -682,6 +800,7 @@ public final class Widgets {
         }
     }
 
+    /** A radio button drawn with {@link RadioIcon} (used to mark the correct answer of a question). */
     public static JRadioButton radio() {
         JRadioButton r = new JRadioButton();
         r.setOpaque(false);
@@ -693,6 +812,12 @@ public final class Widgets {
     }
 
     /* ---------- layout helpers ---------- */
+    /**
+     * A transparent left-aligned horizontal row.
+     *
+     * @param gap space between the components, in pixels
+     * @param cs the components, left to right ({@link #glue()} pushes the rest to the right)
+     */
     public static JPanel row(int gap, Component... cs) {
         JPanel p = new JPanel();
         p.setOpaque(false);
@@ -705,6 +830,7 @@ public final class Widgets {
         return p;
     }
 
+    /** A transparent vertical column (children should all use left alignment, see {@link #left}). */
     public static JPanel column() {
         JPanel p = new JPanel();
         p.setOpaque(false);
@@ -712,10 +838,16 @@ public final class Widgets {
         return p;
     }
 
+    /** Flexible empty space in a {@link #row}; it takes all the free width. */
     public static Component glue() {
         return Box.createHorizontalGlue();
     }
 
+    /**
+     * Left-aligns a component for a {@link #column}. Mixed alignments in one column make Swing cut off children.
+     *
+     * @return the same component, for chaining
+     */
     public static <T extends JComponent> T left(T c) {
         c.setAlignmentX(Component.LEFT_ALIGNMENT);
         return c;
@@ -726,6 +858,10 @@ public final class Widgets {
         private final java.awt.image.BufferedImage img;
         private final int maxW;
 
+        /**
+         * @param name image file in {@code resources/art}
+         * @param maxW width in pixels; the height follows the image's aspect ratio
+         */
         public Picture(String name, int maxW) {
             img = Theme.image(name);
             this.maxW = maxW;

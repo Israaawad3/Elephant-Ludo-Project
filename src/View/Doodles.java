@@ -9,6 +9,13 @@ public final class Doodles {
 
     private static final Color YELLOW = new Color(0xE9D95F, false);
 
+    /**
+     * Paints the decorations, positioned relative to the window size so they stay near the edges.
+     *
+     * @param g0 where to paint (not modified)
+     * @param w window content width
+     * @param h window content height
+     */
     public static void paint(Graphics2D g0, int w, int h) {
         Graphics2D g = (Graphics2D) g0.create();
         Theme.quality(g);

@@ -60,6 +60,7 @@ public final class Theme {
         }
     }
 
+    /** Pastel color of a question level (chips and table pills): green easy, yellow medium, red hard. */
     public static Color level(Model.Difficulty d) {
         switch (d) {
             case EASY:
@@ -110,18 +111,22 @@ public final class Theme {
         }
     }
 
+    /** The hand-lettered title font (Karantina, bundled), for titles and buttons. */
     public static Font title(float size) {
         return titleBase.deriveFont(Font.PLAIN, size);
     }
 
+    /** The bold font of the board symbols (Poppins Bold, bundled): #, ? and the level letters. */
     public static Font boardFont(float size) {
         return boardBase.deriveFont(Font.PLAIN, size);
     }
 
+    /** Body text font (Arial). */
     public static Font body(float size) {
         return new Font("Arial", Font.PLAIN, Math.round(size));
     }
 
+    /** Bold body text font (Arial Bold). */
     public static Font bodyBold(float size) {
         return new Font("Arial", Font.BOLD, Math.round(size));
     }
@@ -141,6 +146,12 @@ public final class Theme {
 
     private static final Map<String, BufferedImage> IMAGES = new HashMap<>();
 
+    /**
+     * Loads a picture from {@code resources/art} once and keeps it in memory.
+     *
+     * @param name file name, for example "gift.png"
+     * @return the image, or an empty 1×1 image if it cannot be read (the game never crashes on missing art)
+     */
     public static BufferedImage image(String name) {
         return IMAGES.computeIfAbsent(
                 name,
@@ -153,6 +164,7 @@ public final class Theme {
                 });
     }
 
+    /** File name of an animal's portrait (shown on the game-over screen). */
     public static String portrait(Animal a) {
         return "portrait_" + a.name().toLowerCase() + ".png";
     }
@@ -182,10 +194,12 @@ public final class Theme {
         return p;
     }
 
+    /** The ticket outline (jagged top and bottom edges) of buttons and scraps, scaled to the given box. */
     public static Shape ticket(double x, double y, double w, double h) {
         return polygon(TICKET, x, y, w, h);
     }
 
+    /** The torn-paper outline of paper panels and cards, scaled to the given box with a few-pixel edge. */
     public static Shape torn(double x, double y, double w, double h) {
         // keep the torn edge a few pixels deep, whatever the size
         double[][] pts = TORN;
@@ -209,6 +223,7 @@ public final class Theme {
         return p;
     }
 
+    /** Turns on smooth (antialiased) drawing of shapes and text. Call it first in every paint method. */
     public static void quality(Graphics2D g) {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(

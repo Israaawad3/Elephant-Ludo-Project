@@ -41,6 +41,9 @@ public class RulesPanel extends JPanel implements MainFrame.Screen, MainFrame.To
                 + " style=\"color:#5d4058\">Source: Elephant SRS v1.1 and the Ludo project"
                 + " description V2. This Java version implements all of these rules.</p>";
 
+    /**
+     * The rules text as a read-only HTML pane. Used by this screen and by the "Game rules" card of the pause menu.
+     */
     public static JEditorPane rulesPane() {
         String gift = String.valueOf(RulesPanel.class.getResource("/art/gift_small.png"));
         JEditorPane p =
@@ -64,6 +67,7 @@ public class RulesPanel extends JPanel implements MainFrame.Screen, MainFrame.To
         return p;
     }
 
+    /** Builds the rules screen; "Back" returns to the screen the rules were opened from. */
     public RulesPanel(AppController app) {
         setOpaque(false);
         setLayout(new BorderLayout(0, 10));
@@ -103,16 +107,19 @@ public class RulesPanel extends JPanel implements MainFrame.Screen, MainFrame.To
             return c.getPreferredSize().height;
         }
 
+        @Override
         public Dimension preferredLayoutSize(Container p) {
             return p.getComponentCount() == 0
                     ? new Dimension()
                     : new Dimension(max, heightFor(p.getComponent(0), max));
         }
 
+        @Override
         public Dimension minimumLayoutSize(Container p) {
             return preferredLayoutSize(p);
         }
 
+        @Override
         public void layoutContainer(Container p) {
             if (p.getComponentCount() == 0) return;
             Component c = p.getComponent(0);

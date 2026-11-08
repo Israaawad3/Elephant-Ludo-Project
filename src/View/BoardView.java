@@ -24,6 +24,10 @@ public class BoardView extends JComponent {
             STAR = new Color(0xC08A00),
             BLOCK = new Color(0x1B2333);
 
+    /**
+     * @param game the game to draw (the board repaints when it changes)
+     * @param ctl receives the clicks on movable pieces
+     */
     public BoardView(Game game, GameController ctl) {
         this.game = game;
         this.ctl = ctl;
@@ -56,6 +60,7 @@ public class BoardView extends JComponent {
                 });
     }
 
+    /** Stops the timer that animates the pulsing pieces; call it when the game screen is left. */
     public void stop() {
         pulse.stop();
     }
