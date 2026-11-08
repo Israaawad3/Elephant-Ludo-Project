@@ -9,134 +9,439 @@ import java.awt.*;
 import java.awt.geom.*;
 
 /** Game screen: the board on torn paper, and the side panel (timer, players, dice, roll, message, log, legend). */
-public class GamePanel extends JPanel implements MainFrame.Screen, MainFrame.FillHeight, MainFrame.Plain, GameListener {
-    private final AppController app; private final GameController ctl; private final Game game;
+public class GamePanel extends JPanel
+        implements MainFrame.Screen, MainFrame.FillHeight, MainFrame.Plain, GameListener {
+    private final AppController app;
+    private final GameController ctl;
+    private final Game game;
     private final BoardView board;
     private final JPanel cards = Widgets.column();
     private final DieView die1 = new DieView(), die2 = new DieView();
-    private final JLabel die2Label = Widgets.label("", Theme.body(16), new Color(0xE8D2E1)), stepsHint = Widgets.label(" ", Theme.body(16), new Color(0xE2C9DA));
+    private final JLabel die2Label = Widgets.label("", Theme.body(16), new Color(0xE8D2E1)),
+            stepsHint = Widgets.label(" ", Theme.body(16), new Color(0xE2C9DA));
     private final JPanel die2Box;
-    private final Widgets.Ticket roll = new Widgets.Ticket("Roll dice", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.BIG, Icons.Kind.DIE, true);
-    private final Widgets.Ticket pass = new Widgets.Ticket("OK – continue", Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.NORMAL);
-    private final JTextArea msg = new JTextArea(); private final JLabel timer = Widgets.label("00:00:00", Theme.bodyBold(20), Theme.INK), logList = new JLabel();
+    private final Widgets.Ticket roll =
+            new Widgets.Ticket(
+                    "Roll dice",
+                    Widgets.Ticket.Variant.LIME,
+                    Widgets.Ticket.Size.BIG,
+                    Icons.Kind.DIE,
+                    true);
+    private final Widgets.Ticket pass =
+            new Widgets.Ticket(
+                    "OK – continue", Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.NORMAL);
+    private final JTextArea msg = new JTextArea();
+    private final JLabel timer = Widgets.label("00:00:00", Theme.bodyBold(20), Theme.INK),
+            logList = new JLabel();
     private final Timer clock;
-    private JPanel area; private java.awt.event.ComponentListener viewportWatcher; private JViewport watched;
+    private JPanel area;
+    private java.awt.event.ComponentListener viewportWatcher;
+    private JViewport watched;
 
+    /**
+     * Builds the game screen and starts listening to the game (Observer) and the clock.
+     *
+     * @param app the application controller (dialogs, navigation)
+     * @param ctl the controller of the running game; buttons and piece clicks go to it
+     */
     public GamePanel(AppController app, GameController ctl) {
-        this.app = app; this.ctl = ctl; this.game = ctl.game();
-        setOpaque(false); setLayout(new BorderLayout(22, 0));
+        this.app = app;
+        this.ctl = ctl;
+        this.game = ctl.game();
+        setOpaque(false);
+        setLayout(new BorderLayout(22, 0));
         board = new BoardView(game, ctl);
         // left: board on torn paper (a square that fills the free space) + hint
-        Widgets.Paper paper = new Widgets.Paper(Theme.PAPER, 14); paper.setLayout(new BorderLayout()); paper.add(board);
-        JLabel hint = Widgets.label("<html><div style='text-align:center'>" + game.difficulty.label + " board: " + game.difficulty.trackInfo() + ". Safe, question and surprise squares were placed at random for this game.</div></html>", Theme.body(15), new Color(0xE2C9DA));
-        hint.setHorizontalAlignment(SwingConstants.CENTER); hint.setVerticalAlignment(SwingConstants.TOP);
-        area = new JPanel(null) {
-            @Override public void doLayout() {
-                // the board always fits the visible window; only the side panel may scroll on very small windows
-                JViewport vp = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, this);
-                int availH = vp == null ? getHeight() : Math.min(getHeight(), vp.getHeight() - 2 * MainFrame.PAD);
-                int hintH = 40, size = Math.max(300, Math.min(getWidth() - 10, availH - hintH - 6));
-                int x = (getWidth() - size) / 2, y = Math.max(0, (availH - size - hintH - 6) / 2);
-                paper.setBounds(x, y, size, size); hint.setBounds(Math.max(0, x - 40), y + size + 6, Math.min(getWidth(), size + 80), hintH);
-            }
-            @Override public Dimension getPreferredSize() { return new Dimension(560, 600); }
-        };
-        area.setOpaque(false); area.add(paper); area.add(hint);
+        Widgets.Paper paper = new Widgets.Paper(Theme.PAPER, 14);
+        paper.setLayout(new BorderLayout());
+        paper.add(board);
+        JLabel hint =
+                Widgets.label(
+                        "<html><div style='text-align:center'>"
+                                + game.difficulty.label
+                                + " board: "
+                                + game.difficulty.trackInfo()
+                                + ". Safe, question and surprise squares were placed at random for"
+                                + " this game.</div></html>",
+                        Theme.body(15),
+                        new Color(0xE2C9DA));
+        hint.setHorizontalAlignment(SwingConstants.CENTER);
+        hint.setVerticalAlignment(SwingConstants.TOP);
+        area =
+                new JPanel(null) {
+                    @Override
+                    public void doLayout() {
+                        // the board always fits the visible window; only the side panel may scroll
+                        // on very small windows
+                        JViewport vp =
+                                (JViewport)
+                                        SwingUtilities.getAncestorOfClass(JViewport.class, this);
+                        int availH =
+                                vp == null
+                                        ? getHeight()
+                                        : Math.min(getHeight(), vp.getHeight() - 2 * MainFrame.PAD);
+                        int hintH = 40,
+                                size = Math.max(300, Math.min(getWidth() - 10, availH - hintH - 6));
+                        int x = (getWidth() - size) / 2,
+                                y = Math.max(0, (availH - size - hintH - 6) / 2);
+                        paper.setBounds(x, y, size, size);
+                        hint.setBounds(
+                                Math.max(0, x - 40),
+                                y + size + 6,
+                                Math.min(getWidth(), size + 80),
+                                hintH);
+                    }
+
+                    @Override
+                    public Dimension getPreferredSize() {
+                        return new Dimension(560, 600);
+                    }
+                };
+        area.setOpaque(false);
+        area.add(paper);
+        area.add(hint);
         add(area, BorderLayout.CENTER);
 
         // right: side panel
-        JPanel side = new JPanel() { @Override public Dimension getPreferredSize() { return new Dimension(360, super.getPreferredSize().height); } };
-        side.setOpaque(false); side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
-        JComponent pill = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4)) { { setOpaque(false); }
-            @Override protected void paintComponent(Graphics g0) { Graphics2D g = (Graphics2D) g0.create(); Theme.quality(g); g.setColor(Theme.PAPER); g.fill(Theme.ticket(0, 0, getWidth(), getHeight())); g.dispose(); } };
-        JLabel clockIcon = new JLabel() { @Override protected void paintComponent(Graphics g) { Icons.draw((Graphics2D) g, Icons.Kind.CLOCK, 0, 1, 22, Theme.INK); } };
-        clockIcon.setPreferredSize(new Dimension(22, 24)); pill.add(clockIcon); pill.add(timer); pill.setBorder(new EmptyBorder(0, 8, 0, 10));
-        JButton help = circle(Icons.Kind.HELP, "Game rules"), pause = circle(Icons.Kind.PAUSE, "Pause");
-        help.addActionListener(e -> pauseMenu(true)); pause.addActionListener(e -> pauseMenu(false));
-        side.add(Widgets.row(8, pill, Widgets.hint(game.difficulty.label, true), Widgets.glue(), help, pause));
-        side.add(Box.createVerticalStrut(8)); side.add(cards); side.add(Box.createVerticalStrut(2));
+        JPanel side =
+                new JPanel() {
+                    @Override
+                    public Dimension getPreferredSize() {
+                        return new Dimension(360, super.getPreferredSize().height);
+                    }
+                };
+        side.setOpaque(false);
+        side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
+        JComponent pill =
+                new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4)) {
+                    {
+                        setOpaque(false);
+                    }
+
+                    @Override
+                    protected void paintComponent(Graphics g0) {
+                        Graphics2D g = (Graphics2D) g0.create();
+                        Theme.quality(g);
+                        g.setColor(Theme.PAPER);
+                        g.fill(Theme.ticket(0, 0, getWidth(), getHeight()));
+                        g.dispose();
+                    }
+                };
+        JLabel clockIcon =
+                new JLabel() {
+                    @Override
+                    protected void paintComponent(Graphics g) {
+                        Icons.draw((Graphics2D) g, Icons.Kind.CLOCK, 0, 1, 22, Theme.INK);
+                    }
+                };
+        clockIcon.setPreferredSize(new Dimension(22, 24));
+        pill.add(clockIcon);
+        pill.add(timer);
+        pill.setBorder(new EmptyBorder(0, 8, 0, 10));
+        JButton help = circle(Icons.Kind.HELP, "Game rules"),
+                pause = circle(Icons.Kind.PAUSE, "Pause");
+        help.addActionListener(e -> pauseMenu(true));
+        pause.addActionListener(e -> pauseMenu(false));
+        side.add(
+                Widgets.row(
+                        8,
+                        pill,
+                        Widgets.hint(game.difficulty.label, true),
+                        Widgets.glue(),
+                        help,
+                        pause));
+        side.add(Box.createVerticalStrut(8));
+        side.add(cards);
+        side.add(Box.createVerticalStrut(2));
         JPanel d1 = dieBox(die1, Widgets.label("Regular", Theme.body(16), new Color(0xE8D2E1)));
         die2Box = dieBox(die2, die2Label);
-        JPanel dice = new JPanel(new FlowLayout(FlowLayout.CENTER, 16, 0)); dice.setOpaque(false); dice.add(d1); dice.add(die2Box); dice.setAlignmentX(0);
+        JPanel dice = new JPanel(new FlowLayout(FlowLayout.CENTER, 16, 0));
+        dice.setOpaque(false);
+        dice.add(d1);
+        dice.add(die2Box);
+        dice.setAlignmentX(0);
         dice.setMaximumSize(new Dimension(Integer.MAX_VALUE, 96));
         side.add(dice);
-        stepsHint.setHorizontalAlignment(SwingConstants.CENTER); side.add(Widgets.row(0, Widgets.glue(), stepsHint, Widgets.glue()));
+        stepsHint.setHorizontalAlignment(SwingConstants.CENTER);
+        side.add(Widgets.row(0, Widgets.glue(), stepsHint, Widgets.glue()));
         side.add(Box.createVerticalStrut(6));
-        roll.addActionListener(e -> ctl.rollClicked()); pass.addActionListener(e -> ctl.passClicked());
-        side.add(full(roll, 62)); side.add(Box.createVerticalStrut(6)); side.add(full(pass, 48)); side.add(Box.createVerticalStrut(6));
-        Widgets.Paper msgBox = new Widgets.Paper(Theme.PAPER2, 12); msgBox.setLayout(new BorderLayout()); msg.setFont(Theme.body(16)); msg.setForeground(Theme.INK); msg.setLineWrap(true); msg.setWrapStyleWord(true); msg.setEditable(false); msg.setOpaque(false); msg.setFocusable(false); msg.setBorder(null); msgBox.add(msg);
-        msgBox.setAlignmentX(0); side.add(msgBox); side.add(Box.createVerticalStrut(8));
-        logList.setFont(Theme.body(15)); logList.setForeground(Theme.INK); logList.setVerticalAlignment(SwingConstants.TOP);
-        JScrollPane logScroll = new JScrollPane(logList); logScroll.setBorder(null); logScroll.setOpaque(false); logScroll.getViewport().setOpaque(false); logScroll.setPreferredSize(new Dimension(300, 150));
-        side.add(collapsible("Move log", logScroll, false)); side.add(Box.createVerticalStrut(8));
-        side.add(collapsible("Board legend", legend(), false)); side.add(Box.createVerticalStrut(8));
-        Widgets.Ticket end = new Widgets.Ticket("End game (demo)", Widgets.Ticket.Variant.PINK, Widgets.Ticket.Size.SMALL);
-        end.addActionListener(e -> { if (app.dialogs().confirm("End game (demo)", "In the prototype you can end a game at any time to see the results screen. Unfinished players are ranked by their progress on the board.", "Cancel", "Show results", false)) ctl.endGameDemo(); });
-        side.add(full(end, 44));
+        roll.addActionListener(e -> ctl.rollClicked());
+        pass.addActionListener(e -> ctl.passClicked());
+        side.add(full(roll, 62));
+        side.add(Box.createVerticalStrut(6));
+        side.add(full(pass, 48));
+        side.add(Box.createVerticalStrut(6));
+        Widgets.Paper msgBox = new Widgets.Paper(Theme.PAPER2, 12);
+        msgBox.setLayout(new BorderLayout());
+        msg.setFont(Theme.body(16));
+        msg.setForeground(Theme.INK);
+        msg.setLineWrap(true);
+        msg.setWrapStyleWord(true);
+        msg.setEditable(false);
+        msg.setOpaque(false);
+        msg.setFocusable(false);
+        msg.setBorder(null);
+        msgBox.add(msg);
+        msgBox.setAlignmentX(0);
+        side.add(msgBox);
+        side.add(Box.createVerticalStrut(8));
+        logList.setFont(Theme.body(15));
+        logList.setForeground(Theme.INK);
+        logList.setVerticalAlignment(SwingConstants.TOP);
+        JScrollPane logScroll = new JScrollPane(logList);
+        logScroll.setBorder(null);
+        logScroll.setOpaque(false);
+        logScroll.getViewport().setOpaque(false);
+        logScroll.setPreferredSize(new Dimension(300, 150));
+        side.add(collapsible("Move log", logScroll, false));
+        side.add(Box.createVerticalStrut(8));
+        side.add(collapsible("Board legend", legend(), false));
         add(side, BorderLayout.EAST);
 
         game.addListener(this);
-        clock = new Timer(1000, e -> timer.setText(GameController.formatDuration(game.elapsedMillis()))); clock.start();
+        clock =
+                new Timer(
+                        1000,
+                        e -> timer.setText(GameController.formatDuration(game.elapsedMillis())));
+        clock.start();
         refresh();
     }
-    @Override public void addNotify() {
+
+    @Override
+    public void addNotify() {
         super.addNotify();
         watched = (JViewport) SwingUtilities.getAncestorOfClass(JViewport.class, this);
-        if (watched != null) { viewportWatcher = new java.awt.event.ComponentAdapter() { @Override public void componentResized(java.awt.event.ComponentEvent e) { area.revalidate(); area.repaint(); } }; watched.addComponentListener(viewportWatcher); }
+        if (watched != null) {
+            viewportWatcher =
+                    new java.awt.event.ComponentAdapter() {
+                        @Override
+                        public void componentResized(java.awt.event.ComponentEvent e) {
+                            area.revalidate();
+                            area.repaint();
+                        }
+                    };
+            watched.addComponentListener(viewportWatcher);
+        }
     }
-    @Override public void leaving() { game.removeListener(this); clock.stop(); board.stop(); if (watched != null && viewportWatcher != null) watched.removeComponentListener(viewportWatcher); }
-    @Override public void gameChanged(Game g) { SwingUtilities.invokeLater(this::refresh); }
 
-    private static JPanel full(JComponent c, int h) { JPanel p = new JPanel(new BorderLayout()); p.setOpaque(false); p.add(c); p.setMaximumSize(new Dimension(Integer.MAX_VALUE, h)); p.setPreferredSize(new Dimension(360, h)); p.setAlignmentX(0); return p; }
-    private static JPanel dieBox(DieView d, JLabel l) { JPanel p = Widgets.column(); d.setAlignmentX(0.5f); l.setAlignmentX(0.5f); p.add(d); p.add(Box.createVerticalStrut(4)); p.add(l); return p; }
-    private JButton circle(Icons.Kind k, String tip) {
-        JButton b = new JButton() { @Override protected void paintComponent(Graphics g0) { Graphics2D g = (Graphics2D) g0.create(); Theme.quality(g);
-            g.setColor(Theme.PAPER); g.setStroke(new BasicStroke(2f)); g.draw(new Ellipse2D.Double(1, 1, getWidth() - 3, getHeight() - 3)); Icons.draw(g, k, 11, 11, 22, Theme.PAPER); g.dispose(); } };
-        b.setPreferredSize(new Dimension(44, 44)); b.setMaximumSize(new Dimension(44, 44)); b.setContentAreaFilled(false); b.setBorderPainted(false); b.setFocusPainted(false); b.setToolTipText(tip);
-        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)); return b;
+    @Override
+    public void leaving() {
+        game.removeListener(this);
+        clock.stop();
+        board.stop();
+        if (watched != null && viewportWatcher != null)
+            watched.removeComponentListener(viewportWatcher);
     }
-    private JComponent collapsible(String title, JComponent content, boolean open) {
-        Widgets.Paper p = new Widgets.Paper(Theme.PAPER, 8); p.setLayout(new BorderLayout()); p.setAlignmentX(0);
-        JButton head = new JButton(title.toUpperCase()); head.setIcon(new Arrow(open)); head.setIconTextGap(8); head.setFont(Theme.title(26)); head.setForeground(Theme.INK);
-        head.setContentAreaFilled(false); head.setBorderPainted(false); head.setFocusPainted(false); head.setHorizontalAlignment(SwingConstants.LEFT); head.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        content.setVisible(open);
-        head.addActionListener(e -> { boolean v = !content.isVisible(); content.setVisible(v); head.setIcon(new Arrow(v)); revalidate(); repaint(); });
-        p.add(head, BorderLayout.NORTH); p.add(content, BorderLayout.CENTER);
+
+    @Override
+    public void gameChanged(Game g) {
+        SwingUtilities.invokeLater(this::refresh);
+    }
+
+    private static JPanel full(JComponent c, int h) {
+        JPanel p = new JPanel(new BorderLayout());
+        p.setOpaque(false);
+        p.add(c);
+        p.setMaximumSize(new Dimension(Integer.MAX_VALUE, h));
+        p.setPreferredSize(new Dimension(360, h));
+        p.setAlignmentX(0);
         return p;
     }
+
+    private static JPanel dieBox(DieView d, JLabel l) {
+        JPanel p = Widgets.column();
+        d.setAlignmentX(0.5f);
+        l.setAlignmentX(0.5f);
+        p.add(d);
+        p.add(Box.createVerticalStrut(4));
+        p.add(l);
+        return p;
+    }
+
+    private JButton circle(Icons.Kind k, String tip) {
+        JButton b =
+                new JButton() {
+                    @Override
+                    protected void paintComponent(Graphics g0) {
+                        Graphics2D g = (Graphics2D) g0.create();
+                        Theme.quality(g);
+                        g.setColor(Theme.PAPER);
+                        g.setStroke(new BasicStroke(2f));
+                        g.draw(new Ellipse2D.Double(1, 1, getWidth() - 3, getHeight() - 3));
+                        Icons.draw(g, k, 11, 11, 22, Theme.PAPER);
+                        g.dispose();
+                    }
+                };
+        b.setPreferredSize(new Dimension(44, 44));
+        b.setMaximumSize(new Dimension(44, 44));
+        b.setContentAreaFilled(false);
+        b.setBorderPainted(false);
+        b.setFocusPainted(false);
+        b.setToolTipText(tip);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return b;
+    }
+
+    private JComponent collapsible(String title, JComponent content, boolean open) {
+        Widgets.Paper p = new Widgets.Paper(Theme.PAPER, 8);
+        p.setLayout(new BorderLayout());
+        p.setAlignmentX(0);
+        JButton head = new JButton(title.toUpperCase());
+        head.setIcon(new Arrow(open));
+        head.setIconTextGap(8);
+        head.setFont(Theme.title(26));
+        head.setForeground(Theme.INK);
+        head.setContentAreaFilled(false);
+        head.setBorderPainted(false);
+        head.setFocusPainted(false);
+        head.setHorizontalAlignment(SwingConstants.LEFT);
+        head.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        content.setVisible(open);
+        head.addActionListener(
+                e -> {
+                    boolean v = !content.isVisible();
+                    content.setVisible(v);
+                    head.setIcon(new Arrow(v));
+                    revalidate();
+                    repaint();
+                });
+        p.add(head, BorderLayout.NORTH);
+        p.add(content, BorderLayout.CENTER);
+        return p;
+    }
+
     /** disclosure triangle of a collapsible box (▶ / ▼) */
     static class Arrow implements Icon {
-        private final boolean open; Arrow(boolean open) { this.open = open; }
-        public int getIconWidth() { return 14; } public int getIconHeight() { return 14; }
-        public void paintIcon(Component c, Graphics g0, int x, int y) { Graphics2D g = (Graphics2D) g0.create(); Theme.quality(g); g.setColor(Theme.INK);
-            Path2D p = new Path2D.Double(); if (open) { p.moveTo(x, y + 3); p.lineTo(x + 14, y + 3); p.lineTo(x + 7, y + 12); } else { p.moveTo(x + 2, y); p.lineTo(x + 12, y + 7); p.lineTo(x + 2, y + 14); }
-            p.closePath(); g.fill(p); g.dispose(); }
+        private final boolean open;
+
+        Arrow(boolean open) {
+            this.open = open;
+        }
+
+        @Override
+        public int getIconWidth() {
+            return 14;
+        }
+
+        @Override
+        public int getIconHeight() {
+            return 14;
+        }
+
+        @Override
+        public void paintIcon(Component c, Graphics g0, int x, int y) {
+            Graphics2D g = (Graphics2D) g0.create();
+            Theme.quality(g);
+            g.setColor(Theme.INK);
+            Path2D p = new Path2D.Double();
+            if (open) {
+                p.moveTo(x, y + 3);
+                p.lineTo(x + 14, y + 3);
+                p.lineTo(x + 7, y + 12);
+            } else {
+                p.moveTo(x + 2, y);
+                p.lineTo(x + 12, y + 7);
+                p.lineTo(x + 2, y + 14);
+            }
+            p.closePath();
+            g.fill(p);
+            g.dispose();
+        }
     }
+
     private JComponent legend() {
-        JPanel g = new JPanel(new GridBagLayout()); g.setOpaque(false);
-        Object[][] items = {{"start", "Start square (safe)"}, {"star", "Safe square"}, {"arrow", "Arrow – in its owner's color; leads to the next inner track or the home path"},
-            {"qe", "Easy question (green ?)"}, {"qm", "Medium question (yellow ?)"}, {"qh", "Hard question (red ?)"}, {"gift", "Surprise square (safe)"}, {"piece", "Pulsing piece = it can move now"}};
-        GridBagConstraints c = new GridBagConstraints(); c.anchor = GridBagConstraints.WEST; c.insets = new Insets(2, 0, 2, 8);
+        JPanel g = new JPanel(new GridBagLayout());
+        g.setOpaque(false);
+        Object[][] items = {
+            {"start", "Start square (safe)"},
+            {"star", "Safe square"},
+            {
+                "arrow",
+                "Arrow – in its owner's color; leads to the next inner track or the home path"
+            },
+            {"qe", "Easy question (green ?E)"},
+            {"qm", "Medium question (yellow ?M)"},
+            {"qh", "Hard question (red ?H)"},
+            {"gift", "Surprise square (safe)"},
+            {"piece", "Pulsing piece = it can move now"}
+        };
+        GridBagConstraints c = new GridBagConstraints();
+        c.anchor = GridBagConstraints.WEST;
+        c.insets = new Insets(2, 0, 2, 8);
         int r = 0;
         for (Object[] it : items) {
             String kind = (String) it[0];
-            JComponent key = new JComponent() { @Override protected void paintComponent(Graphics g0) { Graphics2D q = (Graphics2D) g0.create(); Theme.quality(q);
-                Rectangle2D rect = new Rectangle2D.Double(0, 0, 29, 25); q.setColor(kind.equals("start") ? Theme.board(Animal.BIRD) : Color.WHITE); q.fill(rect); q.setColor(new Color(0xBBA9A0)); q.draw(rect);
-                q.setFont(Theme.boardFont(15));
-                switch (kind) {
-                    case "start": q.setColor(Color.WHITE); q.drawString("#", 10, 18); break;
-                    case "star": q.setColor(new Color(0xC08A00)); q.fill(Icons.star(15, 13, 8, 3.5, 5)); break;
-                    case "arrow": q.setColor(Theme.board(Animal.BIRD)); q.setStroke(new BasicStroke(2.2f)); q.drawLine(8, 13, 21, 13); q.drawLine(17, 9, 21, 13); q.drawLine(17, 17, 21, 13); break;
-                    case "qe": q.setColor(new Color(0x1D6B3B)); q.drawString("?", 11, 18); break;
-                    case "qm": q.setColor(new Color(0x7A5A00)); q.drawString("?", 11, 18); break;
-                    case "qh": q.setColor(new Color(0x9B2323)); q.drawString("?", 11, 18); break;
-                    case "gift": q.drawImage(Theme.image("gift_small.png"), 5, 2, 20, 20, null); break;
-                    default: q.setColor(Color.WHITE); q.fillOval(5, 3, 19, 19); q.setColor(new Color(0x1B2333)); q.setStroke(new BasicStroke(2)); q.drawOval(4, 2, 21, 21); q.setColor(Theme.board(Animal.BIRD)); q.fillOval(7, 5, 15, 15);
-                }
-                q.dispose(); } };
+            JComponent key =
+                    new JComponent() {
+                        @Override
+                        protected void paintComponent(Graphics g0) {
+                            Graphics2D q = (Graphics2D) g0.create();
+                            Theme.quality(q);
+                            Rectangle2D rect = new Rectangle2D.Double(0, 0, 29, 25);
+                            q.setColor(
+                                    kind.equals("start") ? Theme.board(Animal.BIRD) : Color.WHITE);
+                            q.fill(rect);
+                            q.setColor(new Color(0xBBA9A0));
+                            q.draw(rect);
+                            q.setFont(Theme.boardFont(15));
+                            switch (kind) {
+                                case "start":
+                                    q.setColor(Color.WHITE);
+                                    q.drawString("#", 10, 18);
+                                    break;
+                                case "star":
+                                    q.setColor(new Color(0xC08A00));
+                                    q.fill(Icons.star(15, 13, 8, 3.5, 5));
+                                    break;
+                                case "arrow":
+                                    q.setColor(Theme.board(Animal.BIRD));
+                                    q.setStroke(new BasicStroke(2.2f));
+                                    q.drawLine(8, 13, 21, 13);
+                                    q.drawLine(17, 9, 21, 13);
+                                    q.drawLine(17, 17, 21, 13);
+                                    break;
+                                case "qe":
+                                    BoardView.questionMark(q, Difficulty.EASY, 15, 13, 29);
+                                    break;
+                                case "qm":
+                                    BoardView.questionMark(q, Difficulty.MEDIUM, 15, 13, 29);
+                                    break;
+                                case "qh":
+                                    BoardView.questionMark(q, Difficulty.HARD, 15, 13, 29);
+                                    break;
+                                case "gift":
+                                    q.drawImage(Theme.image("gift_small.png"), 5, 2, 20, 20, null);
+                                    break;
+                                default:
+                                    q.setColor(Color.WHITE);
+                                    q.fillOval(5, 3, 19, 19);
+                                    q.setColor(new Color(0x1B2333));
+                                    q.setStroke(new BasicStroke(2));
+                                    q.drawOval(4, 2, 21, 21);
+                                    q.setColor(Theme.board(Animal.BIRD));
+                                    q.fillOval(7, 5, 15, 15);
+                            }
+                            q.dispose();
+                        }
+                    };
             key.setPreferredSize(new Dimension(30, 26));
-            c.gridx = 0; c.gridy = r; g.add(key, c);
-            c.gridx = 1; c.weightx = 1; g.add(Widgets.label("<html><div style='width:" + Theme.css(236) + "px'>" + it[1] + "</div></html>", Theme.body(15), Theme.INK), c); c.weightx = 0; r++;
+            c.gridx = 0;
+            c.gridy = r;
+            g.add(key, c);
+            c.gridx = 1;
+            c.weightx = 1;
+            g.add(
+                    Widgets.label(
+                            "<html><div style='width:"
+                                    + Theme.css(236)
+                                    + "px'>"
+                                    + it[1]
+                                    + "</div></html>",
+                            Theme.body(15),
+                            Theme.INK),
+                    c);
+            c.weightx = 0;
+            r++;
         }
         return g;
     }
@@ -144,44 +449,128 @@ public class GamePanel extends JPanel implements MainFrame.Screen, MainFrame.Fil
     private void refresh() {
         Player cur = game.current();
         cards.removeAll();
-        for (int i = 0; i < game.players.size(); i++) { cards.add(new PlayerCard(game, game.players.get(i), i == game.turn)); cards.add(Box.createVerticalStrut(6)); }
+        for (int i = 0; i < game.players.size(); i++) {
+            cards.add(new PlayerCard(game, game.players.get(i), i == game.turn));
+            cards.add(Box.createVerticalStrut(6));
+        }
         die1.setValue(game.roll);
-        String mult = game.rolled ? game.multiplierName : (game.extraUltra ? "UltraBoost" : game.difficulty.multiplierDie);
-        die2Box.setVisible(mult != null); die2Label.setText(mult == null ? "" : mult); die2.setValue(game.boost);
-        stepsHint.setText(game.rolled && game.boost != null ? "<html>Steps = " + game.roll + " × (" + game.boost + " − 1) = <b>" + game.steps + "</b> · home path: <b>" + game.roll + "</b></html>" : " ");
+        String mult =
+                game.rolled
+                        ? game.multiplierName
+                        : (game.extraUltra ? "UltraBoost" : game.difficulty.multiplierDie);
+        die2Box.setVisible(mult != null);
+        die2Label.setText(mult == null ? "" : mult);
+        die2.setValue(game.boost);
+        stepsHint.setText(
+                game.rolled && game.boost != null
+                        ? "<html>Steps = "
+                                + game.roll
+                                + " × ("
+                                + game.boost
+                                + " − 1) = <b>"
+                                + game.steps
+                                + "</b> · home path: <b>"
+                                + game.roll
+                                + "</b></html>"
+                        : " ");
         roll.setEnabled(game.phase == Game.Phase.ROLL);
         pass.getParent().setVisible(game.phase == Game.Phase.NO_MOVE);
         msg.setText(game.message());
         StringBuilder sb = new StringBuilder("<html><div style='width:" + Theme.css(290) + "px'>");
         java.util.List<String> log = game.log();
         if (log.isEmpty()) sb.append("No moves yet.");
-        for (int i = 0; i < Math.min(12, log.size()); i++) sb.append("<div style='border-bottom:1px dashed #cdb8c4;padding:2px 0'>").append(GameDialogs.esc(log.get(i))).append("</div>");
+        for (int i = 0; i < Math.min(12, log.size()); i++)
+            sb.append("<div style='border-bottom:1px dashed #cdb8c4;padding:2px 0'>")
+                    .append(GameDialogs.esc(log.get(i)))
+                    .append("</div>");
         logList.setText(sb.append("</div></html>").toString());
         timer.setText(GameController.formatDuration(game.elapsedMillis()));
-        cards.revalidate(); revalidate(); repaint(); board.repaint();
+        cards.revalidate();
+        revalidate();
+        repaint();
+        board.repaint();
     }
 
     private void pauseMenu(boolean showRules) {
         if (game.pausedAt == 0) game.pausedAt = System.currentTimeMillis();
         while (true) {
             Modal m = new Modal(app.frame(), showRules ? "Game rules" : "Paused", Theme.PINK, 38);
-            m.body.add(Widgets.left(Widgets.label("The timer is stopped.", Theme.body(17), Theme.INK)));
-            if (showRules) { JScrollPane sp = new JScrollPane(RulesPanel.rulesPane()); sp.setPreferredSize(new Dimension(560, 330)); sp.setAlignmentX(0); sp.setBorder(BorderFactory.createDashedBorder(new Color(0xB49CA9), 1.5f, 4, 3, false)); m.body.add(Box.createVerticalStrut(8)); m.body.add(sp); }
+            m.body.add(
+                    Widgets.left(
+                            Widgets.label("The timer is stopped.", Theme.body(17), Theme.INK)));
+            if (showRules) {
+                JScrollPane sp = new JScrollPane(RulesPanel.rulesPane());
+                sp.setPreferredSize(new Dimension(560, 330));
+                sp.setAlignmentX(0);
+                sp.setBorder(
+                        BorderFactory.createDashedBorder(new Color(0xB49CA9), 1.5f, 4, 3, false));
+                m.body.add(Box.createVerticalStrut(8));
+                m.body.add(sp);
+            }
             m.body.add(Box.createVerticalStrut(14));
             final int[] choice = {0};
-            Widgets.Ticket res = new Widgets.Ticket("Resume", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.NORMAL);
-            Widgets.Ticket rules = new Widgets.Ticket("Game rules", Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.NORMAL).onPaper();
-            Widgets.Ticket home = new Widgets.Ticket("Main menu", Widgets.Ticket.Variant.PINK, Widgets.Ticket.Size.NORMAL, Icons.Kind.HOME, false);
-            res.addActionListener(e -> { choice[0] = 0; m.dispose(); }); rules.addActionListener(e -> { choice[0] = 1; m.dispose(); }); home.addActionListener(e -> { choice[0] = 2; m.dispose(); });
-            m.body.add(showRules ? Widgets.row(10, res, Widgets.glue(), home) : Widgets.row(10, res, rules, Widgets.glue(), home));
+            Widgets.Ticket res =
+                    new Widgets.Ticket(
+                            "Resume", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.NORMAL);
+            Widgets.Ticket rules =
+                    new Widgets.Ticket(
+                                    "Game rules",
+                                    Widgets.Ticket.Variant.CREAM,
+                                    Widgets.Ticket.Size.NORMAL)
+                            .onPaper();
+            Widgets.Ticket home =
+                    new Widgets.Ticket(
+                            "Main menu",
+                            Widgets.Ticket.Variant.PINK,
+                            Widgets.Ticket.Size.NORMAL,
+                            Icons.Kind.HOME,
+                            false);
+            res.addActionListener(
+                    e -> {
+                        choice[0] = 0;
+                        m.dispose();
+                    });
+            rules.addActionListener(
+                    e -> {
+                        choice[0] = 1;
+                        m.dispose();
+                    });
+            home.addActionListener(
+                    e -> {
+                        choice[0] = 2;
+                        m.dispose();
+                    });
+            m.onEscape(
+                    () -> {
+                        choice[0] = 0;
+                        m.dispose();
+                    }); // Esc = Resume
+            m.body.add(
+                    showRules
+                            ? Widgets.row(10, res, Widgets.glue(), home)
+                            : Widgets.row(10, res, rules, Widgets.glue(), home));
             m.open(620);
-            if (choice[0] == 1) { showRules = true; continue; }
+            if (choice[0] == 1) {
+                showRules = true;
+                continue;
+            }
             if (choice[0] == 2) {
-                if (app.dialogs().confirm("Leave the game?", "Unfinished games are not saved.", "Stay", "Leave", true)) { app.leaveGame(); return; }
-                showRules = false; continue;
+                if (app.dialogs()
+                        .confirm(
+                                "Leave the game?",
+                                "Unfinished games are not saved.",
+                                "Stay",
+                                "Leave",
+                                true)) {
+                    app.leaveGame();
+                    return;
+                }
+                showRules = false;
+                continue;
             }
             break;
         }
-        game.startMillis += System.currentTimeMillis() - game.pausedAt; game.pausedAt = 0;
+        game.startMillis += System.currentTimeMillis() - game.pausedAt;
+        game.pausedAt = 0;
     }
 }

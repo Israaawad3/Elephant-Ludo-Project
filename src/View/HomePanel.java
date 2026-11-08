@@ -10,58 +10,157 @@ public class HomePanel extends JPanel implements MainFrame.Screen {
     /** a panel with a fixed size and absolutely placed children, so nothing can be squeezed on small windows */
     private static class Fixed extends JPanel {
         private final Dimension size;
-        Fixed(int w, int h) { super(null); setOpaque(false); size = new Dimension(w, h); }
-        @Override public Dimension getPreferredSize() { return size; }
-        @Override public Dimension getMinimumSize() { return size; }
+
+        Fixed(int w, int h) {
+            super(null);
+            setOpaque(false);
+            size = new Dimension(w, h);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            return size;
+        }
+
+        @Override
+        public Dimension getMinimumSize() {
+            return size;
+        }
     }
 
+    /** Builds the main menu: New game, Game history, Game rules, Question management, Exit (FR-MNU-01). */
     public HomePanel(AppController app) {
-        setOpaque(false); setLayout(new GridBagLayout());
+        setOpaque(false);
+        setLayout(new GridBagLayout());
 
         Fixed left = new Fixed(450, 550);
-        LudoTitle title = new LudoTitle(); title.setBounds(15, 0, 420, 176);
-        Widgets.Picture cat = new Widgets.Picture("cat_die.png", 340); cat.setBounds(55, 190, 340, cat.getPreferredSize().height);
-        left.add(title); left.add(cat);
+        LudoTitle title = new LudoTitle();
+        title.setBounds(15, 0, 420, 176);
+        Widgets.Picture cat = new Widgets.Picture("cat_die.png", 340);
+        cat.setBounds(55, 190, 340, cat.getPreferredSize().height);
+        left.add(title);
+        left.add(cat);
 
         JPanel menu = Widgets.column();
-        JLabel intro = Widgets.label("<html><div style='width:" + Theme.css(430) + "px'>Educational Ludo for 2–4 players, with software engineering questions.</div></html>", Theme.body(23), Theme.PAPER);
-        intro.setAlignmentX(0); menu.add(intro); menu.add(Box.createVerticalStrut(22));
-        Widgets.Ticket nw = new Widgets.Ticket("New game", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.BIG, Icons.Kind.DIE, true);
-        Widgets.Ticket hist = new Widgets.Ticket("Game history", Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.NORMAL, Icons.Kind.TROPHY, false);
-        Widgets.Ticket rules = new Widgets.Ticket("Game rules", Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.NORMAL, Icons.Kind.HELP, false);
-        Widgets.Ticket admin = new Widgets.Ticket("Question management", Widgets.Ticket.Variant.PINK, Widgets.Ticket.Size.NORMAL, Icons.Kind.LOCK, false);
-        Widgets.Ticket exit = new Widgets.Ticket("Exit", Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.SMALL, Icons.Kind.EXIT, false);
-        nw.addActionListener(e -> app.go("setup")); hist.addActionListener(e -> app.go("history"));
-        rules.addActionListener(e -> app.showRules("home")); admin.addActionListener(e -> app.go("login")); exit.addActionListener(e -> app.exitRequested());
-        for (Widgets.Ticket t : new Widgets.Ticket[]{nw, hist, rules, admin, exit}) {
+        JLabel intro =
+                Widgets.label(
+                        "<html><div style='width:"
+                                + Theme.css(430)
+                                + "px'>Educational Ludo for 2–4 players, with software engineering"
+                                + " questions.</div></html>",
+                        Theme.body(23),
+                        Theme.PAPER);
+        intro.setAlignmentX(0);
+        menu.add(intro);
+        menu.add(Box.createVerticalStrut(22));
+        Widgets.Ticket nw =
+                new Widgets.Ticket(
+                        "New game",
+                        Widgets.Ticket.Variant.LIME,
+                        Widgets.Ticket.Size.BIG,
+                        Icons.Kind.DIE,
+                        true);
+        Widgets.Ticket hist =
+                new Widgets.Ticket(
+                        "Game history",
+                        Widgets.Ticket.Variant.CREAM,
+                        Widgets.Ticket.Size.NORMAL,
+                        Icons.Kind.TROPHY,
+                        false);
+        Widgets.Ticket rules =
+                new Widgets.Ticket(
+                        "Game rules",
+                        Widgets.Ticket.Variant.CREAM,
+                        Widgets.Ticket.Size.NORMAL,
+                        Icons.Kind.HELP,
+                        false);
+        Widgets.Ticket admin =
+                new Widgets.Ticket(
+                        "Question management",
+                        Widgets.Ticket.Variant.PINK,
+                        Widgets.Ticket.Size.NORMAL,
+                        Icons.Kind.LOCK,
+                        false);
+        Widgets.Ticket exit =
+                new Widgets.Ticket(
+                        "Exit",
+                        Widgets.Ticket.Variant.CREAM,
+                        Widgets.Ticket.Size.SMALL,
+                        Icons.Kind.EXIT,
+                        false);
+        nw.addActionListener(e -> app.go("setup"));
+        hist.addActionListener(e -> app.go("history"));
+        rules.addActionListener(e -> app.showRules("home"));
+        admin.addActionListener(e -> app.go("login"));
+        exit.addActionListener(e -> app.exitRequested());
+        for (Widgets.Ticket t : new Widgets.Ticket[] {nw, hist, rules, admin, exit}) {
             int h = t.getPreferredSize().height;
-            JPanel holder = new JPanel(new BorderLayout()); holder.setOpaque(false); holder.add(t); holder.setAlignmentX(0);
-            holder.setMaximumSize(new Dimension(440, h)); holder.setPreferredSize(new Dimension(440, h));
-            menu.add(holder); menu.add(Box.createVerticalStrut(14));
+            JPanel holder = new JPanel(new BorderLayout());
+            holder.setOpaque(false);
+            holder.add(t);
+            holder.setAlignmentX(0);
+            holder.setMaximumSize(new Dimension(440, h));
+            holder.setPreferredSize(new Dimension(440, h));
+            menu.add(holder);
+            menu.add(Box.createVerticalStrut(14));
         }
         Fixed right = new Fixed(600, 430);
-        Widgets.Picture bird = new Widgets.Picture("bird_edge.png", 112); bird.setBounds(0, 20, 112, bird.getPreferredSize().height);
+        Widgets.Picture bird = new Widgets.Picture("bird_edge.png", 112);
+        bird.setBounds(0, 20, 112, bird.getPreferredSize().height);
         menu.setBounds(140, 14, 450, 410);
-        right.add(bird); right.add(menu);
+        right.add(bird);
+        right.add(menu);
 
-        GridBagConstraints gc = new GridBagConstraints(); gc.gridx = 0; gc.insets = new Insets(0, 0, 0, 20); gc.anchor = GridBagConstraints.CENTER;
-        add(left, gc); gc.gridx = 1; gc.insets = new Insets(0, 0, 0, 0); add(right, gc);
+        GridBagConstraints gc = new GridBagConstraints();
+        gc.gridx = 0;
+        gc.insets = new Insets(0, 0, 0, 20);
+        gc.anchor = GridBagConstraints.CENTER;
+        add(left, gc);
+        gc.gridx = 1;
+        gc.insets = new Insets(0, 0, 0, 0);
+        add(right, gc);
     }
 
     /** "LUDO" in tilted pink cut-out letters (.ludo). */
     static class LudoTitle extends JComponent {
-        LudoTitle() { setPreferredSize(new Dimension(420, 176)); setMaximumSize(new Dimension(420, 176)); }
-        @Override protected void paintComponent(Graphics g0) {
-            Graphics2D g = (Graphics2D) g0.create(); Theme.quality(g);
-            Font f = Theme.title(170); g.setFont(f); FontMetrics fm = g.getFontMetrics();
-            String s = "LUDO"; int[] cw = new int[4]; int total = 0;
-            for (int i = 0; i < 4; i++) { cw[i] = fm.stringWidth(String.valueOf(s.charAt(i))) + 30; total += cw[i] + 2; }
-            double[] rot = {-7, 4, -3, 6}, dy = {0.05, 0, 0.08, 0}; int x = (getWidth() - total) / 2;
+        LudoTitle() {
+            setPreferredSize(new Dimension(420, 176));
+            setMaximumSize(new Dimension(420, 176));
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0.create();
+            Theme.quality(g);
+            Font f = Theme.title(170);
+            g.setFont(f);
+            FontMetrics fm = g.getFontMetrics();
+            String s = "LUDO";
+            int[] cw = new int[4];
+            int total = 0;
             for (int i = 0; i < 4; i++) {
-                String ch = String.valueOf(s.charAt(i)); int ch2 = (int) (170 * 0.86);
-                Graphics2D gi = (Graphics2D) g.create(); gi.translate(x + cw[i] / 2.0, ch2 / 2.0 + dy[i] * 170 + 8); gi.rotate(Math.toRadians(rot[i]));
-                Path2D p = new Path2D.Double(); p.moveTo(-cw[i] / 2.0 + cw[i] * 0.03, -ch2 / 2.0 + ch2 * 0.04); p.lineTo(cw[i] / 2.0 - cw[i] * 0.04, -ch2 / 2.0); p.lineTo(cw[i] / 2.0, ch2 / 2.0 - ch2 * 0.06); p.lineTo(-cw[i] / 2.0 + cw[i] * 0.06, ch2 / 2.0); p.closePath();
-                gi.setColor(Theme.PINK); gi.fill(p); gi.setColor(Theme.BG); gi.drawString(ch, -fm.stringWidth(ch) / 2f, ch2 / 2f - 4); gi.dispose();
+                cw[i] = fm.stringWidth(String.valueOf(s.charAt(i))) + 30;
+                total += cw[i] + 2;
+            }
+            double[] rot = {-7, 4, -3, 6}, dy = {0.05, 0, 0.08, 0};
+            int x = (getWidth() - total) / 2;
+            for (int i = 0; i < 4; i++) {
+                String ch = String.valueOf(s.charAt(i));
+                int ch2 = (int) (170 * 0.86);
+                Graphics2D gi = (Graphics2D) g.create();
+                gi.translate(x + cw[i] / 2.0, ch2 / 2.0 + dy[i] * 170 + 8);
+                gi.rotate(Math.toRadians(rot[i]));
+                Path2D p = new Path2D.Double();
+                p.moveTo(-cw[i] / 2.0 + cw[i] * 0.03, -ch2 / 2.0 + ch2 * 0.04);
+                p.lineTo(cw[i] / 2.0 - cw[i] * 0.04, -ch2 / 2.0);
+                p.lineTo(cw[i] / 2.0, ch2 / 2.0 - ch2 * 0.06);
+                p.lineTo(-cw[i] / 2.0 + cw[i] * 0.06, ch2 / 2.0);
+                p.closePath();
+                gi.setColor(Theme.PINK);
+                gi.fill(p);
+                gi.setColor(Theme.BG);
+                gi.drawString(ch, -fm.stringWidth(ch) / 2f, ch2 / 2f - 4);
+                gi.dispose();
                 x += cw[i] + 2;
             }
             g.dispose();
