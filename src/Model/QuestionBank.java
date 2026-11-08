@@ -19,10 +19,23 @@ public class QuestionBank {
     private int nextId = 1;
     private static final byte[] KEY = sha256("Elephant-Ludo-2026-question-bank".getBytes(StandardCharsets.UTF_8), 16);
 
+    /**
+     * Loads the question bank from {@code file}, or creates it from the default questions.
+     * @param file the encrypted bank file (data/questions.dat)
+     */
     public QuestionBank(Path file) { this.file = file; load(); }
 
+    /** @return all questions (read-only) */
     public List<Question> all() { return Collections.unmodifiableList(questions); }
+    /**
+     * @param id a question id
+     * @return the question with this id, or null if there is none
+     */
     public Question byId(int id) { for (Question q : questions) if (q.id == id) return q; return null; }
+    /**
+     * @param l a level
+     * @return the number of questions of that level
+     */
     public int count(Difficulty l) { int n = 0; for (Question q : questions) if (q.level == l) n++; return n; }
 
     /** Why a deletion is blocked, or null if it is allowed (FR-QM-06). */
@@ -44,6 +57,11 @@ public class QuestionBank {
         if (count(q.level) - 1 < MIN_PER_LEVEL) return "Changing the level would leave only " + (count(q.level) - 1) + " " + q.level.label.toLowerCase() + " questions (minimum 5). Add a " + q.level.label.toLowerCase() + " question first.";
         return null;
     }
+    /**
+     * @param text a question text
+     * @param ignoreId id of the question being edited (it may keep its own text), or -1
+     * @return true if another question already has this text (ignoring case and outer spaces)
+     */
     public boolean duplicateText(String text, int ignoreId) {
         for (Question q : questions) if (q.id != ignoreId && q.text.trim().equalsIgnoreCase(text.trim())) return true;
         return false;
@@ -108,6 +126,10 @@ public class QuestionBank {
         q.level = level; q.topic = topic; q.text = text.trim(); q.options = trimAll(opts); q.correct = correct; save();
     }
     private static String[] trimAll(String[] a) { String[] r = new String[a.length]; for (int i = 0; i < a.length; i++) r[i] = a[i].trim(); return r; }
+    /**
+     * Deletes a question and saves the bank. The caller checks {@link #deletionBlockedReason} first (FR-QM-06).
+     * @param q the question to delete
+     */
     public void delete(Question q) { questions.remove(q); save(); }
 
     /** A random question of a level, without repeating until all of that level were asked (FR-QST-04). */
@@ -175,6 +197,10 @@ public class QuestionBank {
         return sb.toString();
     }
     private static String clean(String s) { return s.replace('\t', ' ').replace('\n', ' ').replace('\r', ' '); }
+    /**
+     * Saves the bank, encrypted, to its file (NFR-13).
+     * @throws RuntimeException if the file cannot be written
+     */
     public void save() {
         try { Files.createDirectories(file.getParent()); Files.write(file, encrypt(serialize())); }
         catch (Exception e) { throw new RuntimeException("Could not save the question bank: " + e.getMessage(), e); }

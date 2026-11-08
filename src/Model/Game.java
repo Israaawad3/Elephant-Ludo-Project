@@ -8,6 +8,10 @@ import java.util.*;
  * Observers ({@link GameListener}) are notified when the state changes.
  */
 public class Game {
+    /**
+     * What the game is waiting for: a roll, a piece to move, a pass when no move exists,
+     * a choice of an opponent's piece, the game flow to finish an action, or nothing (game over).
+     */
     public enum Phase { ROLL, MOVE, NO_MOVE, CHOOSE, BUSY, OVER }
 
     public final Difficulty difficulty;
@@ -33,6 +37,13 @@ public class Game {
     public long startMillis, pausedAt;          // pausedAt = 0 when running
     private String msg = "", lastLogged = null;
 
+    /**
+     * Starts a new game: builds the board of the level, orders the players clockwise by castle and
+     * chooses the first player at random (FR-SET-06).
+     * @param d the difficulty level
+     * @param chosen the players (2–4)
+     * @param random the random generator for the board and the dice
+     */
     public Game(Difficulty d, List<Player> chosen, Random random) {
         this.difficulty = d; this.random = random;
         this.board = BoardFactory.create(d, random);
@@ -46,11 +57,18 @@ public class Game {
     }
 
     /* ---------- observer ---------- */
+    /**
+     * Registers an observer that is told about every change of the game (Observer pattern).
+     * @param l the listener, usually the game screen
+     */
     public void addListener(GameListener l) { listeners.add(l); }
+    /** @param l a listener added with {@link #addListener} */
     public void removeListener(GameListener l) { listeners.remove(l); }
+    /** Notifies all listeners that the game state changed. */
     public void fire() { for (GameListener l : new ArrayList<>(listeners)) l.gameChanged(this); }
 
     /* ---------- messages and move log ---------- */
+    /** @return the current status message shown above the board */
     public String message() { return msg; }
     /** Sets the status message; every new message is added to the move log (newest first). */
     public void say(String text) {
@@ -60,15 +78,36 @@ public class Game {
     }
     /** Adds text to the current message without a new log entry (it is logged with the next message). */
     public void appendMessage(String text) { msg = msg + text; }
+    /** @return the move log, newest message first (read-only) */
     public List<String> log() { return Collections.unmodifiableList(log); }
 
     /* ---------- queries ---------- */
+    /** @return the player whose turn it is */
     public Player current() { return players.get(turn); }
+    /** @return the route position of the finish (see {@link Board#finishIndex()}) */
     public int finish() { return board.finishIndex(); }
+    /**
+     * @param pos a route position
+     * @return true if the position is on the home path (the last 5 squares) or the finish
+     */
     public boolean inHome(int pos) { return pos >= finish() - 5; }            // 5 home-path squares + finish
+    /**
+     * @param p a player
+     * @param pos a route position of that player's pieces
+     * @return the key of the square at that position, or null for the castle (pos &lt; 0)
+     */
     public String keyOf(Player p, int pos) { return pos < 0 ? null : board.route(p.animal).get(pos); }
+    /**
+     * @param p a player
+     * @return how many of the player's pieces reached the finish
+     */
     public int finishedCount(Player p) { int n = 0; for (int x : p.pieces) if (x == finish()) n++; return n; }
+    /**
+     * @param p a player
+     * @return true if all four of the player's pieces reached the finish
+     */
     public boolean finishedAll(Player p) { return finishedCount(p) == 4; }
+    /** @return the game time in milliseconds, without the time the game was paused */
     public long elapsedMillis() { return (pausedAt != 0 ? pausedAt : System.currentTimeMillis()) - startMillis; }
 
     /** All pieces on a square (not castle). Each entry: {playerIndex, piece}. */

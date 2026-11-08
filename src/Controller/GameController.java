@@ -22,20 +22,38 @@ public class GameController {
     /** forced outcomes for tests */
     public Surprise forceSurprise;
 
+    /** The result of a finished game: the ranking, the history record and whether saving it failed. */
     public static class GameResult {
         public final List<Player> ranked; public final HistoryRecord record; public final boolean real; public final String saveError;
         GameResult(List<Player> r, HistoryRecord h, boolean real, String err) { ranked = r; record = h; this.real = real; saveError = err; }
     }
 
+    /**
+     * @param game the game to run
+     * @param ui the view used for questions, surprises and choices
+     * @param bank the question bank
+     * @param history the game history, where the result is saved
+     * @param onFinish called with the result when the game ends
+     */
     public GameController(Game game, GameUI ui, QuestionBank bank, HistoryRepository history, Consumer<GameResult> onFinish) {
         this.game = game; this.ui = ui; this.bank = bank; this.history = history; this.onFinish = onFinish;
     }
+    /** @return the game run by this controller */
     public Game game() { return game; }
+    /** Stops the game-flow thread (when the game is left or closed). */
     public void shutdown() { worker.shutdownNow(); }
 
     /* ---------- actions from the view (event thread) ---------- */
+    /** The player pressed Roll: the dice are rolled on the game-flow thread. */
     public void rollClicked() { if (game.phase == Game.Phase.ROLL) { game.phase = Game.Phase.BUSY; worker.submit(() -> safe(() -> roll(null))); } }
+    /** The player confirmed that no move is possible: the turn continues on the game-flow thread. */
     public void passClicked() { if (game.phase == Game.Phase.NO_MOVE) { game.phase = Game.Phase.BUSY; worker.submit(() -> safe(this::afterMove)); } }
+    /**
+     * The player clicked a piece: either the opponent's piece chosen for the "move an opponent back"
+     * surprise, or one of the current player's movable pieces.
+     * @param owner the player who owns the clicked piece
+     * @param k the index of the piece (0–3)
+     */
     public void pieceClicked(Player owner, int k) {
         if (game.phase == Game.Phase.CHOOSE && chooser != null && owner == game.chooserPlayer && game.chooserPieces.contains(k)) {
             CompletableFuture<Integer> c = chooser; chooser = null; game.phase = Game.Phase.BUSY; game.fire(); c.complete(k); return;
@@ -47,6 +65,11 @@ public class GameController {
     private void safe(Runnable r) { try { r.run(); } catch (Throwable t) { t.printStackTrace(); } }
 
     /* ---------- turn flow (game thread; also called directly by tests) ---------- */
+    /**
+     * Rolls the dice of the level (or the UltraBoost die after that surprise), applies the rule of 6
+     * (FR-DIC-03, FR-DIC-04) and finds the legal moves. Runs on the game-flow thread; also called by tests.
+     * @param forced fixed dice values {regular, multiplier} for tests, or null for random dice
+     */
     public void roll(int[] forced) {
         Game g = game;
         boolean ultra = g.extraUltra; g.extraUltra = false; g.endTurn = false;
@@ -77,6 +100,10 @@ public class GameController {
         g.say(rolled + " " + (partial ? "A Double Block is in the way: the piece will stop in front of it." : "Select a pulsing piece to move it."));
     }
 
+    /**
+     * Moves a piece by the current roll, then applies captures and the square's effect.
+     * @param k the index of the piece (0–3); ignored if it has no legal move
+     */
     public void move(int k) {
         Game g = game; Player p = g.current(); Move m = g.moves.get(k);
         if (m == null) { g.phase = Game.Phase.MOVE; return; }
@@ -163,6 +190,10 @@ public class GameController {
         }
     }
 
+    /**
+     * Ends a move: records finished players, ends the game when one player is left, and gives an extra
+     * roll (UltraBoost surprise, a 6, or a 6 owed from before an UltraBoost roll) or passes the turn.
+     */
     public void afterMove() {
         Game g = game; Player p = g.current();
         if (g.finishedAll(p) && !g.ranking.contains(p)) { g.ranking.add(p); g.appendMessage(" " + p.name + " finished in place " + g.ranking.size() + "!"); }
@@ -209,6 +240,10 @@ public class GameController {
         onFinish.accept(new GameResult(ranked, rec, real, err));
     }
 
+    /**
+     * @param ms a duration in milliseconds
+     * @return the duration as HH:MM:SS, the format of the history CSV
+     */
     public static String formatDuration(long ms) { long t = ms / 1000; return String.format("%02d:%02d:%02d", t / 3600, t % 3600 / 60, t % 60); }
     private static void sleep(long ms) { if (FAST) return; try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
 }

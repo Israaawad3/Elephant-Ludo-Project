@@ -18,10 +18,16 @@ public enum Difficulty {
         this.label = label; this.csv = csv; this.letter = letter; this.gridSize = g; this.offset = o; this.safeSquares = safe;
         this.questionsPerLevel = q; this.surpriseSquares = s; this.multiplierDie = die; this.multiplierFaces = faces; this.questionSteps = qSteps;
     }
+    /**
+     * @param s a level name as stored in the history CSV: easy, medium or hard (any case)
+     * @return the matching level
+     * @throws IllegalArgumentException if the name is not a level
+     */
     public static Difficulty fromCsv(String s) {
         for (Difficulty d : values()) if (d.csv.equalsIgnoreCase(s.trim())) return d;
         throw new IllegalArgumentException("Unknown difficulty: " + s);
     }
+    /** @return a one-line description of the level's board, dice and special squares, for the setup screen */
     public String info() {
         switch (this) {
             case EASY: return "Basic 52-square board · regular die · 4 safe, 4 arrow, 4 start squares";
@@ -29,6 +35,7 @@ public enum Difficulty {
             default: return "Adds 64- and 72-square outer tracks · regular + UltraBoost die · 12 safe, 12 arrow, 9 question, 3 surprise";
         }
     }
+    /** @return a short description of the tracks of this level */
     public String trackInfo() {
         switch (this) {
             case EASY: return "52-square track";
