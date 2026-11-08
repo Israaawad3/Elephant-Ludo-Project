@@ -54,7 +54,7 @@ public class EngineTest {
         bank = new QuestionBank(tmp.resolve("questions.dat"));
         Files.copy(Paths.get("data/History-DataBase_Tempalte - Game.csv"), tmp.resolve("h.csv"));
         repo = new HistoryRepository(tmp.resolve("h.csv"));
-        check(bank.all().size() == 33, "default question bank loaded (" + bank.all().size() + ")");
+        check(bank.all().size() == 48, "default question bank loaded (" + bank.all().size() + ")");
         check(!new String(Files.readAllBytes(tmp.resolve("questions.dat"))).contains("Scrum"), "question bank file is encrypted");
         HistoryRepository.LoadResult lr = repo.load();
         check(lr.records.size() == 1 && lr.records.get(0).places[0].equals("Mor"), "template CSV row is read");

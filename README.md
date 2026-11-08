@@ -22,7 +22,7 @@ Keep `LudoElephant.jar` and the `data` folder together. The game reads and write
 | File in `data/` | Content |
 |---|---|
 | `History-DataBase_Tempalte - Game.csv` | The game history: the CSV file published on the course website, used **unchanged** (same 8 columns). Every finished game appends one row. |
-| `questions.dat` | The question bank, **encrypted** (AES-GCM) so the answers cannot be read from the file. Created on the first run from the 33 default questions. |
+| `questions.dat` | The question bank, **encrypted** (AES-GCM) so the answers cannot be read from the file. Created on the first run from the 48 default questions. |
 | `admin.dat` | Only a **salted SHA-256 hash** of the administrator password. Created on the first run. |
 
 Administrator login: **admin / ludo2026** (can be changed in Question management → Change password).

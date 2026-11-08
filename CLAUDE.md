@@ -73,7 +73,7 @@ LudoElephant/
 ├── resources/                  packed into the JAR (loaded from the class path)
 │   ├── art/                    animal artwork, gift icon, "peek_*" feathered pictures for dialogs
 │   ├── fonts/                  Karantina (titles) + Poppins Bold (board symbols), SIL OFL licences
-│   └── data/questions_default.tsv   the 33 default questions (tab separated)
+│   └── data/questions_default.tsv   the 48 default questions (tab separated)
 ├── src/
 │   ├── Model/                  game state and rules – no Swing code
 │   ├── View/                   Swing screens, board drawing, dialogs, look and feel
@@ -208,7 +208,7 @@ Players 2–4; each name **1–15 characters, no commas, unique (case-insensitiv
 * Change password: needs the current password; the new one needs **8+ characters with a letter and a digit**.
 * Question rules (`QuestionFormPanel`, `QuestionBank`): text 1–300 characters, four **different** answers of 1–150 characters, exactly one correct answer, no duplicate question text, topic optional (stored as "General").
 * **Deletion rules**: blocked if fewer than **30 questions in total** or fewer than **5 in a level** would remain. (The HTML prototype also blocked *changing a question's level* when the old level would drop below 5; the Java version does not do this yet – a small gap you can close in `QuestionFormPanel`.)
-* The bank starts with **33 default questions** (11 easy, 11 medium, 11 hard) from `resources/data/questions_default.tsv` and is then persisted in `data/questions.dat`.
+* The bank starts with **48 default questions** (16 easy, 16 medium, 16 hard) from `resources/data/questions_default.tsv` and is then persisted in `data/questions.dat`.
 
 ### Security notes (be honest in the documentation / presentation)
 * `questions.dat` is encrypted with **AES-GCM**, but the key is derived from a constant in the source code (`QuestionBank.KEY`). It stops casual reading of the answers by opening the file; it is **not** protection against someone who has the source. A stronger design would derive the key from the admin password.
