@@ -195,7 +195,7 @@ All boards are built from one **52-square inner track** (the classic cross). The
 * A player who brings all four pieces to the finish gets the next rank and is skipped from then on.
 * The game ends when **all players but one have finished**; the last player gets the last rank.
 * The game-over screen shows the ranking, duration and difficulty, and the result is **appended to the history CSV**.
-* **Leaving a game** or closing the window does **not** save anything (unfinished games are never saved). The **"End game (demo)"** button ends the game at once; unfinished players are ranked by their progress (sum of piece positions) and the result is saved.
+* **Leaving a game** or closing the window does **not** save anything (unfinished games are never saved, FR-END-04). The prototype's "End game (demo)" button was removed because it saved unfinished games to the history.
 
 ### 5.6 Setup rules (`AppController.Setup`)
 Players 2–4; each name **1–15 characters, no commas, unique (case-insensitive)**; each player a different animal. Defaults: 4 players, Medium. The start button is disabled until everything is valid.

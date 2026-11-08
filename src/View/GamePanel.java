@@ -69,10 +69,7 @@ public class GamePanel extends JPanel implements MainFrame.Screen, MainFrame.Fil
         logList.setFont(Theme.body(15)); logList.setForeground(Theme.INK); logList.setVerticalAlignment(SwingConstants.TOP);
         JScrollPane logScroll = new JScrollPane(logList); logScroll.setBorder(null); logScroll.setOpaque(false); logScroll.getViewport().setOpaque(false); logScroll.setPreferredSize(new Dimension(300, 150));
         side.add(collapsible("Move log", logScroll, false)); side.add(Box.createVerticalStrut(8));
-        side.add(collapsible("Board legend", legend(), false)); side.add(Box.createVerticalStrut(8));
-        Widgets.Ticket end = new Widgets.Ticket("End game (demo)", Widgets.Ticket.Variant.PINK, Widgets.Ticket.Size.SMALL);
-        end.addActionListener(e -> { if (app.dialogs().confirm("End game (demo)", "In the prototype you can end a game at any time to see the results screen. Unfinished players are ranked by their progress on the board.", "Cancel", "Show results", false)) ctl.endGameDemo(); });
-        side.add(full(end, 44));
+        side.add(collapsible("Board legend", legend(), false));
         add(side, BorderLayout.EAST);
 
         game.addListener(this);

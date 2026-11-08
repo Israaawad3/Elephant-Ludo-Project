@@ -44,7 +44,6 @@ public class GameController {
         game.phase = Game.Phase.BUSY;
         worker.submit(() -> safe(() -> move(k)));
     }
-    public void endGameDemo() { worker.submit(() -> safe(() -> finish(false))); }
     private void safe(Runnable r) { try { r.run(); } catch (Throwable t) { t.printStackTrace(); } }
 
     /* ---------- turn flow (game thread; also called directly by tests) ---------- */
