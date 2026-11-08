@@ -25,7 +25,8 @@ public class QuestionFormPanel extends JPanel implements MainFrame.Screen, MainF
         JPanel tl = Widgets.column(); tl.add(Widgets.left(Widgets.label("Topic", Theme.bodyBold(17), Theme.INK))); tl.add(Widgets.left(topic));
         JPanel ll = Widgets.column(); ll.add(Widgets.left(Widgets.label("Level", Theme.bodyBold(17), Theme.INK))); ll.add(Widgets.left(level));
         topic.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46)); level.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
-        f.add(Widgets.row(16, tl, ll)); f.add(Box.createVerticalStrut(12));
+        f.add(Widgets.row(16, tl, ll));
+        JLabel eLevel = Widgets.label(" ", Theme.bodyBold(16), Theme.BAD); f.add(Widgets.left(eLevel)); f.add(Box.createVerticalStrut(6));
         f.add(Widgets.left(Widgets.label("<html><b>Four answers (1–150 characters each)</b> <span style='color:#5d4058'>– select the correct one</span></html>", Theme.body(17), Theme.INK)));
         f.add(Box.createVerticalStrut(6));
         for (int i = 0; i < 4; i++) {
@@ -44,13 +45,11 @@ public class QuestionFormPanel extends JPanel implements MainFrame.Screen, MainF
             Difficulty lv = Difficulty.fromCsv(((String) level.getSelectedItem()).toLowerCase());
             String[] o = new String[4]; for (int i = 0; i < 4; i++) o[i] = opts[i].getText().trim();
             int sel = -1; for (int i = 0; i < 4; i++) if (corr[i].isSelected()) sel = i;
-            boolean ok = true;
-            String et = t.isEmpty() ? "Enter the question text." : bank.duplicateText(t, q == null ? -1 : q.id) ? "A question with the same text already exists." : " ";
-            eText.setText(et); if (!et.equals(" ")) ok = false;
-            Set<String> distinct = new HashSet<>(); for (String x : o) distinct.add(x.toLowerCase());
-            String eo = Arrays.stream(o).anyMatch(String::isEmpty) ? "Fill in all four answers." : distinct.size() < 4 ? "The four answers must be different." : sel < 0 ? "Select the correct answer." : " ";
-            eOpts.setText(eo); if (!eo.equals(" ")) ok = false;
-            if (!ok) { app.frame().toast("Not saved – fix the highlighted fields", true); return; }
+            QuestionBank.Problems pr = bank.check(q, lv, t, o, sel);                       // the rules are in the Model (FR-QM-05, FR-QM-06)
+            eText.setText(pr.text == null ? " " : pr.text);
+            eOpts.setText(pr.answers == null ? " " : pr.answers);
+            eLevel.setText(pr.level == null ? " " : pr.level);
+            if (!pr.ok()) { app.frame().toast("Not saved – fix the highlighted fields", true); return; }
             if (q != null) { bank.update(q, lv, tp, t, o, sel); app.go("questions"); app.frame().toast("Question updated", false); }
             else { bank.add(lv, tp, t, o, sel); app.go("questions"); app.frame().toast("Question added", false); }
         });

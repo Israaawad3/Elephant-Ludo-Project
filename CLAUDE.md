@@ -79,7 +79,7 @@ LudoElephant/
 │   ├── View/                   Swing screens, board drawing, dialogs, look and feel
 │   └── Controller/             Main, AppController (navigation), GameController (turn flow), GameUI
 └── test/
-    ├── EngineTest.java         29 automated checks of the rules (no window)
+    ├── EngineTest.java         49 automated checks of the rules (no window)
     ├── GuiPlayTest.java        plays full games through the real window
     └── run_tests.sh / .bat
 ```
@@ -207,7 +207,7 @@ Players 2–4; each name **1–15 characters, no commas, unique (case-insensitiv
 * Entry: *Main menu → Question management → login* (`admin` / `ludo2026`). **3 wrong logins block login for 60 seconds** (kept in memory, resets when the program restarts). Leaving the admin screens ends the session.
 * Change password: needs the current password; the new one needs **8+ characters with a letter and a digit**.
 * Question rules (`QuestionFormPanel`, `QuestionBank`): text 1–300 characters, four **different** answers of 1–150 characters, exactly one correct answer, no duplicate question text, topic optional (stored as "General").
-* **Deletion rules**: blocked if fewer than **30 questions in total** or fewer than **5 in a level** would remain. (The HTML prototype also blocked *changing a question's level* when the old level would drop below 5; the Java version does not do this yet – a small gap you can close in `QuestionFormPanel`.)
+* **Deletion rules**: blocked if fewer than **30 questions in total** or fewer than **5 in a level** would remain. Changing a question's level is blocked by the same rule when the old level would drop below 5 (`QuestionBank.levelChangeBlockedReason`). All question checks are in `QuestionBank.check()` (Model); the form only shows the messages. A damaged line in `questions.dat` is skipped; an unreadable file is kept as `questions.dat.bad` and the defaults are loaded.
 * The bank starts with **48 default questions** (16 easy, 16 medium, 16 hard) from `resources/data/questions_default.tsv` and is then persisted in `data/questions.dat`.
 
 ### Security notes (be honest in the documentation / presentation)
@@ -253,7 +253,7 @@ Example rows (written with CRLF line endings):
 
 | Test | What it covers | How |
 |---|---|---|
-| `EngineTest` (29 checks) | Board squares per level, castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
+| `EngineTest` (49 checks) | Board squares per level, castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
 | `GuiPlayTest` | Plays complete Easy, Medium and Hard games through the real window (buttons, background thread, in-window dialogs, answers, surprises) | Needs a display (on Linux: `xvfb-run`); run from a folder that contains `LudoElephant.jar` and a `data/` copy, because it writes to history |
 
 Test hooks in production code: `GameController.FAST`, `GameController.forceSurprise`, `GameUI.choosePieceDirectly` (default `null`; the fake test UI picks a piece directly), `Modal.shownCard(frame)`.

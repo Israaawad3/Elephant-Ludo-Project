@@ -26,6 +26,42 @@ public class EngineTest {
         Game g = new Game(d, ps, new Random());
         return new GameController(g, ui, bank, repo, r -> last = r);
     }
+    /** Question validation (FR-QM-05, FR-QM-06) and safe loading of the question file, on a separate temporary bank. */
+    static void questionBankChecks() throws Exception {
+        QuestionBank qb = new QuestionBank(tmp.resolve("q-checks.dat"));
+        String[] ok = {"A", "B", "C", "D"};
+        check(qb.check(null, Difficulty.EASY, "A brand-new question?", ok, 2).ok(), "question check: a valid question is accepted");
+        check(qb.check(null, Difficulty.EASY, "  ", ok, 2).text != null, "question check: empty text is rejected");
+        check(qb.check(null, Difficulty.EASY, "x".repeat(301), ok, 2).text != null, "question check: text over 300 characters is rejected");
+        check(qb.check(null, Difficulty.EASY, qb.all().get(0).text.toUpperCase(), ok, 2).text != null, "question check: duplicate text is rejected");
+        check(qb.check(null, Difficulty.EASY, "Q?", new String[]{"A", "a", "C", "D"}, 2).answers != null, "question check: identical answers are rejected");
+        check(qb.check(null, Difficulty.EASY, "Q?", new String[]{"A", "", "C", "D"}, 2).answers != null, "question check: an empty answer is rejected");
+        check(qb.check(null, Difficulty.EASY, "Q?", ok, -1).answers != null, "question check: no correct answer is rejected");
+        boolean threw = false;
+        try { qb.add(Difficulty.EASY, "T", "", ok, 0); } catch (IllegalArgumentException e) { threw = true; }
+        check(threw && qb.all().size() == 48, "question bank: add() refuses an invalid question");
+
+        while (qb.count(Difficulty.EASY) > QuestionBank.MIN_PER_LEVEL)                 // leave exactly 5 easy questions
+            for (Question q : qb.all()) if (q.level == Difficulty.EASY) { qb.delete(q); break; }
+        Question easy = null; for (Question q : qb.all()) if (q.level == Difficulty.EASY) easy = q;
+        Question medium = null; for (Question q : qb.all()) if (q.level == Difficulty.MEDIUM) medium = q;
+        check(qb.levelChangeBlockedReason(easy, Difficulty.MEDIUM) != null, "question level: moving the 5th easy question to another level is blocked");
+        check(qb.levelChangeBlockedReason(medium, Difficulty.EASY) == null, "question level: moving a question from a level with more than 5 is allowed");
+        check(qb.levelChangeBlockedReason(easy, Difficulty.EASY) == null, "question level: keeping the same level is allowed");
+        threw = false;
+        try { qb.update(easy, Difficulty.HARD, easy.topic, easy.text, easy.options, easy.correct); } catch (IllegalArgumentException e) { threw = true; }
+        check(threw && easy.level == Difficulty.EASY && qb.count(Difficulty.EASY) == 5, "question level: update() refuses the blocked level change");
+
+        check(QuestionBank.parseLine("7\teasy\tT\tText?\tA\tB\tC\tD\t1") != null, "question file: a correct line is read");
+        check(QuestionBank.parseLine("7\tveryhard\tT\tText?\tA\tB\tC\tD\t1") == null
+            && QuestionBank.parseLine("x\teasy\tT\tText?\tA\tB\tC\tD\t1") == null
+            && QuestionBank.parseLine("7\teasy\tT\tText?\tA\tB\tC\tD\t9") == null
+            && QuestionBank.parseLine("7\teasy\tT\tText?\tA\tB") == null, "question file: damaged lines are skipped, not fatal");
+        Path broken = tmp.resolve("q-broken.dat"); Files.write(broken, new byte[]{1, 2, 3, 4, 5});
+        QuestionBank fromBroken = new QuestionBank(broken);
+        check(fromBroken.all().size() == 48 && Files.exists(tmp.resolve("q-broken.dat.bad")), "question file: an unreadable file is kept as .bad and the defaults are loaded");
+    }
+
     /** A Medium game where player 0's piece 0 will land on a "Move an opponent back" surprise with the roll {3, 2}. */
     static GameController opponentSurprise(FakeUI ui, int n) {
         GameController c = newGame(Difficulty.MEDIUM, n, ui); Game g = c.game(); g.turn = 0;
@@ -56,6 +92,7 @@ public class EngineTest {
         repo = new HistoryRepository(tmp.resolve("h.csv"));
         check(bank.all().size() == 48, "default question bank loaded (" + bank.all().size() + ")");
         check(!new String(Files.readAllBytes(tmp.resolve("questions.dat"))).contains("Scrum"), "question bank file is encrypted");
+        questionBankChecks();
         HistoryRepository.LoadResult lr = repo.load();
         check(lr.records.size() == 1 && lr.records.get(0).places[0].equals("Mor"), "template CSV row is read");
 

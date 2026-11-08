@@ -31,16 +31,83 @@ public class QuestionBank {
         if (count(q.level) - 1 < MIN_PER_LEVEL) return "Deleting this question would leave only " + (count(q.level) - 1) + " " + q.level.label.toLowerCase() + " questions (minimum 5). Add a question first.";
         return null;
     }
+    /**
+     * Why changing the level of {@code q} to {@code newLevel} is blocked, or null if it is allowed.
+     * Moving a question out of its level must not leave that level with fewer than {@link #MIN_PER_LEVEL}
+     * questions, the same rule as deleting (FR-QM-06).
+     * @param q the question being edited
+     * @param newLevel the level chosen in the form
+     * @return the reason, or null if the change is allowed
+     */
+    public String levelChangeBlockedReason(Question q, Difficulty newLevel) {
+        if (q == null || newLevel == null || q.level == newLevel) return null;
+        if (count(q.level) - 1 < MIN_PER_LEVEL) return "Changing the level would leave only " + (count(q.level) - 1) + " " + q.level.label.toLowerCase() + " questions (minimum 5). Add a " + q.level.label.toLowerCase() + " question first.";
+        return null;
+    }
     public boolean duplicateText(String text, int ignoreId) {
         for (Question q : questions) if (q.id != ignoreId && q.text.trim().equalsIgnoreCase(text.trim())) return true;
         return false;
     }
+
+    /** The problems found when checking a question before it is saved; each field is null when that part is valid. */
+    public static final class Problems {
+        /** Problem with the question text, the four answers / correct answer, or the level. */
+        public String text, answers, level;
+        /** @return true if nothing is wrong and the question may be saved */
+        public boolean ok() { return text == null && answers == null && level == null; }
+        @Override public String toString() { return String.join(" ", Objects.toString(text, ""), Objects.toString(answers, ""), Objects.toString(level, "")).trim(); }
+    }
+
+    /**
+     * Checks a question before it is added or edited (FR-QM-05, FR-QM-06): text of 1–300 characters and not a
+     * duplicate; four different answers of 1–150 characters; one correct answer (index 0–3); a level that may be
+     * chosen. The rules live in the Model so that the form and any other caller use the same checks.
+     * @param editing the question being edited, or null when a new question is added
+     * @param level the chosen level
+     * @param text the question text
+     * @param opts the four answers
+     * @param correct index of the correct answer (0–3), or −1 if none is selected
+     * @return the problems found (see {@link Problems#ok()})
+     */
+    public Problems check(Question editing, Difficulty level, String text, String[] opts, int correct) {
+        Problems p = new Problems();
+        String t = text == null ? "" : text.trim();
+        if (t.isEmpty()) p.text = "Enter the question text.";
+        else if (t.length() > 300) p.text = "The question text can have at most 300 characters.";
+        else if (duplicateText(t, editing == null ? -1 : editing.id)) p.text = "A question with the same text already exists.";
+        if (opts == null || opts.length != 4) p.answers = "Enter exactly four answers.";
+        else {
+            Set<String> distinct = new HashSet<>(); boolean empty = false, tooLong = false;
+            for (String o : opts) { String x = o == null ? "" : o.trim(); empty |= x.isEmpty(); tooLong |= x.length() > 150; distinct.add(x.toLowerCase()); }
+            if (empty) p.answers = "Fill in all four answers.";
+            else if (tooLong) p.answers = "Each answer can have at most 150 characters.";
+            else if (distinct.size() < 4) p.answers = "The four answers must be different.";
+            else if (correct < 0 || correct > 3) p.answers = "Select the correct answer.";
+        }
+        if (level == null) p.level = "Choose a level.";
+        else p.level = levelChangeBlockedReason(editing, level);
+        return p;
+    }
+
+    /**
+     * Adds a new question and saves the bank.
+     * @throws IllegalArgumentException if the question is not valid (see {@link #check})
+     */
     public void add(Difficulty level, String topic, String text, String[] opts, int correct) {
-        questions.add(new Question(nextId++, level, topic, text, opts, correct)); save();
+        Problems p = check(null, level, text, opts, correct);
+        if (!p.ok()) throw new IllegalArgumentException(p.toString());
+        questions.add(new Question(nextId++, level, topic, text.trim(), trimAll(opts), correct)); save();
     }
+    /**
+     * Changes an existing question and saves the bank.
+     * @throws IllegalArgumentException if the new values are not valid (see {@link #check})
+     */
     public void update(Question q, Difficulty level, String topic, String text, String[] opts, int correct) {
-        q.level = level; q.topic = topic; q.text = text; q.options = opts; q.correct = correct; save();
+        Problems p = check(q, level, text, opts, correct);
+        if (!p.ok()) throw new IllegalArgumentException(p.toString());
+        q.level = level; q.topic = topic; q.text = text.trim(); q.options = trimAll(opts); q.correct = correct; save();
     }
+    private static String[] trimAll(String[] a) { String[] r = new String[a.length]; for (int i = 0; i < a.length; i++) r[i] = a[i].trim(); return r; }
     public void delete(Question q) { questions.remove(q); save(); }
 
     /** A random question of a level, without repeating until all of that level were asked (FR-QST-04). */
@@ -53,25 +120,52 @@ public class QuestionBank {
     }
 
     /* ---------- storage ---------- */
+    /** Number of damaged lines that were skipped the last time the bank was loaded. */
+    private int skippedLines;
+    /** @return how many damaged lines were skipped when the bank was loaded (0 when the file was fine) */
+    public int skippedLines() { return skippedLines; }
+
+    /**
+     * Loads the bank. A damaged line is skipped instead of discarding the whole bank. If the file cannot be
+     * decrypted at all, it is kept as {@code questions.dat.bad} (so the admin's questions are not silently lost)
+     * and the bank starts again from the default questions.
+     */
     private void load() {
-        questions.clear();
-        try {
-            String text = Files.exists(file) ? decrypt(Files.readAllBytes(file)) : defaults();
-            parse(text);
-            if (!Files.exists(file)) save();
-        } catch (Exception e) {
-            try { questions.clear(); parse(defaults()); save(); } catch (Exception ignored) {}
+        questions.clear(); skippedLines = 0;
+        boolean exists = Files.exists(file);
+        String text;
+        try { text = exists ? decrypt(Files.readAllBytes(file)) : defaults(); }
+        catch (Exception e) {
+            try { if (exists) Files.copy(file, file.resolveSibling(file.getFileName() + ".bad"), StandardCopyOption.REPLACE_EXISTING); } catch (IOException ignored) {}
+            exists = false;
+            try { text = defaults(); } catch (IOException e2) { throw new IllegalStateException("The default questions are missing from the program.", e2); }
         }
+        parse(text);
+        if (!exists) { try { save(); } catch (RuntimeException ignored) {} }   // the game still works if the folder is read-only
     }
+    /** Reads the tab-separated lines; lines with a wrong format or invalid values are skipped and counted. */
     private void parse(String text) {
+        Set<Integer> ids = new HashSet<>();
         for (String line : text.split("\n")) {
             if (line.isBlank()) continue;
-            String[] f = line.split("\t", -1);
-            if (f.length < 9) continue;
-            int id = Integer.parseInt(f[0].trim());
-            questions.add(new Question(id, Difficulty.fromCsv(f[1]), f[2], f[3], new String[]{f[4], f[5], f[6], f[7]}, Integer.parseInt(f[8].trim())));
-            nextId = Math.max(nextId, id + 1);
+            Question q = parseLine(line);
+            if (q == null || !ids.add(q.id)) { skippedLines++; continue; }
+            questions.add(q);
+            nextId = Math.max(nextId, q.id + 1);
         }
+    }
+    /** @return the question on this line, or null if the line is damaged (wrong field count, level, id or correct index) */
+    public static Question parseLine(String line) {
+        String[] f = line.replace("\r", "").split("\t", -1);
+        if (f.length < 9) return null;
+        try {
+            int id = Integer.parseInt(f[0].trim()), correct = Integer.parseInt(f[8].trim());
+            Difficulty level = Difficulty.fromCsv(f[1]);
+            String[] opts = {f[4], f[5], f[6], f[7]};
+            if (id < 1 || correct < 0 || correct > 3 || f[3].isBlank()) return null;
+            for (String o : opts) if (o.isBlank()) return null;
+            return new Question(id, level, f[2], f[3], opts, correct);
+        } catch (IllegalArgumentException e) { return null; }                     // NumberFormatException or unknown level
     }
     private String serialize() {
         StringBuilder sb = new StringBuilder();
