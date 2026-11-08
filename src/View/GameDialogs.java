@@ -12,161 +12,435 @@ import java.util.concurrent.atomic.*;
 /** Dialogs used during a game (questions, surprises, choosing an opponent) and simple confirm/info boxes. */
 public class GameDialogs implements GameUI {
     private final MainFrame frame;
-    public GameDialogs(MainFrame f) { frame = f; }
+
+    public GameDialogs(MainFrame f) {
+        frame = f;
+    }
 
     private static void onEdt(Runnable r) {
         if (SwingUtilities.isEventDispatchThread()) r.run();
-        else try { SwingUtilities.invokeAndWait(r); } catch (Exception e) { throw new RuntimeException(e); }
+        else
+            try {
+                SwingUtilities.invokeAndWait(r);
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
     }
-    static String esc(String s) { return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"); }
+
+    static String esc(String s) {
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
 
     /* ---------- question ---------- */
-    @Override public boolean askQuestion(Question q) {
+    @Override
+    public boolean askQuestion(Question q) {
         AtomicBoolean result = new AtomicBoolean();
-        onEdt(() -> {
-            Modal m = new Modal(frame, "Question time!");
-            m.art("peek_frog.png", 0.90, 0.0, 190, 0, -58, 3).art("peek_rabbit.png", 0.0, 0.93, 210, -62, 20, -2).art("peek_bird.png", 1.0, 0.86, 120, 58, 40, 2);
-            int steps = q.level.questionSteps; String st = steps == 1 ? "1 step" : steps + " steps";
-            JLabel chip = new JLabel(q.level.letter + " · " + q.level.label + " question · " + q.topic) {
-                @Override protected void paintComponent(Graphics g0) { Graphics2D g = (Graphics2D) g0.create(); Theme.quality(g);
-                    RoundRectangle2D r = new RoundRectangle2D.Double(1, 1, getWidth() - 3, getHeight() - 3, getHeight(), getHeight()); g.setColor(Theme.level(q.level)); g.fill(r); g.setColor(Theme.INK); g.setStroke(new BasicStroke(1.5f)); g.draw(r); g.dispose(); super.paintComponent(g0); } };
-            chip.setFont(Theme.bodyBold(16)); chip.setForeground(Theme.INK); chip.setBorder(new EmptyBorder(2, 12, 2, 12)); chip.setAlignmentX(0);
-            m.body.add(Widgets.row(0, chip, Widgets.glue()));
-            m.body.add(Box.createVerticalStrut(6));
-            m.body.add(Modal.text(esc(q.text), Theme.bodyBold(24), Theme.INK, 540));
-            m.body.add(Box.createVerticalStrut(6));
-            m.body.add(Modal.text("Correct: " + st + " forward · Wrong: " + st + " back · No time limit", Theme.body(16), Theme.MUTED, 540));
-            m.body.add(Box.createVerticalStrut(12));
-            Option[] opts = new Option[4]; AtomicInteger chosen = new AtomicInteger(-1);
-            Widgets.Ticket confirm = new Widgets.Ticket("Confirm", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.BIG); confirm.setEnabled(false);
-            Widgets.Note fb = new Widgets.Note("", "info"); fb.setVisible(false); fb.setAlignmentX(0);
-            for (int i = 0; i < 4; i++) {
-                int idx = i; opts[i] = new Option("ABCD".charAt(i), q.options[i]);
-                opts[i].addActionListener(e -> { chosen.set(idx); for (Option o : opts) o.setSelectedState(o == opts[idx]); confirm.setEnabled(true); });
-                m.body.add(opts[i]); m.body.add(Box.createVerticalStrut(10));
-            }
-            m.body.add(fb); m.body.add(Box.createVerticalStrut(14));
-            m.body.add(Widgets.row(0, Widgets.glue(), confirm, Widgets.glue()));
-            confirm.addActionListener(e -> {
-                if (confirm.getText().equals("CONTINUE")) { m.dispose(); return; }
-                if (chosen.get() < 0) return;
-                boolean ok = chosen.get() == q.correct; result.set(ok);
-                for (int i = 0; i < 4; i++) { opts[i].lock(); if (i == q.correct) opts[i].mark(true); else if (i == chosen.get()) opts[i].mark(false); }
-                fb.setKind(ok ? "info" : "err");
-                String check = Theme.symbolHtml("✓"), cross = Theme.symbolHtml("✗");
-                fb.setText(ok ? "<b>" + check + " Correct! The piece moves " + st + " forward.</b>"
-                              : "<b>" + cross + " Wrong. The correct answer is marked " + check + ". The piece moves " + st + " back.</b>");
-                fb.setVisible(true); confirm.setText("CONTINUE"); m.pack(); m.setLocationRelativeTo(frame); confirm.requestFocusInWindow();
-            });
-            m.open(640);
-        });
+        onEdt(
+                () -> {
+                    Modal m = new Modal(frame, "Question time!");
+                    m.art("peek_frog.png", 0.90, 0.0, 190, 0, -58, 3)
+                            .art("peek_rabbit.png", 0.0, 0.93, 210, -62, 20, -2)
+                            .art("peek_bird.png", 1.0, 0.86, 120, 58, 40, 2);
+                    int steps = q.level.questionSteps;
+                    String st = steps == 1 ? "1 step" : steps + " steps";
+                    JLabel chip =
+                            new JLabel(
+                                    q.level.letter
+                                            + " · "
+                                            + q.level.label
+                                            + " question · "
+                                            + q.topic) {
+                                @Override
+                                protected void paintComponent(Graphics g0) {
+                                    Graphics2D g = (Graphics2D) g0.create();
+                                    Theme.quality(g);
+                                    RoundRectangle2D r =
+                                            new RoundRectangle2D.Double(
+                                                    1,
+                                                    1,
+                                                    getWidth() - 3,
+                                                    getHeight() - 3,
+                                                    getHeight(),
+                                                    getHeight());
+                                    g.setColor(Theme.level(q.level));
+                                    g.fill(r);
+                                    g.setColor(Theme.INK);
+                                    g.setStroke(new BasicStroke(1.5f));
+                                    g.draw(r);
+                                    g.dispose();
+                                    super.paintComponent(g0);
+                                }
+                            };
+                    chip.setFont(Theme.bodyBold(16));
+                    chip.setForeground(Theme.INK);
+                    chip.setBorder(new EmptyBorder(2, 12, 2, 12));
+                    chip.setAlignmentX(0);
+                    m.body.add(Widgets.row(0, chip, Widgets.glue()));
+                    m.body.add(Box.createVerticalStrut(6));
+                    m.body.add(Modal.text(esc(q.text), Theme.bodyBold(24), Theme.INK, 540));
+                    m.body.add(Box.createVerticalStrut(6));
+                    m.body.add(
+                            Modal.text(
+                                    "Correct: "
+                                            + st
+                                            + " forward · Wrong: "
+                                            + st
+                                            + " back · No time limit",
+                                    Theme.body(16),
+                                    Theme.MUTED,
+                                    540));
+                    m.body.add(Box.createVerticalStrut(12));
+                    Option[] opts = new Option[4];
+                    AtomicInteger chosen = new AtomicInteger(-1);
+                    Widgets.Ticket confirm =
+                            new Widgets.Ticket(
+                                    "Confirm",
+                                    Widgets.Ticket.Variant.LIME,
+                                    Widgets.Ticket.Size.BIG);
+                    confirm.setEnabled(false);
+                    Widgets.Note fb = new Widgets.Note("", "info");
+                    fb.setVisible(false);
+                    fb.setAlignmentX(0);
+                    for (int i = 0; i < 4; i++) {
+                        int idx = i;
+                        opts[i] = new Option("ABCD".charAt(i), q.options[i]);
+                        opts[i].addActionListener(
+                                e -> {
+                                    chosen.set(idx);
+                                    for (Option o : opts) o.setSelectedState(o == opts[idx]);
+                                    confirm.setEnabled(true);
+                                });
+                        m.body.add(opts[i]);
+                        m.body.add(Box.createVerticalStrut(10));
+                    }
+                    m.body.add(fb);
+                    m.body.add(Box.createVerticalStrut(14));
+                    m.body.add(Widgets.row(0, Widgets.glue(), confirm, Widgets.glue()));
+                    confirm.addActionListener(
+                            e -> {
+                                if (confirm.getText().equals("CONTINUE")) {
+                                    m.dispose();
+                                    return;
+                                }
+                                if (chosen.get() < 0) return;
+                                boolean ok = chosen.get() == q.correct;
+                                result.set(ok);
+                                for (int i = 0; i < 4; i++) {
+                                    opts[i].lock();
+                                    if (i == q.correct) opts[i].mark(true);
+                                    else if (i == chosen.get()) opts[i].mark(false);
+                                }
+                                fb.setKind(ok ? "info" : "err");
+                                String check = Theme.symbolHtml("✓"), cross = Theme.symbolHtml("✗");
+                                fb.setText(
+                                        ok
+                                                ? "<b>"
+                                                        + check
+                                                        + " Correct! The piece moves "
+                                                        + st
+                                                        + " forward.</b>"
+                                                : "<b>"
+                                                        + cross
+                                                        + " Wrong. The correct answer is marked "
+                                                        + check
+                                                        + ". The piece moves "
+                                                        + st
+                                                        + " back.</b>");
+                                fb.setVisible(true);
+                                confirm.setText("CONTINUE");
+                                m.pack();
+                                m.setLocationRelativeTo(frame);
+                                confirm.requestFocusInWindow();
+                            });
+                    m.open(640);
+                });
         return result.get();
     }
 
     /** answer option (.opt) */
     static class Option extends JButton {
-        private final char letter; private boolean sel; private Boolean mark;
+        private final char letter;
+        private boolean sel;
+        private Boolean mark;
+
         Option(char letter, String text) {
-            super("<html>" + esc(text) + "</html>"); this.letter = letter;
-            setFont(Theme.body(18)); setForeground(Theme.INK); setHorizontalAlignment(LEFT); setContentAreaFilled(false); setFocusPainted(false); setBorderPainted(false);
-            setBorder(new EmptyBorder(8, 56, 8, 40)); setAlignmentX(0); setMaximumSize(new Dimension(Integer.MAX_VALUE, 80)); setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            super("<html>" + esc(text) + "</html>");
+            this.letter = letter;
+            setFont(Theme.body(18));
+            setForeground(Theme.INK);
+            setHorizontalAlignment(LEFT);
+            setContentAreaFilled(false);
+            setFocusPainted(false);
+            setBorderPainted(false);
+            setBorder(new EmptyBorder(8, 56, 8, 40));
+            setAlignmentX(0);
+            setMaximumSize(new Dimension(Integer.MAX_VALUE, 80));
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         }
-        void setSelectedState(boolean b) { sel = b; repaint(); }
-        void mark(boolean correct) { mark = correct; repaint(); }
+
+        void setSelectedState(boolean b) {
+            sel = b;
+            repaint();
+        }
+
+        void mark(boolean correct) {
+            mark = correct;
+            repaint();
+        }
+
         /** after the answer: no more clicks, but the text stays fully readable */
-        void lock() { for (java.awt.event.ActionListener l : getActionListeners()) removeActionListener(l); setCursor(Cursor.getDefaultCursor()); setFocusable(false); }
-        @Override public Dimension getPreferredSize() { Dimension d = super.getPreferredSize(); return new Dimension(560, Math.max(48, d.height)); }
-        @Override protected void paintComponent(Graphics g0) {
-            Graphics2D g = (Graphics2D) g0.create(); Theme.quality(g); int w = getWidth(), h = getHeight();
+        void lock() {
+            for (java.awt.event.ActionListener l : getActionListeners()) removeActionListener(l);
+            setCursor(Cursor.getDefaultCursor());
+            setFocusable(false);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            Dimension d = super.getPreferredSize();
+            return new Dimension(560, Math.max(48, d.height));
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0.create();
+            Theme.quality(g);
+            int w = getWidth(), h = getHeight();
             RoundRectangle2D r = new RoundRectangle2D.Double(4, 4, w - 8, h - 8, 22, 22);
-            Color bg = mark != null ? (mark ? new Color(0xDFF0D8) : new Color(0xF6D6D2)) : sel ? new Color(0xF3F9D6) : Theme.FIELD;
-            if (sel && mark == null) { g.setColor(Theme.LIME); g.setStroke(new BasicStroke(8)); g.draw(r); }
-            g.setColor(bg); g.fill(r);
-            g.setColor(mark != null ? (mark ? Theme.OK : Theme.BAD) : Theme.INK); g.setStroke(new BasicStroke(2.5f)); g.draw(r);
-            g.setColor(Theme.PINK); g.fillOval(16, h / 2 - 15, 30, 30); g.setColor(Theme.INK); g.setFont(Theme.bodyBold(17));
-            FontMetrics fm = g.getFontMetrics(); g.drawString(String.valueOf(letter), 31 - fm.charWidth(letter) / 2, h / 2 + 6);
-            if (mark != null) { g.setFont(Theme.symbol(20, true)); g.setColor(mark ? Theme.OK : Theme.BAD); g.drawString(mark ? "✓" : "✗", w - 34, h / 2 + 7); }
-            g.dispose(); super.paintComponent(g0);
+            Color bg =
+                    mark != null
+                            ? (mark ? new Color(0xDFF0D8) : new Color(0xF6D6D2))
+                            : sel ? new Color(0xF3F9D6) : Theme.FIELD;
+            if (sel && mark == null) {
+                g.setColor(Theme.LIME);
+                g.setStroke(new BasicStroke(8));
+                g.draw(r);
+            }
+            g.setColor(bg);
+            g.fill(r);
+            g.setColor(mark != null ? (mark ? Theme.OK : Theme.BAD) : Theme.INK);
+            g.setStroke(new BasicStroke(2.5f));
+            g.draw(r);
+            g.setColor(Theme.PINK);
+            g.fillOval(16, h / 2 - 15, 30, 30);
+            g.setColor(Theme.INK);
+            g.setFont(Theme.bodyBold(17));
+            FontMetrics fm = g.getFontMetrics();
+            g.drawString(String.valueOf(letter), 31 - fm.charWidth(letter) / 2, h / 2 + 6);
+            if (mark != null) {
+                g.setFont(Theme.symbol(20, true));
+                g.setColor(mark ? Theme.OK : Theme.BAD);
+                g.drawString(mark ? "✓" : "✗", w - 34, h / 2 + 7);
+            }
+            g.dispose();
+            super.paintComponent(g0);
         }
     }
 
     /* ---------- surprise ---------- */
-    @Override public void showSurprise(String title, String text) {
-        onEdt(() -> {
-            Modal m = new Modal(frame, "Surprise!", Theme.LIME, 44);
-            JPanel content = new JPanel(new BorderLayout(12, 0)); content.setOpaque(false); content.setAlignmentX(0);
-            JPanel col = Widgets.column();
-            col.add(Modal.text(esc(title), Theme.bodyBold(24), Theme.INK, 400)); col.add(Box.createVerticalStrut(8));
-            col.add(Modal.text(esc(text), Theme.body(17), Theme.INK, 400)); col.add(Box.createVerticalStrut(8));
-            col.add(Modal.text("Outcome drawn with the probabilities of the SRS (FR-SUR-01).", Theme.body(16), Theme.MUTED, 400));
-            content.add(col, BorderLayout.CENTER); content.add(new Widgets.Picture("gift.png", 110), BorderLayout.EAST);
-            m.body.add(content); m.body.add(Box.createVerticalStrut(14));
-            Widgets.Ticket ok = new Widgets.Ticket("OK", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.NORMAL); ok.addActionListener(e -> m.dispose());
-            m.body.add(Widgets.row(0, ok, Widgets.glue()));
-            m.onEscape(m::dispose);   // Esc = OK
-            m.open(640);
-        });
+    @Override
+    public void showSurprise(String title, String text) {
+        onEdt(
+                () -> {
+                    Modal m = new Modal(frame, "Surprise!", Theme.LIME, 44);
+                    JPanel content = new JPanel(new BorderLayout(12, 0));
+                    content.setOpaque(false);
+                    content.setAlignmentX(0);
+                    JPanel col = Widgets.column();
+                    col.add(Modal.text(esc(title), Theme.bodyBold(24), Theme.INK, 400));
+                    col.add(Box.createVerticalStrut(8));
+                    col.add(Modal.text(esc(text), Theme.body(17), Theme.INK, 400));
+                    col.add(Box.createVerticalStrut(8));
+                    col.add(
+                            Modal.text(
+                                    "Outcome drawn with the probabilities of the SRS (FR-SUR-01).",
+                                    Theme.body(16),
+                                    Theme.MUTED,
+                                    400));
+                    content.add(col, BorderLayout.CENTER);
+                    content.add(new Widgets.Picture("gift.png", 110), BorderLayout.EAST);
+                    m.body.add(content);
+                    m.body.add(Box.createVerticalStrut(14));
+                    Widgets.Ticket ok =
+                            new Widgets.Ticket(
+                                    "OK", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.NORMAL);
+                    ok.addActionListener(e -> m.dispose());
+                    m.body.add(Widgets.row(0, ok, Widgets.glue()));
+                    m.onEscape(m::dispose); // Esc = OK
+                    m.open(640);
+                });
     }
-    @Override public Player chooseOpponent(List<Player> opponents) {
+
+    @Override
+    public Player chooseOpponent(List<Player> opponents) {
         AtomicReference<Player> res = new AtomicReference<>(opponents.get(0));
-        onEdt(() -> {
-            Modal m = new Modal(frame, "Surprise!", Theme.LIME, 44);
-            m.body.add(Modal.text("Choose an opponent", Theme.bodyBold(24), Theme.INK, 520)); m.body.add(Box.createVerticalStrut(6));
-            m.body.add(Modal.text("One of their pieces will move back half of your roll, rounded up.", Theme.body(17), Theme.INK, 520)); m.body.add(Box.createVerticalStrut(12));
-            JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0)); row.setOpaque(false); row.setAlignmentX(0);
-            for (Player p : opponents) {
-                Widgets.Ticket b = new Widgets.Ticket(p.name, Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.NORMAL) {
-                    { leftPad(38); }
-                    @Override protected void paintComponent(Graphics g) { super.paintComponent(g); Widgets.paintBadge((Graphics2D) g, p.animal, 18, (getHeight() - 30) / 2.0, 30, true); } };
-                b.onPaper(); b.addActionListener(e -> { res.set(p); m.dispose(); }); row.add(b);
-            }
-            m.body.add(row); m.open(600);
-        });
+        onEdt(
+                () -> {
+                    Modal m = new Modal(frame, "Surprise!", Theme.LIME, 44);
+                    m.body.add(
+                            Modal.text("Choose an opponent", Theme.bodyBold(24), Theme.INK, 520));
+                    m.body.add(Box.createVerticalStrut(6));
+                    m.body.add(
+                            Modal.text(
+                                    "One of their pieces will move back half of your roll, rounded"
+                                        + " up.",
+                                    Theme.body(17),
+                                    Theme.INK,
+                                    520));
+                    m.body.add(Box.createVerticalStrut(12));
+                    JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+                    row.setOpaque(false);
+                    row.setAlignmentX(0);
+                    for (Player p : opponents) {
+                        Widgets.Ticket b =
+                                new Widgets.Ticket(
+                                        p.name,
+                                        Widgets.Ticket.Variant.CREAM,
+                                        Widgets.Ticket.Size.NORMAL) {
+                                    {
+                                        leftPad(38);
+                                    }
+
+                                    @Override
+                                    protected void paintComponent(Graphics g) {
+                                        super.paintComponent(g);
+                                        Widgets.paintBadge(
+                                                (Graphics2D) g,
+                                                p.animal,
+                                                18,
+                                                (getHeight() - 30) / 2.0,
+                                                30,
+                                                true);
+                                    }
+                                };
+                        b.onPaper();
+                        b.addActionListener(
+                                e -> {
+                                    res.set(p);
+                                    m.dispose();
+                                });
+                        row.add(b);
+                    }
+                    m.body.add(row);
+                    m.open(600);
+                });
         return res.get();
     }
-    @Override public int rollForOpponent(Player opp) {
+
+    @Override
+    public int rollForOpponent(Player opp) {
         AtomicInteger v = new AtomicInteger(0);
-        onEdt(() -> {
-            Modal m = new Modal(frame, "Surprise!", Theme.LIME, 44);
-            m.body.add(Modal.text("Roll for " + esc(opp.name), Theme.bodyBold(24), Theme.INK, 480)); m.body.add(Box.createVerticalStrut(8));
-            DieView die = new DieView(96); JPanel dieRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0)); dieRow.setOpaque(false); dieRow.setAlignmentX(0); dieRow.add(die); dieRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 108)); m.body.add(dieRow);
-            JLabel res = Widgets.label(" ", Theme.bodyBold(17), Theme.INK); res.setHorizontalAlignment(SwingConstants.CENTER); res.setAlignmentX(0); res.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30)); m.body.add(Box.createVerticalStrut(8)); m.body.add(res); m.body.add(Box.createVerticalStrut(14));
-            Widgets.Ticket b = new Widgets.Ticket("Roll dice", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.NORMAL, Icons.Kind.DIE, true);
-            b.addActionListener(e -> {
-                if (v.get() == 0) { int d = 1 + (int) (Math.random() * 6); v.set(d); die.setValue(d);
-                    res.setText("You rolled " + d + ": the piece moves back " + ((d + 1) / 2) + " step" + (d > 1 ? "s" : "") + "."); b.setText("CHOOSE THE PIECE"); m.pack(); m.setLocationRelativeTo(frame); }
-                else m.dispose();
-            });
-            m.body.add(Widgets.row(0, Widgets.glue(), b, Widgets.glue())); m.open(560);
-        });
+        onEdt(
+                () -> {
+                    Modal m = new Modal(frame, "Surprise!", Theme.LIME, 44);
+                    m.body.add(
+                            Modal.text(
+                                    "Roll for " + esc(opp.name),
+                                    Theme.bodyBold(24),
+                                    Theme.INK,
+                                    480));
+                    m.body.add(Box.createVerticalStrut(8));
+                    DieView die = new DieView(96);
+                    JPanel dieRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+                    dieRow.setOpaque(false);
+                    dieRow.setAlignmentX(0);
+                    dieRow.add(die);
+                    dieRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 108));
+                    m.body.add(dieRow);
+                    JLabel res = Widgets.label(" ", Theme.bodyBold(17), Theme.INK);
+                    res.setHorizontalAlignment(SwingConstants.CENTER);
+                    res.setAlignmentX(0);
+                    res.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+                    m.body.add(Box.createVerticalStrut(8));
+                    m.body.add(res);
+                    m.body.add(Box.createVerticalStrut(14));
+                    Widgets.Ticket b =
+                            new Widgets.Ticket(
+                                    "Roll dice",
+                                    Widgets.Ticket.Variant.LIME,
+                                    Widgets.Ticket.Size.NORMAL,
+                                    Icons.Kind.DIE,
+                                    true);
+                    b.addActionListener(
+                            e -> {
+                                if (v.get() == 0) {
+                                    int d = 1 + (int) (Math.random() * 6);
+                                    v.set(d);
+                                    die.setValue(d);
+                                    res.setText(
+                                            "You rolled "
+                                                    + d
+                                                    + ": the piece moves back "
+                                                    + ((d + 1) / 2)
+                                                    + " step"
+                                                    + (d > 1 ? "s" : "")
+                                                    + ".");
+                                    b.setText("CHOOSE THE PIECE");
+                                    m.pack();
+                                    m.setLocationRelativeTo(frame);
+                                } else m.dispose();
+                            });
+                    m.body.add(Widgets.row(0, Widgets.glue(), b, Widgets.glue()));
+                    m.open(560);
+                });
         return v.get() == 0 ? 1 + (int) (Math.random() * 6) : v.get();
     }
-    @Override public boolean saveFailed(String error) {
+
+    @Override
+    public boolean saveFailed(String error) {
         AtomicBoolean retry = new AtomicBoolean();
-        onEdt(() -> retry.set(confirm("Could not save the result", "The history file could not be written: " + esc(error) + ". Close the file if it is open in another program, then try again.", "Skip", "Try again", false)));
+        onEdt(
+                () ->
+                        retry.set(
+                                confirm(
+                                        "Could not save the result",
+                                        "The history file could not be written: "
+                                                + esc(error)
+                                                + ". Close the file if it is open in another"
+                                                + " program, then try again.",
+                                        "Skip",
+                                        "Try again",
+                                        false)));
         return retry.get();
     }
 
     /* ---------- generic boxes ---------- */
     /** Returns true when the right (main) button is pressed. */
-    public boolean confirm(String title, String html, String noText, String yesText, boolean yesPink) {
+    public boolean confirm(
+            String title, String html, String noText, String yesText, boolean yesPink) {
         AtomicBoolean yes = new AtomicBoolean();
         Modal m = new Modal(frame, title, Theme.PINK, 38);
-        m.body.add(Modal.text(html, Theme.body(18), Theme.INK, 520)); m.body.add(Box.createVerticalStrut(20));
-        Widgets.Ticket no = new Widgets.Ticket(noText, Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.NORMAL).onPaper();
-        Widgets.Ticket y = new Widgets.Ticket(yesText, yesPink ? Widgets.Ticket.Variant.PINK : Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.NORMAL);
-        no.addActionListener(e -> m.dispose()); y.addActionListener(e -> { yes.set(true); m.dispose(); });
+        m.body.add(Modal.text(html, Theme.body(18), Theme.INK, 520));
+        m.body.add(Box.createVerticalStrut(20));
+        Widgets.Ticket no =
+                new Widgets.Ticket(noText, Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.NORMAL)
+                        .onPaper();
+        Widgets.Ticket y =
+                new Widgets.Ticket(
+                        yesText,
+                        yesPink ? Widgets.Ticket.Variant.PINK : Widgets.Ticket.Variant.LIME,
+                        Widgets.Ticket.Size.NORMAL);
+        no.addActionListener(e -> m.dispose());
+        y.addActionListener(
+                e -> {
+                    yes.set(true);
+                    m.dispose();
+                });
         m.body.add(Widgets.row(10, no, Widgets.glue(), y));
-        m.onEscape(m::dispose);   // Esc = the left (cancel) button
+        m.onEscape(m::dispose); // Esc = the left (cancel) button
         m.open(600);
         return yes.get();
     }
+
     public void info(String title, String html) {
         Modal m = new Modal(frame, title, Theme.PINK, 38);
-        m.body.add(Modal.text(html, Theme.body(18), Theme.INK, 520)); m.body.add(Box.createVerticalStrut(20));
-        Widgets.Ticket ok = new Widgets.Ticket("OK", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.NORMAL); ok.addActionListener(e -> m.dispose());
+        m.body.add(Modal.text(html, Theme.body(18), Theme.INK, 520));
+        m.body.add(Box.createVerticalStrut(20));
+        Widgets.Ticket ok =
+                new Widgets.Ticket("OK", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.NORMAL);
+        ok.addActionListener(e -> m.dispose());
         m.body.add(Widgets.row(0, ok, Widgets.glue()));
-        m.onEscape(m::dispose);   // Esc = OK
+        m.onEscape(m::dispose); // Esc = OK
         m.open(600);
     }
 }
