@@ -26,6 +26,50 @@ public class EngineTest {
         Game g = new Game(d, ps, new Random());
         return new GameController(g, ui, bank, repo, r -> last = r);
     }
+    /** Question validation (FR-QM-05, FR-QM-06) and safe loading of the question file, on a separate temporary bank. */
+    static void questionBankChecks() throws Exception {
+        QuestionBank qb = new QuestionBank(tmp.resolve("q-checks.dat"));
+        String[] ok = {"A", "B", "C", "D"};
+        check(qb.check(null, Difficulty.EASY, "A brand-new question?", ok, 2).ok(), "question check: a valid question is accepted");
+        check(qb.check(null, Difficulty.EASY, "  ", ok, 2).text != null, "question check: empty text is rejected");
+        check(qb.check(null, Difficulty.EASY, "x".repeat(301), ok, 2).text != null, "question check: text over 300 characters is rejected");
+        check(qb.check(null, Difficulty.EASY, qb.all().get(0).text.toUpperCase(), ok, 2).text != null, "question check: duplicate text is rejected");
+        check(qb.check(null, Difficulty.EASY, "Q?", new String[]{"A", "a", "C", "D"}, 2).answers != null, "question check: identical answers are rejected");
+        check(qb.check(null, Difficulty.EASY, "Q?", new String[]{"A", "", "C", "D"}, 2).answers != null, "question check: an empty answer is rejected");
+        check(qb.check(null, Difficulty.EASY, "Q?", ok, -1).answers != null, "question check: no correct answer is rejected");
+        boolean threw = false;
+        try { qb.add(Difficulty.EASY, "T", "", ok, 0); } catch (IllegalArgumentException e) { threw = true; }
+        check(threw && qb.all().size() == 48, "question bank: add() refuses an invalid question");
+
+        while (qb.count(Difficulty.EASY) > QuestionBank.MIN_PER_LEVEL)                 // leave exactly 5 easy questions
+            for (Question q : qb.all()) if (q.level == Difficulty.EASY) { qb.delete(q); break; }
+        Question easy = null; for (Question q : qb.all()) if (q.level == Difficulty.EASY) easy = q;
+        Question medium = null; for (Question q : qb.all()) if (q.level == Difficulty.MEDIUM) medium = q;
+        check(qb.levelChangeBlockedReason(easy, Difficulty.MEDIUM) != null, "question level: moving the 5th easy question to another level is blocked");
+        check(qb.levelChangeBlockedReason(medium, Difficulty.EASY) == null, "question level: moving a question from a level with more than 5 is allowed");
+        check(qb.levelChangeBlockedReason(easy, Difficulty.EASY) == null, "question level: keeping the same level is allowed");
+        threw = false;
+        try { qb.update(easy, Difficulty.HARD, easy.topic, easy.text, easy.options, easy.correct); } catch (IllegalArgumentException e) { threw = true; }
+        check(threw && easy.level == Difficulty.EASY && qb.count(Difficulty.EASY) == 5, "question level: update() refuses the blocked level change");
+
+        check(QuestionBank.parseLine("7\teasy\tT\tText?\tA\tB\tC\tD\t1") != null, "question file: a correct line is read");
+        check(QuestionBank.parseLine("7\tveryhard\tT\tText?\tA\tB\tC\tD\t1") == null
+            && QuestionBank.parseLine("x\teasy\tT\tText?\tA\tB\tC\tD\t1") == null
+            && QuestionBank.parseLine("7\teasy\tT\tText?\tA\tB\tC\tD\t9") == null
+            && QuestionBank.parseLine("7\teasy\tT\tText?\tA\tB") == null, "question file: damaged lines are skipped, not fatal");
+        Path broken = tmp.resolve("q-broken.dat"); Files.write(broken, new byte[]{1, 2, 3, 4, 5});
+        QuestionBank fromBroken = new QuestionBank(broken);
+        check(fromBroken.all().size() == 48 && Files.exists(tmp.resolve("q-broken.dat.bad")), "question file: an unreadable file is kept as .bad and the defaults are loaded");
+    }
+
+    /** A Medium game where player 0's piece 0 will land on a "Move an opponent back" surprise with the roll {3, 2}. */
+    static GameController opponentSurprise(FakeUI ui, int n) {
+        GameController c = newGame(Difficulty.MEDIUM, n, ui); Game g = c.game(); g.turn = 0;
+        for (Cell cl : g.board.cells()) cl.special = Cell.Special.NONE;
+        g.board.cell(g.board.route(g.current().animal).get(20)).special = Cell.Special.SURPRISE;
+        g.players.get(0).pieces[0] = 17; c.forceSurprise = Surprise.OPPONENT;
+        return c;
+    }
     static void play(Difficulty d, int n) {
         FakeUI ui = new FakeUI(); GameController c = newGame(d, n, ui); Game g = c.game(); Random r = new Random(); int rolls = 0;
         last = null;
@@ -46,8 +90,9 @@ public class EngineTest {
         bank = new QuestionBank(tmp.resolve("questions.dat"));
         Files.copy(Paths.get("data/History-DataBase_Tempalte - Game.csv"), tmp.resolve("h.csv"));
         repo = new HistoryRepository(tmp.resolve("h.csv"));
-        check(bank.all().size() == 33, "default question bank loaded (" + bank.all().size() + ")");
+        check(bank.all().size() == 48, "default question bank loaded (" + bank.all().size() + ")");
         check(!new String(Files.readAllBytes(tmp.resolve("questions.dat"))).contains("Scrum"), "question bank file is encrypted");
+        questionBankChecks();
         HistoryRepository.LoadResult lr = repo.load();
         check(lr.records.size() == 1 && lr.records.get(0).places[0].equals("Mor"), "template CSV row is read");
 
@@ -106,6 +151,39 @@ public class EngineTest {
                 default: ok = p1.pieces[0] == 27;
             }
             check(ok, "surprise: " + s.title);
+        }
+        // A 6 that lands on "Extra UltraBoost roll": the UltraBoost roll comes first, the 6's extra roll is still kept
+        {
+            ui = new FakeUI(); c[0] = newGame(Difficulty.MEDIUM, 2, ui); g = c[0].game(); g.turn = 0;
+            for (Cell cl : g.board.cells()) cl.special = Cell.Special.NONE;
+            g.board.cell(g.board.route(g.current().animal).get(20)).special = Cell.Special.SURPRISE;
+            p0 = g.players.get(0); p0.pieces[0] = 14; c[0].forceSurprise = Surprise.ULTRA;
+            c[0].roll(new int[]{6, 2}); c[0].move(0);                                   // 6 × (2 − 1) = 6 steps → surprise square
+            boolean ultraFirst = g.turn == 0 && g.extraUltra && g.phase == Game.Phase.ROLL;
+            c[0].roll(new int[]{3, 2}); c[0].move(0);                                   // the UltraBoost roll
+            boolean sixKept = g.turn == 0 && g.phase == Game.Phase.ROLL && !g.extraUltra;
+            c[0].roll(new int[]{2, 2}); c[0].move(0);                                   // the 6's extra roll; then the turn passes
+            check(ultraFirst && sixKept && g.turn == 1, "6 + Extra UltraBoost: the extra roll from the 6 is not lost");
+        }
+        // "Move an opponent back": only pieces that can really move back are offered (FR-SUR-03/04)
+        {
+            ui = new FakeUI(); c[0] = opponentSurprise(ui, 2); g = c[0].game(); p1 = g.players.get(1);
+            int home = g.finish() - 3; p1.pieces[0] = home; c[0].roll(new int[]{3, 2}); c[0].move(0);
+            check(p1.pieces[0] == home, "opponent surprise: a piece on the home path is not moved back (cancelled)");
+
+            ui = new FakeUI(); c[0] = opponentSurprise(ui, 2); g = c[0].game(); p1 = g.players.get(1);
+            p1.pieces[0] = 0; c[0].roll(new int[]{3, 2}); c[0].move(0);
+            check(p1.pieces[0] == 0, "opponent surprise: a piece on its start square is not moved (cancelled)");
+
+            ui = new FakeUI(); c[0] = opponentSurprise(ui, 3); g = c[0].game(); p1 = g.players.get(1); Player p2 = g.players.get(2);
+            p1.pieces[0] = g.finish() - 2; p2.pieces[0] = 40; c[0].roll(new int[]{3, 2}); c[0].move(0);
+            check(p1.pieces[0] == g.finish() - 2 && p2.pieces[0] == 37, "opponent surprise: an opponent who cannot move is skipped, the next one is moved");
+
+            ui = new FakeUI(); c[0] = opponentSurprise(ui, 2); g = c[0].game(); p0 = g.players.get(0); p1 = g.players.get(1);
+            p1.pieces[0] = 80; p1.pieces[1] = 95;                                     // inner 52-square track, shared by every route
+            String behind = g.keyOf(p1, 79); int k0 = g.board.route(p0.animal).indexOf(behind);
+            p0.pieces[1] = k0; p0.pieces[2] = k0;                                    // p0's Double Block right behind p1's first piece
+            check(g.piecesMovableBack(p1).equals(List.of(1)), "opponent surprise: a piece right behind a Double Block is not offered");
         }
         int before = repo.load().records.size();
         play(Difficulty.EASY, 2); play(Difficulty.MEDIUM, 3); play(Difficulty.HARD, 4);

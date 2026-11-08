@@ -138,13 +138,14 @@ public class GameController {
             case LOSE: p.skipNextTurn = true; g.endTurn = true; g.fire(); break;
             case ULTRA: g.extraUltra = true; break;
             case OPPONENT: {
+                // FR-SUR-03/04: offer only opponents with a piece that can really move back (Game.piecesMovableBack);
+                // pieces on the home path, on their start square or right behind a Double Block are not offered.
                 List<Player> opps = new ArrayList<>();
-                for (Player q : g.players) if (q != p) for (int x : q.pieces) if (x >= 0 && x < g.finish()) { opps.add(q); break; }
-                if (opps.isEmpty()) { g.say(g.message() + " No opponent has a piece on the board, so the outcome is cancelled."); return; }
+                for (Player q : g.players) if (q != p && !g.piecesMovableBack(q).isEmpty()) opps.add(q);
+                if (opps.isEmpty()) { g.say(g.message() + " No opponent has a piece that can move back, so the outcome is cancelled."); return; }
                 Player opp = ui.chooseOpponent(opps);
                 int d = ui.rollForOpponent(opp), back = (d + 1) / 2;                            // half, rounded up
-                List<Integer> ks = new ArrayList<>();
-                for (int i = 0; i < 4; i++) if (opp.pieces[i] >= 0 && opp.pieces[i] < g.finish()) ks.add(i);
+                List<Integer> ks = g.piecesMovableBack(opp);
                 int kk = ks.get(0);
                 Integer direct = ks.size() > 1 ? ui.choosePieceDirectly(opp, ks) : null;
                 if (direct != null) kk = direct;
@@ -156,7 +157,7 @@ public class GameController {
                     g.chooserPlayer = null; g.chooserPieces = new ArrayList<>();
                 }
                 g.say(opp.name + "'s piece moves back " + back + " step" + (back > 1 ? "s" : "") + ".");
-                moveBy(opp, kk, -back); capture(opp, kk);
+                if (moveBy(opp, kk, -back)) capture(opp, kk);                                   // capture only if the piece moved
                 break;
             }
         }
@@ -168,8 +169,12 @@ public class GameController {
         List<Player> left = new ArrayList<>(); for (Player q : g.players) if (!g.ranking.contains(q)) left.add(q);
         if (left.size() <= 1) { if (left.size() == 1) g.ranking.add(left.get(0)); finish(true); return; }
         if (g.ranking.contains(p) || g.endTurn) { advance(); return; }
-        if (g.extraUltra) { g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " Roll again with the UltraBoost die!"); return; }
+        if (g.extraUltra) {
+            if (g.roll != null && g.roll == 6) g.pendingSixRolls++;                     // keep the roll earned by this 6 for after the UltraBoost roll
+            g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " Roll again with the UltraBoost die!"); return;
+        }
         if (g.roll != null && g.roll == 6) { g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " You rolled a 6: roll again!"); return; }
+        if (g.pendingSixRolls > 0) { g.pendingSixRolls--; g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " You still have the extra roll from your 6: roll again!"); return; }
         advance();
     }
 
@@ -181,7 +186,7 @@ public class GameController {
             if (p.skipNextTurn) { p.skipNextTurn = false; g.appendMessage(" " + p.name + " loses this turn."); continue; }   // FR-DIC-06
             break;
         } while (++guard < 10);
-        g.sixes = 0; g.extraUltra = false; g.endTurn = false; g.rolled = false; g.roll = null; g.boost = null; g.steps = null; g.multiplierName = null;
+        g.sixes = 0; g.pendingSixRolls = 0; g.extraUltra = false; g.endTurn = false; g.rolled = false; g.roll = null; g.boost = null; g.steps = null; g.multiplierName = null;
         g.moves = new LinkedHashMap<>(); g.phase = Game.Phase.ROLL;
         g.say(g.message() + " Now it is " + g.current().name + "'s turn.");
     }

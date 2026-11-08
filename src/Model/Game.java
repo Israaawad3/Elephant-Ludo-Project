@@ -25,6 +25,8 @@ public class Game {
     public String multiplierName;               // die shown next to the regular die
     public boolean rolled, ultraRoll, extraUltra, endTurn;
     public int sixes;
+    /** Extra rolls earned by a 6 that are still owed because an extra UltraBoost roll came first (staff answer: the UltraBoost roll is separate). */
+    public int pendingSixRolls;
     public Map<Integer, Move> moves = new LinkedHashMap<>();
     /** opponent pieces that may be chosen during the "move an opponent" surprise */
     public Player chooserPlayer; public List<Integer> chooserPieces = new ArrayList<>();
@@ -107,6 +109,25 @@ public class Game {
             else if (stop > pos) part.add(new Move(k, false, s, stop, true));
         }
         return full.isEmpty() ? part : full;
+    }
+
+    /**
+     * Pieces of {@code q} that the "move an opponent back" surprise may choose (FR-SUR-03, FR-SUR-04).
+     * A piece qualifies only if it can really move at least one step back: it is on the shared track
+     * (not in the castle, not on its start square, not on the home path or the finish) and the square
+     * behind it is not blocked by another player's Double Block.
+     * @param q the opponent whose pieces are checked
+     * @return indexes (0–3) of the pieces that can move back; empty if none can
+     */
+    public List<Integer> piecesMovableBack(Player q) {
+        List<Integer> res = new ArrayList<>();
+        for (int k = 0; k < 4; k++) {
+            int pos = q.pieces[k];
+            if (pos < 1 || inHome(pos)) continue;                                 // castle, start square, home path, finish
+            if (opponentBlock(keyOf(q, pos - 1), q.animal)) continue;            // a Double Block right behind it
+            res.add(k);
+        }
+        return res;
     }
 
     /** Capture: a piece landing on an unsafe square with exactly one opponent piece sends it to its castle. Returns the captured owner or null. */

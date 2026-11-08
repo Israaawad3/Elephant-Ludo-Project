@@ -73,13 +73,13 @@ LudoElephant/
 ├── resources/                  packed into the JAR (loaded from the class path)
 │   ├── art/                    animal artwork, gift icon, "peek_*" feathered pictures for dialogs
 │   ├── fonts/                  Karantina (titles) + Poppins Bold (board symbols), SIL OFL licences
-│   └── data/questions_default.tsv   the 33 default questions (tab separated)
+│   └── data/questions_default.tsv   the 48 default questions (tab separated)
 ├── src/
 │   ├── Model/                  game state and rules – no Swing code
 │   ├── View/                   Swing screens, board drawing, dialogs, look and feel
 │   └── Controller/             Main, AppController (navigation), GameController (turn flow), GameUI
 └── test/
-    ├── EngineTest.java         29 automated checks of the rules (no window)
+    ├── EngineTest.java         49 automated checks of the rules (no window)
     ├── SetupHistoryTest.java   automated checks of setup validation and the history CSV (no window)
     ├── GuiPlayTest.java        plays full games through the real window
     └── run_tests.sh / .bat
@@ -187,7 +187,7 @@ All boards are built from one **52-square inner track** (the classic cross). The
 | Outcome | % | Effect |
 |---|---|---|
 | Move to finish | 10 | The piece goes directly into the finish (ignores blocks and the exact-finish rule) |
-| Move an opponent back | 10 | Choose an opponent who has a piece on the board, roll the regular die, then **click one of that opponent's pieces**: it moves back **half the roll, rounded up** (1→1, 3→2, 5→3). Cancelled with a message if nobody has a piece on the board. |
+| Move an opponent back | 10 | Choose an opponent who has a piece that can move back (on the shared track, not on its start square or the home path, not right behind a Double Block), roll the regular die, then **click one of that opponent's pieces**: it moves back **half the roll, rounded up** (1→1, 3→2, 5→3). Cancelled with a message if no opponent has such a piece. |
 | Back to castle | 10 | The landing piece returns to its castle |
 | Back 3 steps | 30 | The piece moves back 3 steps (stops at its start square) |
 | Lose next turn | 30 | The player's next turn is skipped (and any pending extra roll is cancelled) |
@@ -209,8 +209,8 @@ Players 2–4; each name **1–15 characters, no commas, unique (case-insensitiv
 * Entry: *Main menu → Question management → login* (`admin` / `ludo2026`). **3 wrong logins block login for 60 seconds** (kept in memory, resets when the program restarts). Leaving the admin screens ends the session.
 * Change password: needs the current password; the new one needs **8+ characters with a letter and a digit**.
 * Question rules (`QuestionFormPanel`, `QuestionBank`): text 1–300 characters, four **different** answers of 1–150 characters, exactly one correct answer, no duplicate question text, topic optional (stored as "General").
-* **Deletion rules**: blocked if fewer than **30 questions in total** or fewer than **5 in a level** would remain. (The HTML prototype also blocked *changing a question's level* when the old level would drop below 5; the Java version does not do this yet – a small gap you can close in `QuestionFormPanel`.)
-* The bank starts with **33 default questions** (11 easy, 11 medium, 11 hard) from `resources/data/questions_default.tsv` and is then persisted in `data/questions.dat`.
+* **Deletion rules**: blocked if fewer than **30 questions in total** or fewer than **5 in a level** would remain. Changing a question's level is blocked by the same rule when the old level would drop below 5 (`QuestionBank.levelChangeBlockedReason`). All question checks are in `QuestionBank.check()` (Model); the form only shows the messages. A damaged line in `questions.dat` is skipped; an unreadable file is kept as `questions.dat.bad` and the defaults are loaded.
+* The bank starts with **48 default questions** (16 easy, 16 medium, 16 hard) from `resources/data/questions_default.tsv` and is then persisted in `data/questions.dat`.
 
 ### Security notes (be honest in the documentation / presentation)
 * `questions.dat` is encrypted with **AES-GCM**, but the key is derived from a constant in the source code (`QuestionBank.KEY`). It stops casual reading of the answers by opening the file; it is **not** protection against someone who has the source. A stronger design would derive the key from the admin password.
@@ -255,7 +255,7 @@ Example rows (written with CRLF line endings):
 
 | Test | What it covers | How |
 |---|---|---|
-| `EngineTest` (29 checks) | Board squares per level, castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
+| `EngineTest` (49 checks) | Board squares per level, castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
 | `SetupHistoryTest` | Setup validation (`GameSetup`), history CSV reading, invalid rows, game IDs, appending, write failures and export | `sh test/run_tests.sh` – uses a temporary folder only |
 | `GuiPlayTest` | Plays complete Easy, Medium and Hard games through the real window (buttons, background thread, in-window dialogs, answers, surprises) | Needs a display (on Linux: `xvfb-run`); run from a folder that contains `LudoElephant.jar` and a `data/` copy, because it writes to history |
 

@@ -22,7 +22,7 @@ Keep `LudoElephant.jar` and the `data` folder together. The game reads and write
 | File in `data/` | Content |
 |---|---|
 | `History-DataBase_Tempalte - Game.csv` | The game history: the CSV file published on the course website, used **unchanged** (same 8 columns). Every finished game appends one row. |
-| `questions.dat` | The question bank, **encrypted** (AES-GCM) so the answers cannot be read from the file. Created on the first run from the 33 default questions. |
+| `questions.dat` | The question bank, **encrypted** (AES-GCM) so the answers cannot be read from the file. Created on the first run from the 48 default questions. |
 | `admin.dat` | Only a **salted SHA-256 hash** of the administrator password. Created on the first run. |
 
 Administrator login: **admin / ludo2026** (can be changed in Question management → Change password).
@@ -77,7 +77,7 @@ steps = regular × (N − 1) for Boost (1–3) and UltraBoost (1–6), questions
 the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and end of game when all players but one have finished.
 
 ## Tests
-`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 29 automated checks of the rules and full games on all three levels,
+`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 49 automated checks of the rules and full games on all three levels,
 written to a temporary copy of the history file. `GuiPlayTest` plays full games through the real window.
 
 ## Notes
