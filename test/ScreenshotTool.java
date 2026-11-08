@@ -70,15 +70,30 @@ public class ScreenshotTool {
         capture(name, tag);
     }
 
-    /** Starts a 4-player game of the given level and saves the board screen. */
+    /** The game shown in the last game screenshot (dialogs and the results screen use it). */
+    static GameController ctl;
+
+    /**
+     * Starts a 4-player game of the given level and saves the board screen. The game uses a fixed random seed,
+     * so the board (special squares, first player) is the same in every run and screenshots can be compared.
+     */
     static void game(Difficulty d, String tag) throws Exception {
         onEdt(() -> {
             AppController.Setup s = app.setup();
             s.count = 4;
             s.difficulty = d;
             String[] names = {"Samah", "Habib", "Israa", "Samar"};
-            for (int i = 0; i < 4; i++) s.names[i] = names[i];
-            app.startGame();
+            Animal[] animals = {Animal.CAT, Animal.BIRD, Animal.RABBIT, Animal.FROG};
+            List<Player> players = new ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                s.names[i] = names[i];
+                players.add(new Player(names[i], animals[i]));
+            }
+            if (ctl != null) ctl.shutdown();
+            Game g = new Game(d, players, new Random(2026));
+            ctl = new GameController(g, app.dialogs(), app.bank(), app.history(),
+                r -> SwingUtilities.invokeLater(() -> app.frame().showScreen(new View.ResultsPanel(app, r), "Game over")));
+            app.frame().showScreen(new View.GamePanel(app, ctl), "Game board");
         });
         capture("game-" + d.csv, tag);
     }
@@ -93,7 +108,7 @@ public class ScreenshotTool {
 
     /** Ends the running game properly (all but one player finished) and saves the game-over screen. */
     static void results(String tag) throws Exception {
-        GameController c = app.gameController();
+        GameController c = ctl;
         Game g = c.game();
         for (int i = 0; i < g.players.size() - 1; i++) {
             Player p = g.players.get(i);
