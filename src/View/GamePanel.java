@@ -112,7 +112,7 @@ public class GamePanel extends JPanel implements MainFrame.Screen, MainFrame.Fil
     private JComponent legend() {
         JPanel g = new JPanel(new GridBagLayout()); g.setOpaque(false);
         Object[][] items = {{"start", "Start square (safe)"}, {"star", "Safe square"}, {"arrow", "Arrow – in its owner's color; leads to the next inner track or the home path"},
-            {"qe", "Easy question (green ?)"}, {"qm", "Medium question (yellow ?)"}, {"qh", "Hard question (red ?)"}, {"gift", "Surprise square (safe)"}, {"piece", "Pulsing piece = it can move now"}};
+            {"qe", "Easy question (green ?E)"}, {"qm", "Medium question (yellow ?M)"}, {"qh", "Hard question (red ?H)"}, {"gift", "Surprise square (safe)"}, {"piece", "Pulsing piece = it can move now"}};
         GridBagConstraints c = new GridBagConstraints(); c.anchor = GridBagConstraints.WEST; c.insets = new Insets(2, 0, 2, 8);
         int r = 0;
         for (Object[] it : items) {
@@ -124,9 +124,9 @@ public class GamePanel extends JPanel implements MainFrame.Screen, MainFrame.Fil
                     case "start": q.setColor(Color.WHITE); q.drawString("#", 10, 18); break;
                     case "star": q.setColor(new Color(0xC08A00)); q.fill(Icons.star(15, 13, 8, 3.5, 5)); break;
                     case "arrow": q.setColor(Theme.board(Animal.BIRD)); q.setStroke(new BasicStroke(2.2f)); q.drawLine(8, 13, 21, 13); q.drawLine(17, 9, 21, 13); q.drawLine(17, 17, 21, 13); break;
-                    case "qe": q.setColor(new Color(0x1D6B3B)); q.drawString("?", 11, 18); break;
-                    case "qm": q.setColor(new Color(0x7A5A00)); q.drawString("?", 11, 18); break;
-                    case "qh": q.setColor(new Color(0x9B2323)); q.drawString("?", 11, 18); break;
+                    case "qe": BoardView.questionMark(q, Difficulty.EASY, 15, 13, 29); break;
+                    case "qm": BoardView.questionMark(q, Difficulty.MEDIUM, 15, 13, 29); break;
+                    case "qh": BoardView.questionMark(q, Difficulty.HARD, 15, 13, 29); break;
                     case "gift": q.drawImage(Theme.image("gift_small.png"), 5, 2, 20, 20, null); break;
                     default: q.setColor(Color.WHITE); q.fillOval(5, 3, 19, 19); q.setColor(new Color(0x1B2333)); q.setStroke(new BasicStroke(2)); q.drawOval(4, 2, 21, 21); q.setColor(Theme.board(Animal.BIRD)); q.fillOval(7, 5, 15, 15);
                 }

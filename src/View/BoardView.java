@@ -51,7 +51,7 @@ public class BoardView extends JComponent {
             if (c.startOwner != null) text(g, "#", cx, cy, glyph, Color.WHITE);
             else if (c.arrowOwner != null) arrow(g, c.arrowDir, cx, cy, u * 0.5, Theme.board(c.arrowOwner));
             else if (c.special == Cell.Special.SAFE) { g.setColor(STAR); g.fill(Icons.star(cx, cy + u * 0.02, u * 0.3, u * 0.13, 5)); }
-            else if (c.special == Cell.Special.QUESTION) text(g, "?", cx, cy, glyph, c.questionLevel == Difficulty.EASY ? new Color(0x1D6B3B) : c.questionLevel == Difficulty.MEDIUM ? new Color(0x7A5A00) : new Color(0x9B2323));
+            else if (c.special == Cell.Special.QUESTION) questionMark(g, c.questionLevel, cx, cy, u);
             else if (c.special == Cell.Special.SURPRISE) { Image im = Theme.image("gift_small.png"); double s = u * 0.62; g.drawImage(im, (int) (cx - s / 2), (int) (cy - s / 2), (int) s, (int) s, null); }
         }
         // castles
@@ -83,6 +83,29 @@ public class BoardView extends JComponent {
     private static void tri(Graphics2D g, double ax, double ay, double bx, double by, double cx, double cy, Color c) {
         Path2D p = new Path2D.Double(); p.moveTo(ax, ay); p.lineTo(bx, by); p.lineTo(cx, cy); p.closePath(); g.setColor(c); g.fill(p);
     }
+    /** Text color of a question square of the given level (green / dark yellow / red). */
+    static Color questionColor(Difficulty level) {
+        switch (level) {
+            case EASY: return new Color(0x1D6B3B);
+            case MEDIUM: return new Color(0x7A5A00);
+            default: return new Color(0x9B2323);
+        }
+    }
+
+    /**
+     * Draws a question square's symbol: a "?" plus the level letter (E, M or H), so the level is never shown
+     * by color alone (SRS 3.1.1, FR-BRD-06).
+     *
+     * @param cx center x of the square
+     * @param cy center y of the square
+     * @param u  size of one square in pixels
+     */
+    static void questionMark(Graphics2D g, Difficulty level, double cx, double cy, double u) {
+        Color color = questionColor(level);
+        text(g, "?", cx - u * 0.13, cy, Theme.boardFont((float) (u * 0.5)), color);
+        text(g, String.valueOf(level.letter), cx + u * 0.22, cy + u * 0.14, Theme.boardFont((float) (u * 0.34)), color);
+    }
+
     private static void text(Graphics2D g, String s, double cx, double cy, Font f, Color c) {
         g.setFont(f); g.setColor(c); FontMetrics fm = g.getFontMetrics();
         g.drawString(s, (float) (cx - fm.stringWidth(s) / 2.0), (float) (cy + (fm.getAscent() - fm.getDescent()) / 2.0));
