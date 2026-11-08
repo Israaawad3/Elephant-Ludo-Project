@@ -44,6 +44,22 @@ public class Modal {
         Art a = new Art(); a.image = image; a.ax = ax; a.ay = ay; a.width = width; a.dx = dx; a.dy = dy; a.rot = rotation; arts.add(a); return this;
     }
 
+    /**
+     * Lets the Esc key close this card by running {@code action} – normally the same code as the card's
+     * Cancel / OK button, so Esc never does anything a button could not do. Cards that need an answer
+     * (a question, choosing an opponent) simply do not call this, so Esc cannot skip them.
+     *
+     * @param action what Esc does; it should end with {@link #dispose()}
+     * @return this card, for chaining
+     */
+    public Modal onEscape(Runnable action) {
+        overlay.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "modal-escape");
+        overlay.getActionMap().put("modal-escape", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) { action.run(); }
+        });
+        return this;
+    }
+
     public void open(int width) {
         minWidth = width;
         if (closed) return;

@@ -170,6 +170,7 @@ public class GamePanel extends JPanel implements MainFrame.Screen, MainFrame.Fil
             Widgets.Ticket rules = new Widgets.Ticket("Game rules", Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.NORMAL).onPaper();
             Widgets.Ticket home = new Widgets.Ticket("Main menu", Widgets.Ticket.Variant.PINK, Widgets.Ticket.Size.NORMAL, Icons.Kind.HOME, false);
             res.addActionListener(e -> { choice[0] = 0; m.dispose(); }); rules.addActionListener(e -> { choice[0] = 1; m.dispose(); }); home.addActionListener(e -> { choice[0] = 2; m.dispose(); });
+            m.onEscape(() -> { choice[0] = 0; m.dispose(); });   // Esc = Resume
             m.body.add(showRules ? Widgets.row(10, res, Widgets.glue(), home) : Widgets.row(10, res, rules, Widgets.glue(), home));
             m.open(620);
             if (choice[0] == 1) { showRules = true; continue; }

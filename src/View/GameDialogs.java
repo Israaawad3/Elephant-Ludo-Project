@@ -103,6 +103,7 @@ public class GameDialogs implements GameUI {
             m.body.add(content); m.body.add(Box.createVerticalStrut(14));
             Widgets.Ticket ok = new Widgets.Ticket("OK", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.NORMAL); ok.addActionListener(e -> m.dispose());
             m.body.add(Widgets.row(0, ok, Widgets.glue()));
+            m.onEscape(m::dispose);   // Esc = OK
             m.open(640);
         });
     }
@@ -155,13 +156,17 @@ public class GameDialogs implements GameUI {
         Widgets.Ticket no = new Widgets.Ticket(noText, Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.NORMAL).onPaper();
         Widgets.Ticket y = new Widgets.Ticket(yesText, yesPink ? Widgets.Ticket.Variant.PINK : Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.NORMAL);
         no.addActionListener(e -> m.dispose()); y.addActionListener(e -> { yes.set(true); m.dispose(); });
-        m.body.add(Widgets.row(10, no, Widgets.glue(), y)); m.open(600);
+        m.body.add(Widgets.row(10, no, Widgets.glue(), y));
+        m.onEscape(m::dispose);   // Esc = the left (cancel) button
+        m.open(600);
         return yes.get();
     }
     public void info(String title, String html) {
         Modal m = new Modal(frame, title, Theme.PINK, 38);
         m.body.add(Modal.text(html, Theme.body(18), Theme.INK, 520)); m.body.add(Box.createVerticalStrut(20));
         Widgets.Ticket ok = new Widgets.Ticket("OK", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.NORMAL); ok.addActionListener(e -> m.dispose());
-        m.body.add(Widgets.row(0, ok, Widgets.glue())); m.open(600);
+        m.body.add(Widgets.row(0, ok, Widgets.glue()));
+        m.onEscape(m::dispose);   // Esc = OK
+        m.open(600);
     }
 }

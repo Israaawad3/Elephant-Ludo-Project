@@ -245,7 +245,7 @@ Example rows (written with CRLF line endings):
 * **Board**: drawn by `BoardView` with Java2D (not images). Movable pieces pulse; Double Blocks get a dark ring; stacked pieces share a square side by side.
 * **Cross-platform text width – read before editing labels**: Swing renders CSS `px` as *points*, so a `width:400px` HTML label is about 33 % wider on Windows (96 dpi) than on macOS (72 dpi). **Always use `Theme.css(px)`** for widths inside HTML labels (`Modal.text`, `Widgets.Note`, … already do). Forgetting this makes text clip on one platform.
 * **Layout pitfalls we hit**: (1) mixing `alignmentX` values in a `BoxLayout` clips children – set `setAlignmentX(0)` consistently (`Scrap` does it itself); (2) `GridBagLayout` shrinks components to 1 px if the group is wider than the window – give pictures/titles a minimum size (done in `Picture` and `Scrap`) and keep preferred widths under ~1100; (3) a label with long HTML text and no width reports a huge preferred width.
-* Keyboard: the first button of a card gets focus; Tab stays inside the card. There is no Esc-to-close.
+* Keyboard: the first button of a card gets focus; Tab stays inside the card. **Esc** closes a card when it calls `Modal.onEscape(...)`: confirm boxes (= Cancel), info and surprise cards (= OK), the pause menu (= Resume). Question and opponent-choice cards ignore Esc on purpose, so a question cannot be skipped (`test/DialogKeyTest`).
 
 ---
 
@@ -320,7 +320,7 @@ Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**. **Still to do by the
 * Admin lockout counters are in memory only (reset on restart); the question-bank key is not secret (§6).
 * No save / resume of unfinished games, no network play, no computer opponent, no sound (all intentionally out of scope for now).
 * Medium and Hard games are long by design (routes of 116 and 188 steps and many multiplier results of 0 or 1); use Easy for a quick full game.
-* The window cannot be closed with Esc; dialogs are keyboard-operable with Tab/Enter only.
+* The main window itself is not closed with Esc (only dialog cards are); the "Change password" card does not use `onEscape` yet.
 
 **Ideas for the bonus points**
 * Sound effects and piece animations; an "explanation" text after each question; player statistics from the history file; import / export of questions; save and resume; key derived from the admin password; a computer-controlled player; localization (the course material is bilingual).
