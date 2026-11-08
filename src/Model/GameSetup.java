@@ -1,0 +1,74 @@
+package Model;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * The choices made before a game starts, and the rules they must satisfy (FR-SET-01…05):
+ * 2–4 players, each with a name of 1–15 characters that has no commas and is unique
+ * (ignoring case), and each with a different animal.
+ * <p>
+ * Only the first {@link #count} entries of {@link #names} and {@link #animals} are in use;
+ * the others keep their values so that nothing is lost if the player count is raised again.
+ */
+public class GameSetup {
+    public static final int MIN_PLAYERS = 2;
+    public static final int MAX_PLAYERS = 4;
+    public static final int MAX_NAME_LENGTH = 15;
+
+    /** Number of players taking part. */
+    public int count = MAX_PLAYERS;
+    /** Difficulty of the game. */
+    public Difficulty difficulty = Difficulty.MEDIUM;
+    /** Player names exactly as typed. */
+    public final String[] names = {"", "", "", ""};
+    /** Animal of each player. */
+    public final Animal[] animals = {Animal.CAT, Animal.BIRD, Animal.RABBIT, Animal.FROG};
+
+    /**
+     * Checks the name of one player. A duplicate is reported on the later of the two players.
+     *
+     * @param i index of the player
+     * @return the message to show the user, or an empty string if the name is valid
+     */
+    public String nameError(int i) {
+        String name = nameAt(i);
+        String trimmed = name.trim();
+        if (trimmed.isEmpty()) return "Enter a name (1–" + MAX_NAME_LENGTH + " characters).";
+        if (name.length() > MAX_NAME_LENGTH) return "Maximum " + MAX_NAME_LENGTH + " characters.";
+        if (name.contains(",")) return "Commas are not allowed.";
+        for (int j = 0; j < i; j++) {
+            if (nameAt(j).trim().equalsIgnoreCase(trimmed)) return "This name is already used.";
+        }
+        return "";
+    }
+
+    /** @return true if a game can be started with the current choices */
+    public boolean valid() {
+        if (count < MIN_PLAYERS || count > MAX_PLAYERS || difficulty == null) return false;
+        Set<Animal> used = EnumSet.noneOf(Animal.class);
+        for (int i = 0; i < count; i++) {
+            if (!nameError(i).isEmpty() || animals[i] == null || !used.add(animals[i])) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Creates the players of the game, with surrounding spaces removed from their names.
+     *
+     * @return one player per participant, in setup order
+     * @throws IllegalStateException if {@link #valid()} is false
+     */
+    public List<Player> players() {
+        if (!valid()) throw new IllegalStateException("The game setup is not valid.");
+        List<Player> players = new ArrayList<>();
+        for (int i = 0; i < count; i++) players.add(new Player(names[i].trim(), animals[i]));
+        return players;
+    }
+
+    private String nameAt(int i) {
+        return names[i] == null ? "" : names[i];
+    }
+}

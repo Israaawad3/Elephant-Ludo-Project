@@ -27,25 +27,9 @@ public final class AppController {
         admin = new AdminAccount(data.resolve("admin.dat"));
     }
 
-    /** Setup screen state and its validation (FR-SET-01…05). */
-    public static class Setup {
-        public int count = 4; public Difficulty difficulty = Difficulty.MEDIUM;
-        public final String[] names = {"", "", "", ""};
-        public final Animal[] animals = {Animal.CAT, Animal.BIRD, Animal.RABBIT, Animal.FROG};
-        public final boolean[] touched = new boolean[4];
-        public String nameError(int i) {
-            String n = names[i], t = n.trim();
-            if (t.isEmpty()) return "Enter a name (1–15 characters).";
-            if (n.length() > 15) return "Maximum 15 characters.";
-            if (n.contains(",")) return "Commas are not allowed.";
-            for (int j = 0; j < i; j++) if (names[j].trim().equalsIgnoreCase(t)) return "This name is already used.";
-            return "";
-        }
-        public boolean valid() {
-            Set<Animal> set = new HashSet<>();
-            for (int i = 0; i < count; i++) { if (!nameError(i).isEmpty()) return false; set.add(animals[i]); }
-            return set.size() == count;
-        }
+    /** Setup screen state: the choices and rules from {@link GameSetup}, plus which name fields the user has edited. */
+    public static class Setup extends GameSetup {
+        public final boolean[] touched = new boolean[MAX_PLAYERS];
     }
 
     public void start() { SwingUtilities.invokeLater(() -> { frame = new MainFrame(this); go("home"); frame.setVisible(true); }); }
@@ -94,9 +78,7 @@ public final class AppController {
 
     /* ---------- game ---------- */
     public void startGame() {
-        List<Player> ps = new ArrayList<>();
-        for (int i = 0; i < setup.count; i++) ps.add(new Player(setup.names[i].trim(), setup.animals[i]));
-        Game game = new Game(setup.difficulty, ps, new Random());
+        Game game = new Game(setup.difficulty, setup.players(), new Random());
         if (gameCtl != null) gameCtl.shutdown();
         gameCtl = new GameController(game, frame.dialogs(), bank, history, r -> SwingUtilities.invokeLater(() -> { lastResult = r; go("results"); }));
         go("game");
