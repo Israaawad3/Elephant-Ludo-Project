@@ -170,8 +170,12 @@ public class GameController {
         List<Player> left = new ArrayList<>(); for (Player q : g.players) if (!g.ranking.contains(q)) left.add(q);
         if (left.size() <= 1) { if (left.size() == 1) g.ranking.add(left.get(0)); finish(true); return; }
         if (g.ranking.contains(p) || g.endTurn) { advance(); return; }
-        if (g.extraUltra) { g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " Roll again with the UltraBoost die!"); return; }
+        if (g.extraUltra) {
+            if (g.roll != null && g.roll == 6) g.pendingSixRolls++;                     // keep the roll earned by this 6 for after the UltraBoost roll
+            g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " Roll again with the UltraBoost die!"); return;
+        }
         if (g.roll != null && g.roll == 6) { g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " You rolled a 6: roll again!"); return; }
+        if (g.pendingSixRolls > 0) { g.pendingSixRolls--; g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " You still have the extra roll from your 6: roll again!"); return; }
         advance();
     }
 
@@ -183,7 +187,7 @@ public class GameController {
             if (p.skipNextTurn) { p.skipNextTurn = false; g.appendMessage(" " + p.name + " loses this turn."); continue; }   // FR-DIC-06
             break;
         } while (++guard < 10);
-        g.sixes = 0; g.extraUltra = false; g.endTurn = false; g.rolled = false; g.roll = null; g.boost = null; g.steps = null; g.multiplierName = null;
+        g.sixes = 0; g.pendingSixRolls = 0; g.extraUltra = false; g.endTurn = false; g.rolled = false; g.roll = null; g.boost = null; g.steps = null; g.multiplierName = null;
         g.moves = new LinkedHashMap<>(); g.phase = Game.Phase.ROLL;
         g.say(g.message() + " Now it is " + g.current().name + "'s turn.");
     }

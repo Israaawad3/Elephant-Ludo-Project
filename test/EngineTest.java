@@ -115,6 +115,19 @@ public class EngineTest {
             }
             check(ok, "surprise: " + s.title);
         }
+        // A 6 that lands on "Extra UltraBoost roll": the UltraBoost roll comes first, the 6's extra roll is still kept
+        {
+            ui = new FakeUI(); c[0] = newGame(Difficulty.MEDIUM, 2, ui); g = c[0].game(); g.turn = 0;
+            for (Cell cl : g.board.cells()) cl.special = Cell.Special.NONE;
+            g.board.cell(g.board.route(g.current().animal).get(20)).special = Cell.Special.SURPRISE;
+            p0 = g.players.get(0); p0.pieces[0] = 14; c[0].forceSurprise = Surprise.ULTRA;
+            c[0].roll(new int[]{6, 2}); c[0].move(0);                                   // 6 × (2 − 1) = 6 steps → surprise square
+            boolean ultraFirst = g.turn == 0 && g.extraUltra && g.phase == Game.Phase.ROLL;
+            c[0].roll(new int[]{3, 2}); c[0].move(0);                                   // the UltraBoost roll
+            boolean sixKept = g.turn == 0 && g.phase == Game.Phase.ROLL && !g.extraUltra;
+            c[0].roll(new int[]{2, 2}); c[0].move(0);                                   // the 6's extra roll; then the turn passes
+            check(ultraFirst && sixKept && g.turn == 1, "6 + Extra UltraBoost: the extra roll from the 6 is not lost");
+        }
         // "Move an opponent back": only pieces that can really move back are offered (FR-SUR-03/04)
         {
             ui = new FakeUI(); c[0] = opponentSurprise(ui, 2); g = c[0].game(); p1 = g.players.get(1);

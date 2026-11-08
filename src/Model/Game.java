@@ -25,6 +25,8 @@ public class Game {
     public String multiplierName;               // die shown next to the regular die
     public boolean rolled, ultraRoll, extraUltra, endTurn;
     public int sixes;
+    /** Extra rolls earned by a 6 that are still owed because an extra UltraBoost roll came first (staff answer: the UltraBoost roll is separate). */
+    public int pendingSixRolls;
     public Map<Integer, Move> moves = new LinkedHashMap<>();
     /** opponent pieces that may be chosen during the "move an opponent" surprise */
     public Player chooserPlayer; public List<Integer> chooserPieces = new ArrayList<>();
