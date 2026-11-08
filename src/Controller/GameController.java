@@ -139,13 +139,14 @@ public class GameController {
             case LOSE: p.skipNextTurn = true; g.endTurn = true; g.fire(); break;
             case ULTRA: g.extraUltra = true; break;
             case OPPONENT: {
+                // FR-SUR-03/04: offer only opponents with a piece that can really move back (Game.piecesMovableBack);
+                // pieces on the home path, on their start square or right behind a Double Block are not offered.
                 List<Player> opps = new ArrayList<>();
-                for (Player q : g.players) if (q != p) for (int x : q.pieces) if (x >= 0 && x < g.finish()) { opps.add(q); break; }
-                if (opps.isEmpty()) { g.say(g.message() + " No opponent has a piece on the board, so the outcome is cancelled."); return; }
+                for (Player q : g.players) if (q != p && !g.piecesMovableBack(q).isEmpty()) opps.add(q);
+                if (opps.isEmpty()) { g.say(g.message() + " No opponent has a piece that can move back, so the outcome is cancelled."); return; }
                 Player opp = ui.chooseOpponent(opps);
                 int d = ui.rollForOpponent(opp), back = (d + 1) / 2;                            // half, rounded up
-                List<Integer> ks = new ArrayList<>();
-                for (int i = 0; i < 4; i++) if (opp.pieces[i] >= 0 && opp.pieces[i] < g.finish()) ks.add(i);
+                List<Integer> ks = g.piecesMovableBack(opp);
                 int kk = ks.get(0);
                 Integer direct = ks.size() > 1 ? ui.choosePieceDirectly(opp, ks) : null;
                 if (direct != null) kk = direct;
@@ -157,7 +158,7 @@ public class GameController {
                     g.chooserPlayer = null; g.chooserPieces = new ArrayList<>();
                 }
                 g.say(opp.name + "'s piece moves back " + back + " step" + (back > 1 ? "s" : "") + ".");
-                moveBy(opp, kk, -back); capture(opp, kk);
+                if (moveBy(opp, kk, -back)) capture(opp, kk);                                   // capture only if the piece moved
                 break;
             }
         }

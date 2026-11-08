@@ -185,7 +185,7 @@ All boards are built from one **52-square inner track** (the classic cross). The
 | Outcome | % | Effect |
 |---|---|---|
 | Move to finish | 10 | The piece goes directly into the finish (ignores blocks and the exact-finish rule) |
-| Move an opponent back | 10 | Choose an opponent who has a piece on the board, roll the regular die, then **click one of that opponent's pieces**: it moves back **half the roll, rounded up** (1→1, 3→2, 5→3). Cancelled with a message if nobody has a piece on the board. |
+| Move an opponent back | 10 | Choose an opponent who has a piece that can move back (on the shared track, not on its start square or the home path, not right behind a Double Block), roll the regular die, then **click one of that opponent's pieces**: it moves back **half the roll, rounded up** (1→1, 3→2, 5→3). Cancelled with a message if no opponent has such a piece. |
 | Back to castle | 10 | The landing piece returns to its castle |
 | Back 3 steps | 30 | The piece moves back 3 steps (stops at its start square) |
 | Lose next turn | 30 | The player's next turn is skipped (and any pending extra roll is cancelled) |

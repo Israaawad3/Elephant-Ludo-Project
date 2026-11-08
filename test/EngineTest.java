@@ -26,6 +26,14 @@ public class EngineTest {
         Game g = new Game(d, ps, new Random());
         return new GameController(g, ui, bank, repo, r -> last = r);
     }
+    /** A Medium game where player 0's piece 0 will land on a "Move an opponent back" surprise with the roll {3, 2}. */
+    static GameController opponentSurprise(FakeUI ui, int n) {
+        GameController c = newGame(Difficulty.MEDIUM, n, ui); Game g = c.game(); g.turn = 0;
+        for (Cell cl : g.board.cells()) cl.special = Cell.Special.NONE;
+        g.board.cell(g.board.route(g.current().animal).get(20)).special = Cell.Special.SURPRISE;
+        g.players.get(0).pieces[0] = 17; c.forceSurprise = Surprise.OPPONENT;
+        return c;
+    }
     static void play(Difficulty d, int n) {
         FakeUI ui = new FakeUI(); GameController c = newGame(d, n, ui); Game g = c.game(); Random r = new Random(); int rolls = 0;
         last = null;
@@ -106,6 +114,26 @@ public class EngineTest {
                 default: ok = p1.pieces[0] == 27;
             }
             check(ok, "surprise: " + s.title);
+        }
+        // "Move an opponent back": only pieces that can really move back are offered (FR-SUR-03/04)
+        {
+            ui = new FakeUI(); c[0] = opponentSurprise(ui, 2); g = c[0].game(); p1 = g.players.get(1);
+            int home = g.finish() - 3; p1.pieces[0] = home; c[0].roll(new int[]{3, 2}); c[0].move(0);
+            check(p1.pieces[0] == home, "opponent surprise: a piece on the home path is not moved back (cancelled)");
+
+            ui = new FakeUI(); c[0] = opponentSurprise(ui, 2); g = c[0].game(); p1 = g.players.get(1);
+            p1.pieces[0] = 0; c[0].roll(new int[]{3, 2}); c[0].move(0);
+            check(p1.pieces[0] == 0, "opponent surprise: a piece on its start square is not moved (cancelled)");
+
+            ui = new FakeUI(); c[0] = opponentSurprise(ui, 3); g = c[0].game(); p1 = g.players.get(1); Player p2 = g.players.get(2);
+            p1.pieces[0] = g.finish() - 2; p2.pieces[0] = 40; c[0].roll(new int[]{3, 2}); c[0].move(0);
+            check(p1.pieces[0] == g.finish() - 2 && p2.pieces[0] == 37, "opponent surprise: an opponent who cannot move is skipped, the next one is moved");
+
+            ui = new FakeUI(); c[0] = opponentSurprise(ui, 2); g = c[0].game(); p0 = g.players.get(0); p1 = g.players.get(1);
+            p1.pieces[0] = 80; p1.pieces[1] = 95;                                     // inner 52-square track, shared by every route
+            String behind = g.keyOf(p1, 79); int k0 = g.board.route(p0.animal).indexOf(behind);
+            p0.pieces[1] = k0; p0.pieces[2] = k0;                                    // p0's Double Block right behind p1's first piece
+            check(g.piecesMovableBack(p1).equals(List.of(1)), "opponent surprise: a piece right behind a Double Block is not offered");
         }
         int before = repo.load().records.size();
         play(Difficulty.EASY, 2); play(Difficulty.MEDIUM, 3); play(Difficulty.HARD, 4);
