@@ -80,6 +80,7 @@ LudoElephant/
 │   └── Controller/             Main, AppController (navigation), GameController (turn flow), GameUI
 └── test/
     ├── EngineTest.java         29 automated checks of the rules (no window)
+    ├── SetupHistoryTest.java   automated checks of setup validation and the history CSV (no window)
     ├── GuiPlayTest.java        plays full games through the real window
     └── run_tests.sh / .bat
 ```
@@ -107,7 +108,8 @@ Files created at run time in `data/` (git-ignored): `questions.dat` (encrypted q
 | `Player`, `Move` | A player (name, animal, 4 pieces, skip flag); a legal move. |
 | `Surprise` | The 6 surprise outcomes and `draw(Random)` with their probabilities. |
 | `Question`, `QuestionBank` | Questions + encrypted persistence + validation rules + no-repeat picking. |
-| `HistoryRecord`, `HistoryRepository` | One CSV row; read (skipping invalid rows) and append in the course template format. |
+| `GameSetup` | The choices made before a game and their validation rules; creates the players. |
+| `HistoryRecord`, `HistoryRepository` | One CSV row; read (skipping invalid rows), append and export in the course template format. |
 | `AdminAccount` | Admin login: salted SHA-256, lockout after 3 failures, password rule. |
 | `DataPaths` | Finds the `data/` folder next to the JAR. |
 | `GameListener` | **Observer** interface the View implements. |
@@ -197,7 +199,7 @@ All boards are built from one **52-square inner track** (the classic cross). The
 * The game-over screen shows the ranking, duration and difficulty, and the result is **appended to the history CSV**.
 * **Leaving a game** or closing the window does **not** save anything (unfinished games are never saved, FR-END-04). The prototype's "End game (demo)" button was removed because it saved unfinished games to the history.
 
-### 5.6 Setup rules (`AppController.Setup`)
+### 5.6 Setup rules (`Model.GameSetup`)
 Players 2–4; each name **1–15 characters, no commas, unique (case-insensitive)**; each player a different animal. Defaults: 4 players, Medium. The start button is disabled until everything is valid.
 
 ---
@@ -231,7 +233,7 @@ Example rows (written with CRLF line endings):
 2,easy,03/11/2026;13:25:13,P1,P0,,,00:00:13
 ```
 * `gameID` continues from the highest existing ID; `difficulty` is `easy|medium|hard`; timestamp `dd/MM/yyyy;HH:mm:ss`; places in finishing order, **empty when fewer than 4 players**; duration `HH:MM:SS`.
-* Reading (`HistoryRepository.load`) **skips invalid rows and counts them** (the History screen shows a warning); a missing file is created with the header on the first save; if writing fails (for example the file is open in Excel) a *Try again* dialog appears.
+* Reading (`HistoryRepository.load`) **skips invalid rows and counts them** (the History screen shows a warning). A row is invalid unless it has exactly 8 columns, a positive ID, a known difficulty, a real date and time, a valid duration, and at least two places with no gaps. If the file exists but cannot be read, the History screen shows an error and saving is refused so that no game ID is reused. A missing file is created with the header on the first save; if writing fails (for example the file is open in Excel) a *Try again* dialog appears.
 * The History screen shows names only (the template has no color columns). Names cannot contain commas, so a row can never break.
 * The History screen also has a difficulty filter (newest games first) and an **Export CSV** button that saves a copy of the file.
 
@@ -254,6 +256,7 @@ Example rows (written with CRLF line endings):
 | Test | What it covers | How |
 |---|---|---|
 | `EngineTest` (29 checks) | Board squares per level, castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
+| `SetupHistoryTest` | Setup validation (`GameSetup`), history CSV reading, invalid rows, game IDs, appending, write failures and export | `sh test/run_tests.sh` – uses a temporary folder only |
 | `GuiPlayTest` | Plays complete Easy, Medium and Hard games through the real window (buttons, background thread, in-window dialogs, answers, surprises) | Needs a display (on Linux: `xvfb-run`); run from a folder that contains `LudoElephant.jar` and a `data/` copy, because it writes to history |
 
 Test hooks in production code: `GameController.FAST`, `GameController.forceSurprise`, `GameUI.choosePieceDirectly` (default `null`; the fake test UI picks a piece directly), `Modal.shownCard(frame)`.

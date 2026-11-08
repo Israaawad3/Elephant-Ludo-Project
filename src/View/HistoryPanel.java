@@ -5,7 +5,6 @@ import Model.*;
 import javax.swing.*;
 import javax.swing.table.*;
 import java.awt.*;
-import java.nio.file.*;
 import java.util.*;
 import java.util.List;
 
@@ -36,6 +35,7 @@ public class HistoryPanel extends JPanel implements MainFrame.Screen, MainFrame.
         List<HistoryRecord> rows = new ArrayList<>();
         for (HistoryRecord h : res.records) if (f.equals("All") || h.difficulty.label.equals(f)) rows.add(h);
         Collections.reverse(rows);
+        if (res.readError != null) { Widgets.Note n = new Widgets.Note(res.readError, "err").width(900); n.setAlignmentX(0); n.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60)); content.add(n); content.add(Box.createVerticalStrut(10)); }
         if (res.invalidRows > 0) { Widgets.Note n = new Widgets.Note(res.invalidRows + " invalid row" + (res.invalidRows > 1 ? "s" : "") + " in the history file " + (res.invalidRows > 1 ? "were" : "was") + " skipped. The other records are shown below.", "err").width(900); n.setAlignmentX(0); n.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60)); content.add(n); content.add(Box.createVerticalStrut(10)); }
         Widgets.Note info = new Widgets.Note("History file: <b>data/" + DataPaths.HISTORY_FILE + "</b> – the course template with its 8 columns, unchanged. Every finished game appends one row.", "note").width(900);
         info.setAlignmentX(0); info.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60)); content.add(info); content.add(Box.createVerticalStrut(10));
@@ -75,7 +75,7 @@ public class HistoryPanel extends JPanel implements MainFrame.Screen, MainFrame.
     private void exportCsv() {
         JFileChooser fc = new JFileChooser(); fc.setSelectedFile(new java.io.File("ludo_history.csv"));
         if (fc.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
-            try { Files.copy(app.history().file(), fc.getSelectedFile().toPath(), StandardCopyOption.REPLACE_EXISTING); app.frame().toast("History exported", false); }
+            try { app.history().exportTo(fc.getSelectedFile().toPath()); app.frame().toast("History exported", false); }
             catch (Exception ex) { app.frame().toast("Export failed: " + ex.getMessage(), true); }
         }
     }

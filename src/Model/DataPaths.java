@@ -8,6 +8,11 @@ public final class DataPaths {
     private DataPaths() {}
     public static final String HISTORY_FILE = "History-DataBase_Tempalte - Game.csv";
 
+    /**
+     * Finds the folder that holds the history file and the other saved data, creating it if needed.
+     *
+     * @return the existing "data" folder next to the JAR or one level up, otherwise a new one next to the JAR
+     */
     public static Path dataDir() {
         try {
             Path here = Paths.get(DataPaths.class.getProtectionDomain().getCodeSource().getLocation().toURI());
