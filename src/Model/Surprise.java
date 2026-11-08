@@ -13,8 +13,17 @@ public enum Surprise {
 
     public final int percent; public final String title; private final String text;
     Surprise(int p, String t, String x) { percent = p; title = t; text = x; }
+    /**
+     * @param playerName the player who landed on the surprise square
+     * @return the explanation shown to the players
+     */
     public String text(String playerName) { return this == LOSE ? playerName + " will skip the next turn." : text; }
 
+    /**
+     * Draws one outcome with the probabilities of FR-SUR-01 (10/10/10/30/30/10 %).
+     * @param rnd the random generator
+     * @return the outcome
+     */
     public static Surprise draw(Random rnd) {
         int r = rnd.nextInt(100);
         for (Surprise s : values()) { if ((r -= s.percent) < 0) return s; }

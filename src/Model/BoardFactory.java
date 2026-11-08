@@ -16,6 +16,14 @@ public final class BoardFactory {
         {14,7},{14,6},{13,6},{12,6},{11,6},{10,6},{9,6},{8,5},{8,4},{8,3},{8,2},{8,1},{8,0},{7,0},{6,0}};
     private static final char[] DIRS = {'→', '↓', '←', '↑'};
 
+    /**
+     * Builds the board of a difficulty level (Factory Method): the tracks and home paths, the start and
+     * arrow squares in their fixed places, and the safe, question and surprise squares at random places
+     * on the shared tracks (FR-BRD-01 to FR-BRD-05).
+     * @param d the difficulty level
+     * @param rnd the random generator used to place the special squares
+     * @return a new board
+     */
     public static Board create(Difficulty d, Random rnd) {
         Board b = new Board(d);
         int g = d.gridSize;
