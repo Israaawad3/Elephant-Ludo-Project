@@ -57,6 +57,15 @@ public final class Theme {
     public static Font body(float size) { return new Font("Arial", Font.PLAIN, Math.round(size)); }
     public static Font bodyBold(float size) { return new Font("Arial", Font.BOLD, Math.round(size)); }
 
+    /**
+     * Font for symbols that Arial does not contain on every system (✓, ✗). Java's logical "Dialog" font
+     * falls back to a font that has them, so they never show as empty boxes.
+     */
+    public static Font symbol(float size, boolean bold) { return new Font(Font.DIALOG, bold ? Font.BOLD : Font.PLAIN, Math.round(size)); }
+
+    /** Wraps a symbol (✓, ✗) for an HTML label so it is drawn with the {@link #symbol} font. */
+    public static String symbolHtml(String symbol) { return "<span style='font-family:Dialog'>" + symbol + "</span>"; }
+
     private static final Map<String, BufferedImage> IMAGES = new HashMap<>();
     public static BufferedImage image(String name) {
         return IMAGES.computeIfAbsent(name, n -> {

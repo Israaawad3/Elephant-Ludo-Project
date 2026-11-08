@@ -53,7 +53,9 @@ public class GameDialogs implements GameUI {
                 boolean ok = chosen.get() == q.correct; result.set(ok);
                 for (int i = 0; i < 4; i++) { opts[i].lock(); if (i == q.correct) opts[i].mark(true); else if (i == chosen.get()) opts[i].mark(false); }
                 fb.setKind(ok ? "info" : "err");
-                fb.setText(ok ? "<b>✓ Correct! The piece moves " + st + " forward.</b>" : "<b>✗ Wrong. The correct answer is marked ✓. The piece moves " + st + " back.</b>");
+                String check = Theme.symbolHtml("✓"), cross = Theme.symbolHtml("✗");
+                fb.setText(ok ? "<b>" + check + " Correct! The piece moves " + st + " forward.</b>"
+                              : "<b>" + cross + " Wrong. The correct answer is marked " + check + ". The piece moves " + st + " back.</b>");
                 fb.setVisible(true); confirm.setText("CONTINUE"); m.pack(); m.setLocationRelativeTo(frame); confirm.requestFocusInWindow();
             });
             m.open(640);
@@ -83,7 +85,7 @@ public class GameDialogs implements GameUI {
             g.setColor(mark != null ? (mark ? Theme.OK : Theme.BAD) : Theme.INK); g.setStroke(new BasicStroke(2.5f)); g.draw(r);
             g.setColor(Theme.PINK); g.fillOval(16, h / 2 - 15, 30, 30); g.setColor(Theme.INK); g.setFont(Theme.bodyBold(17));
             FontMetrics fm = g.getFontMetrics(); g.drawString(String.valueOf(letter), 31 - fm.charWidth(letter) / 2, h / 2 + 6);
-            if (mark != null) { g.setFont(Theme.bodyBold(20)); g.setColor(mark ? Theme.OK : Theme.BAD); g.drawString(mark ? "✓" : "✗", w - 34, h / 2 + 7); }
+            if (mark != null) { g.setFont(Theme.symbol(20, true)); g.setColor(mark ? Theme.OK : Theme.BAD); g.drawString(mark ? "✓" : "✗", w - 34, h / 2 + 7); }
             g.dispose(); super.paintComponent(g0);
         }
     }
