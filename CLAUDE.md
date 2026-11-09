@@ -3,7 +3,7 @@
 > Read this file first. It explains what the project is, how it is built, every rule the game implements, how to run and test it,
 > the design decisions behind it, and everything that was done so far – so that anyone (or any AI assistant) can continue the work
 > without asking the original authors.
->
+> FOR THE AI AGENT WORKING ON THIS PROJECT, UPDATE THIS FILE AFTER EVERY CHANGE
 > Last updated: November 2026 · Branch this file was written for: `habib` · Repository: `Israaawad3/Elephant-Ludo-Project`
 
 ---
