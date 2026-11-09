@@ -202,6 +202,24 @@ All boards are built from one **52-square inner track** (the classic cross). The
 ### 5.6 Setup rules (`Model.GameSetup`)
 Players 2–4; each name **1–15 characters, no commas, unique (case-insensitive)**; each player a different animal. Defaults: 4 players, Medium. The start button is disabled until everything is valid.
 
+### 5.7 Bot players
+Each player slot on the setup screen has a **Human / Bot** toggle (green = Bot, cream = Human). **At least one player must be Human** – `GameSetup.valid()` returns false otherwise (the "Let's play" button stays disabled with the hint *"At least one player must be Human, not Bot."*).
+
+Bot names follow the same validation rules as human names and can be customised freely.
+
+**How a bot turn works** (all auto-play runs on the same `game-flow` background thread; no EDT work):
+
+| Step | Delay | Behaviour |
+|---|---|---|
+| Start of turn | 600 ms | `GameController.checkInitialBot()` / `advance()` submits a roll task |
+| Roll → moves exist | 500 ms | `botPickMove()` picks the piece whose move ends at the **highest route position** |
+| Roll → no moves | 400 ms | `afterMove()` is called directly (equivalent to clicking "OK – continue") |
+| Extra roll (6, UltraBoost, pending six) | 400 ms | Submits another `roll(null)` task to the worker |
+| Question square | — | Answers **randomly** (50 % chance); no dialog shown; outcome is logged |
+| Surprise square | — | Modal is **skipped** (outcome is logged). For the *Move opponent back* surprise: a random eligible opponent and their first eligible piece are picked automatically, bypassing the CHOOSE phase |
+
+`PlayerCard` shows **BOT** / **BOT'S TURN** tags for bot players and adds `· Bot` to the subtitle line.
+
 ---
 
 ## 6. Admin area and question bank
@@ -302,6 +320,7 @@ Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**. **Still to do by the
 | Change colors / fonts | `View/Theme.java` |
 | Add default questions | `resources/data/questions_default.tsv` (id, level, topic, text, 4 answers, correct index 0–3). Existing installs keep their own `data/questions.dat` – delete it to reload defaults |
 | Change the history format | **Do not** – the template is fixed by the course (if the staff change it: `HistoryRepository`, `HistoryPanel`, README, SRS §3.6.1) |
+| Change bot behaviour | `GameController.botPickMove()` (move selection), `GameController.land()` (question answer logic), `GameController.surprise()` (surprise handling), sleep delays throughout |
 
 ---
 
@@ -321,12 +340,12 @@ Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**. **Still to do by the
 **Known limitations**
 * Not yet verified by us on macOS and Windows.
 * Admin lockout counters are in memory only (reset on restart); the question-bank key is not secret (§6).
-* No save / resume of unfinished games, no network play, no computer opponent, no sound (all intentionally out of scope for now).
+* No save / resume of unfinished games, no network play, no sound (all intentionally out of scope for now).
 * Medium and Hard games are long by design (routes of 116 and 188 steps and many multiplier results of 0 or 1); use Easy for a quick full game.
 * The main window itself is not closed with Esc (only dialog cards are); the "Change password" card does not use `onEscape` yet.
 
 **Ideas for the bonus points**
-* Sound effects and piece animations; an "explanation" text after each question; player statistics from the history file; import / export of questions; save and resume; key derived from the admin password; a computer-controlled player; localization (the course material is bilingual).
+* Sound effects and piece animations; an "explanation" text after each question; player statistics from the history file; import / export of questions; save and resume; key derived from the admin password; smarter bot AI (currently picks the most-advanced piece, 50/50 on questions); localization (the course material is bilingual).
 
 ---
 
@@ -338,3 +357,4 @@ Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**. **Still to do by the
 4. The game flow runs on a background thread; any new dialog must go through `GameDialogs.onEdt`.
 5. After changing source, rebuild the JAR (`build.sh`) – a stale JAR is a graded error.
 6. When unsure about a rule, the authority order is: course staff answers → project description V2 → SRS → this file.
+7. Bot-aware code: wherever `GameController` shows a dialog (`ui.askQuestion`, `ui.showSurprise`, `ui.chooseOpponent`, `ui.rollForOpponent`), check `p.isBot` first and bypass the dialog. New bot auto-play triggers go through `worker.submit(...)` to keep the call stack flat (see §5.7).

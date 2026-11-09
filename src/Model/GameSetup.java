@@ -26,6 +26,8 @@ public class GameSetup {
     public final String[] names = {"", "", "", ""};
     /** Animal of each player. */
     public final Animal[] animals = {Animal.CAT, Animal.BIRD, Animal.RABBIT, Animal.FROG};
+    /** Whether each player slot is computer-controlled (bot). At least one must be false. */
+    public final boolean[] bots = new boolean[MAX_PLAYERS];
 
     /**
      * Checks the name of one player. A duplicate is reported on the later of the two players.
@@ -45,14 +47,16 @@ public class GameSetup {
         return "";
     }
 
-    /** @return true if a game can be started with the current choices */
+    /** @return true if a game can be started with the current choices (at least one human player required) */
     public boolean valid() {
         if (count < MIN_PLAYERS || count > MAX_PLAYERS || difficulty == null) return false;
         Set<Animal> used = EnumSet.noneOf(Animal.class);
+        int humans = 0;
         for (int i = 0; i < count; i++) {
             if (!nameError(i).isEmpty() || animals[i] == null || !used.add(animals[i])) return false;
+            if (!bots[i]) humans++;
         }
-        return true;
+        return humans >= 1;
     }
 
     /**
@@ -64,7 +68,7 @@ public class GameSetup {
     public List<Player> players() {
         if (!valid()) throw new IllegalStateException("The game setup is not valid.");
         List<Player> players = new ArrayList<>();
-        for (int i = 0; i < count; i++) players.add(new Player(names[i].trim(), animals[i]));
+        for (int i = 0; i < count; i++) players.add(new Player(names[i].trim(), animals[i], bots[i]));
         return players;
     }
 
