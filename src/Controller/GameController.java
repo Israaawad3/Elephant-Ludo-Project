@@ -42,6 +42,8 @@ public class GameController {
     public Game game() { return game; }
     /** Stops the game-flow thread (when the game is left or closed). */
     public void shutdown() { worker.shutdownNow(); }
+    /** If the first player is a bot, submits the first roll to the game-flow thread. Call after the game screen is shown. */
+    public void checkInitialBot() { if (game.phase == Game.Phase.ROLL && game.current().isBot) worker.submit(() -> safe(() -> { sleep(600); roll(null); })); }
 
     /* ---------- actions from the view (event thread) ---------- */
     /** The player pressed Roll: the dice are rolled on the game-flow thread. */
@@ -93,11 +95,13 @@ public class GameController {
             boolean onBoard = false; for (int x : cur.pieces) if (x >= 0 && x < g.finish()) onBoard = true;
             g.phase = Game.Phase.NO_MOVE;
             g.say(rolled + " " + (g.roll == 6 ? "No legal move, but a 6 still gives another roll." : onBoard ? "No legal move." : "A 6 is needed to leave the castle."));
+            if (cur.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { sleep(400); afterMove(); })); }
             return;
         }
         boolean partial = mv.stream().anyMatch(m -> m.partial);
         g.phase = Game.Phase.MOVE;
-        g.say(rolled + " " + (partial ? "A Double Block is in the way: the piece will stop in front of it." : "Select a pulsing piece to move it."));
+        g.say(rolled + " " + (partial ? "A Double Block is in the way: the piece will stop in front of it." : cur.isBot ? "Bot is choosing a piece…" : "Select a pulsing piece to move it."));
+        if (cur.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { sleep(500); move(botPickMove()); })); }
     }
 
     /**
@@ -132,8 +136,9 @@ public class GameController {
         if (c.special == Cell.Special.QUESTION) {
             Difficulty lvl = c.questionLevel; int steps = lvl.questionSteps;
             Question q = bank.pick(lvl, g.usedQuestions.get(lvl), g.random);
-            boolean ok = q == null || ui.askQuestion(q);
-            g.say(p.name + " answered " + (ok ? "correctly" : "wrongly") + " (" + (ok ? "+" : "−") + steps + ").");
+            // Bots answer randomly (50/50); humans see the question dialog
+            boolean ok = q == null || (p.isBot ? g.random.nextBoolean() : ui.askQuestion(q));
+            g.say(p.name + " answered " + (ok ? "correctly" : "wrongly") + " (" + (ok ? "+" : "−") + steps + ")" + (p.isBot ? " (bot)." : "."));
             if (moveBy(p, k, ok ? steps : -steps)) land(p, k, depth + 1);
         }
         if (c.special == Cell.Special.SURPRISE) surprise(p, k, depth);
@@ -156,7 +161,8 @@ public class GameController {
         Game g = game;
         Surprise s = forceSurprise != null ? forceSurprise : Surprise.draw(g.random); forceSurprise = null;
         String text = s.text(p.name);
-        ui.showSurprise(s.title, text);
+        // Skip the surprise modal when a bot lands on the square; the event is still logged below
+        if (!p.isBot) ui.showSurprise(s.title, text);
         g.say("Surprise – " + s.title + ": " + text);
         switch (s) {
             case FINISH: p.pieces[k] = g.finish(); g.fire(); break;
@@ -170,11 +176,13 @@ public class GameController {
                 List<Player> opps = new ArrayList<>();
                 for (Player q : g.players) if (q != p && !g.piecesMovableBack(q).isEmpty()) opps.add(q);
                 if (opps.isEmpty()) { g.say(g.message() + " No opponent has a piece that can move back, so the outcome is cancelled."); return; }
-                Player opp = ui.chooseOpponent(opps);
-                int d = ui.rollForOpponent(opp), back = (d + 1) / 2;                            // half, rounded up
+                // Bots pick a random opponent and piece; humans use the UI
+                Player opp = p.isBot ? opps.get(g.random.nextInt(opps.size())) : ui.chooseOpponent(opps);
+                int d = p.isBot ? (1 + g.random.nextInt(6)) : ui.rollForOpponent(opp);
+                int back = (d + 1) / 2;                                                          // half, rounded up
                 List<Integer> ks = g.piecesMovableBack(opp);
                 int kk = ks.get(0);
-                Integer direct = ks.size() > 1 ? ui.choosePieceDirectly(opp, ks) : null;
+                Integer direct = ks.size() > 1 ? (p.isBot ? ks.get(0) : ui.choosePieceDirectly(opp, ks)) : null;
                 if (direct != null) kk = direct;
                 else if (ks.size() > 1) {
                     CompletableFuture<Integer> f = new CompletableFuture<>();
@@ -202,10 +210,20 @@ public class GameController {
         if (g.ranking.contains(p) || g.endTurn) { advance(); return; }
         if (g.extraUltra) {
             if (g.roll != null && g.roll == 6) g.pendingSixRolls++;                     // keep the roll earned by this 6 for after the UltraBoost roll
-            g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " Roll again with the UltraBoost die!"); return;
+            g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " Roll again with the UltraBoost die!");
+            if (p.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { sleep(400); roll(null); })); }
+            return;
         }
-        if (g.roll != null && g.roll == 6) { g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " You rolled a 6: roll again!"); return; }
-        if (g.pendingSixRolls > 0) { g.pendingSixRolls--; g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " You still have the extra roll from your 6: roll again!"); return; }
+        if (g.roll != null && g.roll == 6) {
+            g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " You rolled a 6: roll again!");
+            if (p.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { sleep(400); roll(null); })); }
+            return;
+        }
+        if (g.pendingSixRolls > 0) {
+            g.pendingSixRolls--; g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " You still have the extra roll from your 6: roll again!");
+            if (p.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { sleep(400); roll(null); })); }
+            return;
+        }
         advance();
     }
 
@@ -220,6 +238,7 @@ public class GameController {
         g.sixes = 0; g.pendingSixRolls = 0; g.extraUltra = false; g.endTurn = false; g.rolled = false; g.roll = null; g.boost = null; g.steps = null; g.multiplierName = null;
         g.moves = new LinkedHashMap<>(); g.phase = Game.Phase.ROLL;
         g.say(g.message() + " Now it is " + g.current().name + "'s turn.");
+        if (g.current().isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { sleep(600); roll(null); })); }
     }
 
     /** Ends the game, ranks the players, appends the result to the history CSV and shows the results screen. */
@@ -238,6 +257,14 @@ public class GameController {
         }
         if (rec == null) rec = new HistoryRecord(0, g.difficulty, ts, places, formatDuration(g.elapsedMillis()));
         onFinish.accept(new GameResult(ranked, rec, real, err));
+    }
+
+    /** Picks the best move for a bot: the legal move that advances a piece furthest along the route. */
+    private int botPickMove() {
+        return game.moves.entrySet().stream()
+            .max(Comparator.comparingInt(e -> e.getValue().target))
+            .map(Map.Entry::getKey)
+            .orElse(game.moves.keySet().iterator().next());
     }
 
     /**
