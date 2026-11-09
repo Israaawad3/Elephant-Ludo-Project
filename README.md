@@ -428,4 +428,4 @@ Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**. **Still to do by the
 3. UI edits: respect §8 (use `Theme.css`, set alignments, keep screens under the window width). Verify visually at 1440×900 **and** 1100×700.
 4. The game flow runs on a background thread; any new dialog must go through `GameDialogs.onEdt`.
 5. After changing source, rebuild the JAR (`build.sh`) – a stale JAR is a graded error.
-6. When unsure about a rule, the authority order is: course staff answers → project description V2 → SRS → this file.
+
