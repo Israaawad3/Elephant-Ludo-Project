@@ -39,7 +39,7 @@ public class EngineTest {
         check(qb.check(null, Difficulty.EASY, "Q?", ok, -1).answers != null, "question check: no correct answer is rejected");
         boolean threw = false;
         try { qb.add(Difficulty.EASY, "T", "", ok, 0); } catch (IllegalArgumentException e) { threw = true; }
-        check(threw && qb.all().size() == 48, "question bank: add() refuses an invalid question");
+        check(threw && qb.all().size() == 50, "question bank: add() refuses an invalid question");
 
         while (qb.count(Difficulty.EASY) > QuestionBank.MIN_PER_LEVEL)                 // leave exactly 5 easy questions
             for (Question q : qb.all()) if (q.level == Difficulty.EASY) { qb.delete(q); break; }
@@ -59,7 +59,7 @@ public class EngineTest {
             && QuestionBank.parseLine("7\teasy\tT\tText?\tA\tB") == null, "question file: damaged lines are skipped, not fatal");
         Path broken = tmp.resolve("q-broken.dat"); Files.write(broken, new byte[]{1, 2, 3, 4, 5});
         QuestionBank fromBroken = new QuestionBank(broken);
-        check(fromBroken.all().size() == 48 && Files.exists(tmp.resolve("q-broken.dat.bad")), "question file: an unreadable file is kept as .bad and the defaults are loaded");
+        check(fromBroken.all().size() == 50 && Files.exists(tmp.resolve("q-broken.dat.bad")), "question file: an unreadable file is kept as .bad and the defaults are loaded");
     }
 
     /** A Medium game where player 0's piece 0 will land on a "Move an opponent back" surprise with the roll {3, 2}. */
@@ -90,7 +90,7 @@ public class EngineTest {
         bank = new QuestionBank(tmp.resolve("questions.dat"));
         Files.copy(Paths.get("data/History-DataBase_Tempalte - Game.csv"), tmp.resolve("h.csv"));
         repo = new HistoryRepository(tmp.resolve("h.csv"));
-        check(bank.all().size() == 48, "default question bank loaded (" + bank.all().size() + ")");
+        check(bank.all().size() == 50, "default question bank loaded (" + bank.all().size() + ")");
         check(!new String(Files.readAllBytes(tmp.resolve("questions.dat"))).contains("Scrum"), "question bank file is encrypted");
         questionBankChecks();
         HistoryRepository.LoadResult lr = repo.load();
