@@ -116,6 +116,7 @@ public final class AppController {
         if (gameCtl != null) gameCtl.shutdown();
         gameCtl = new GameController(game, frame.dialogs(), bank, history, r -> SwingUtilities.invokeLater(() -> { lastResult = r; go("results"); }));
         go("game");
+        gameCtl.checkInitialBot();  // auto-start if the first player is a bot
     }
     /** Stops the running game without saving it and returns to the main menu. */
     public void leaveGame() { if (gameCtl != null) gameCtl.shutdown(); gameCtl = null; go("home"); }

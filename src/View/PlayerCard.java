@@ -55,7 +55,7 @@ public class PlayerCard extends JComponent {
         int x = 62;
         g.drawString(p.name, x, 30);
         x += fm.stringWidth(p.name) + 8;
-        String tag = active ? "YOUR TURN" : null;
+        String tag = active ? (p.isBot ? "BOT'S TURN" : "YOUR TURN") : (p.isBot ? "BOT" : null);
         if (rank >= 0) tag = "#" + (rank + 1);
         if (tag != null) {
             g.setFont(Theme.bodyBold(14));
@@ -72,6 +72,7 @@ public class PlayerCard extends JComponent {
                 p.animal.displayName()
                         + " · "
                         + p.animal.colorName()
+                        + (p.isBot ? " · Bot" : "")
                         + (p.skipNextTurn ? " · skips next turn" : ""),
                 62,
                 50);

@@ -77,6 +77,16 @@ public class SetupPanel extends JPanel implements MainFrame.Screen {
         name.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 2, 0, new Color(0x8A6E7F)), BorderFactory.createEmptyBorder(4, 6, 4, 6)));
         name.setOpaque(false); name.setFont(Theme.title(28));
         JPanel animals = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0)); animals.setOpaque(false);
+        // Bot/Human toggle – placed before the animal buttons so it sits on the left
+        int bi = i;
+        Widgets.Ticket botToggle = new Widgets.Ticket(
+            st.bots[i] ? "Bot" : "Human",
+            st.bots[i] ? Widgets.Ticket.Variant.LIME : Widgets.Ticket.Variant.CREAM,
+            Widgets.Ticket.Size.SMALL);
+        botToggle.addActionListener(e -> { st.bots[bi] = !st.bots[bi]; rebuild(); });
+        botToggle.setToolTipText(st.bots[i] ? "Computer-controlled – click to make Human" : "Human player – click to make Bot");
+        animals.add(botToggle);
+        animals.add(Box.createHorizontalStrut(4));
         for (Animal a : new Animal[]{Animal.CAT, Animal.BIRD, Animal.RABBIT, Animal.FROG}) {
             boolean taken = false; for (int j = 0; j < st.count; j++) if (j != i && st.animals[j] == a) taken = true;
             boolean chosen = st.animals[i] == a; boolean tk = taken;
@@ -101,6 +111,13 @@ public class SetupPanel extends JPanel implements MainFrame.Screen {
         });
         return wrap;
     }
+    private boolean allBotsSelected() {
+        for (int j = 0; j < st.count; j++) if (!st.bots[j]) return false;
+        return true;
+    }
+    private int countNameErrors() {
+        int errs = 0; for (int j = 0; j < st.count; j++) if (!st.nameError(j).isEmpty()) errs++; return errs;
+    }
     private void updateValidity() {
         for (int j = 0; j < st.count; j++) if (msgs[j] != null) {
             String e = st.nameError(j);
@@ -110,6 +127,8 @@ public class SetupPanel extends JPanel implements MainFrame.Screen {
         }
         boolean ok = st.valid();
         if (start != null) start.setEnabled(ok);
-        if (startHint != null) startHint.setText(ok ? "Ready! The first player will be chosen at random." : "Every player needs a valid, unique name to start.");
+        if (startHint != null) startHint.setText(ok ? "Ready! The first player will be chosen at random."
+            : allBotsSelected() ? "At least one player must be Human, not Bot."
+            : "Every player needs a valid, unique name to start.");
     }
 }
