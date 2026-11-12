@@ -97,6 +97,7 @@ public class QuestionsPanel extends JPanel implements MainFrame.Screen, MainFram
         JLabel err = Widgets.label(" ", Theme.bodyBold(16), Theme.BAD); m.body.add(Widgets.left(err)); m.body.add(Box.createVerticalStrut(10));
         Widgets.Ticket no = new Widgets.Ticket("Cancel", Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.NORMAL).onPaper(), yes = new Widgets.Ticket("Save password", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.NORMAL);
         no.addActionListener(e -> m.dispose());
+        m.onEscape(m::dispose);   // Esc = Cancel
         yes.addActionListener(e -> {
             String p1 = new String(a.getPassword()), p2 = new String(b.getPassword()), p3 = new String(c.getPassword());
             if (!app.admin().checkPassword(p1)) { err.setText("The current password is incorrect."); return; }
