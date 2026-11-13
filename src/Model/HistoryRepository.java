@@ -1,6 +1,7 @@
 package Model;
 
 import java.io.FileNotFoundException;
+import java.nio.file.FileAlreadyExistsException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -109,6 +110,25 @@ public class HistoryRepository {
         if (places[1].isEmpty()) throw new IllegalArgumentException("fewer than two players");
 
         return new HistoryRecord(id, difficulty, timestamp, places, duration);
+    }
+
+    /**
+     * Recreates a missing history file with the template header, so the file exists from the
+     * first start of the program (NFR-12). An existing file is never changed, even if it is
+     * empty or invalid, so no saved game can be lost.
+     *
+     * @return true if the file was created, false if it already existed
+     * @throws IOException if the file or its folder cannot be created
+     */
+    public boolean createIfMissing() throws IOException {
+        if (Files.exists(file)) return false;
+        if (file.getParent() != null) Files.createDirectories(file.getParent());
+        try {
+            Files.write(file, (HEADER + LINE_END).getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        } catch (FileAlreadyExistsException e) {
+            return false;   // created by someone else in the meantime: keep that file
+        }
+        return true;
     }
 
     /**
