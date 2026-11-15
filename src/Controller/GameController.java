@@ -43,7 +43,7 @@ public class GameController {
     /** Stops the game-flow thread (when the game is left or closed). */
     public void shutdown() { worker.shutdownNow(); }
     /** If the first player is a bot, submits the first roll to the game-flow thread. Call after the game screen is shown. */
-    public void checkInitialBot() { if (game.phase == Game.Phase.ROLL && game.current().isBot) worker.submit(() -> safe(() -> { sleep(600); roll(null); })); }
+    public void checkInitialBot() { if (game.phase == Game.Phase.ROLL && game.current().isBot) worker.submit(() -> safe(() -> { botWait(600); roll(null); })); }
 
     /* ---------- actions from the view (event thread) ---------- */
     /** The player pressed Roll: the dice are rolled on the game-flow thread. */
@@ -95,13 +95,13 @@ public class GameController {
             boolean onBoard = false; for (int x : cur.pieces) if (x >= 0 && x < g.finish()) onBoard = true;
             g.phase = Game.Phase.NO_MOVE;
             g.say(rolled + " " + (g.roll == 6 ? "No legal move, but a 6 still gives another roll." : onBoard ? "No legal move." : "A 6 is needed to leave the castle."));
-            if (cur.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { sleep(400); afterMove(); })); }
+            if (cur.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { botWait(400); afterMove(); })); }
             return;
         }
         boolean partial = mv.stream().anyMatch(m -> m.partial);
         g.phase = Game.Phase.MOVE;
         g.say(rolled + " " + (partial ? "A Double Block is in the way: the piece will stop in front of it." : cur.isBot ? "Bot is choosing a piece…" : "Select a pulsing piece to move it."));
-        if (cur.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { sleep(500); move(botPickMove()); })); }
+        if (cur.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { botWait(500); move(botPickMove()); })); }
     }
 
     /**
@@ -211,17 +211,17 @@ public class GameController {
         if (g.extraUltra) {
             if (g.roll != null && g.roll == 6) g.pendingSixRolls++;                     // keep the roll earned by this 6 for after the UltraBoost roll
             g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " Roll again with the UltraBoost die!");
-            if (p.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { sleep(400); roll(null); })); }
+            if (p.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { botWait(400); roll(null); })); }
             return;
         }
         if (g.roll != null && g.roll == 6) {
             g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " You rolled a 6: roll again!");
-            if (p.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { sleep(400); roll(null); })); }
+            if (p.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { botWait(400); roll(null); })); }
             return;
         }
         if (g.pendingSixRolls > 0) {
             g.pendingSixRolls--; g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " You still have the extra roll from your 6: roll again!");
-            if (p.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { sleep(400); roll(null); })); }
+            if (p.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { botWait(400); roll(null); })); }
             return;
         }
         advance();
@@ -238,7 +238,7 @@ public class GameController {
         g.sixes = 0; g.pendingSixRolls = 0; g.extraUltra = false; g.endTurn = false; g.rolled = false; g.roll = null; g.boost = null; g.steps = null; g.multiplierName = null;
         g.moves = new LinkedHashMap<>(); g.phase = Game.Phase.ROLL;
         g.say(g.message() + " Now it is " + g.current().name + "'s turn.");
-        if (g.current().isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { sleep(600); roll(null); })); }
+        if (g.current().isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { botWait(600); roll(null); })); }
     }
 
     /** Ends the game, ranks the players, appends the result to the history CSV and shows the results screen. */
@@ -272,5 +272,16 @@ public class GameController {
      * @return the duration as HH:MM:SS, the format of the history CSV
      */
     public static String formatDuration(long ms) { long t = ms / 1000; return String.format("%02d:%02d:%02d", t / 3600, t % 3600 / 60, t % 60); }
+    /**
+     * The pause before a bot's next step. While the pause menu is open ({@code Game.pausedAt != 0})
+     * it keeps waiting, so a bot never rolls or moves behind the "Paused" card.
+     * @param ms the normal delay in milliseconds (skipped in tests, the pause is not)
+     */
+    private void botWait(long ms) {
+        sleep(ms);
+        while (game.pausedAt != 0 && !Thread.currentThread().isInterrupted()) {
+            try { Thread.sleep(50); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }
+    }
     private static void sleep(long ms) { if (FAST) return; try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
 }

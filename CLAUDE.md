@@ -79,7 +79,7 @@ LudoElephant/
 │   ├── View/                   Swing screens, board drawing, dialogs, look and feel
 │   └── Controller/             Main, AppController (navigation), GameController (turn flow), GameUI
 └── test/
-    ├── EngineTest.java         49 automated checks of the rules (no window)
+    ├── EngineTest.java         51 automated checks of the rules (no window)
     ├── SetupHistoryTest.java   automated checks of setup validation and the history CSV (no window)
     ├── GuiPlayTest.java        plays full games through the real window
     └── run_tests.sh / .bat
@@ -218,6 +218,8 @@ Bot names follow the same validation rules as human names and can be customised 
 | Question square | — | Answers **randomly** (50 % chance); no dialog shown; outcome is logged |
 | Surprise square | — | Modal is **skipped** (outcome is logged). For the *Move opponent back* surprise: a random eligible opponent and their first eligible piece are picked automatically, bypassing the CHOOSE phase |
 
+**Pause**: every bot step waits through `GameController.botWait()`, which keeps waiting while `Game.pausedAt != 0`, so a bot never plays behind the pause menu (it continues after *Resume*; `Game.pausedAt` is `volatile` because the bot thread reads it).
+
 `PlayerCard` shows **BOT** / **BOT'S TURN** tags for bot players and adds `· Bot` to the subtitle line.
 
 ---
@@ -265,7 +267,7 @@ Example rows (written with CRLF line endings):
 * **Board**: drawn by `BoardView` with Java2D (not images). Movable pieces pulse; Double Blocks get a dark ring; stacked pieces share a square side by side.
 * **Cross-platform text width – read before editing labels**: Swing renders CSS `px` as *points*, so a `width:400px` HTML label is about 33 % wider on Windows (96 dpi) than on macOS (72 dpi). **Always use `Theme.css(px)`** for widths inside HTML labels (`Modal.text`, `Widgets.Note`, … already do). Forgetting this makes text clip on one platform.
 * **Layout pitfalls we hit**: (1) mixing `alignmentX` values in a `BoxLayout` clips children – set `setAlignmentX(0)` consistently (`Scrap` does it itself); (2) `GridBagLayout` shrinks components to 1 px if the group is wider than the window – give pictures/titles a minimum size (done in `Picture` and `Scrap`) and keep preferred widths under ~1100; (3) a label with long HTML text and no width reports a huge preferred width.
-* Keyboard: the first button of a card gets focus; Tab stays inside the card. **Esc** closes a card when it calls `Modal.onEscape(...)`: confirm boxes (= Cancel), info and surprise cards (= OK), the pause menu (= Resume). Question and opponent-choice cards ignore Esc on purpose, so a question cannot be skipped (`test/DialogKeyTest`).
+* Keyboard: the first button of a card gets focus; Tab stays inside the card. **Esc** closes a card when it calls `Modal.onEscape(...)`: confirm boxes (= Cancel), info and surprise cards (= OK), the pause menu (= Resume), the "Change password" card (= Cancel). Question and opponent-choice cards ignore Esc on purpose, so a question cannot be skipped (`test/DialogKeyTest`).
 
 ---
 
@@ -273,7 +275,7 @@ Example rows (written with CRLF line endings):
 
 | Test | What it covers | How |
 |---|---|---|
-| `EngineTest` (49 checks) | Board squares per level, castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
+| `EngineTest` (51 checks) | Board squares per level, castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, bots wait while the game is paused, full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
 | `SetupHistoryTest` | Setup validation (`GameSetup`), history CSV reading, invalid rows, game IDs, appending, write failures and export | `sh test/run_tests.sh` – uses a temporary folder only |
 | `GuiPlayTest` | Plays complete Easy, Medium and Hard games through the real window (buttons, background thread, in-window dialogs, answers, surprises) | Needs a display (on Linux: `xvfb-run`); run from a folder that contains `LudoElephant.jar` and a `data/` copy, because it writes to history |
 
@@ -342,7 +344,7 @@ Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**. **Still to do by the
 * Admin lockout counters are in memory only (reset on restart); the question-bank key is not secret (§6).
 * No save / resume of unfinished games, no network play, no sound (all intentionally out of scope for now).
 * Medium and Hard games are long by design (routes of 116 and 188 steps and many multiplier results of 0 or 1); use Easy for a quick full game.
-* The main window itself is not closed with Esc (only dialog cards are); the "Change password" card does not use `onEscape` yet.
+* The main window itself is not closed with Esc (only dialog cards are).
 
 **Ideas for the bonus points**
 * Sound effects and piece animations; an "explanation" text after each question; player statistics from the history file; import / export of questions; save and resume; key derived from the admin password; smarter bot AI (currently picks the most-advanced piece, 50/50 on questions); localization (the course material is bilingual).
