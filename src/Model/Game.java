@@ -34,7 +34,9 @@ public class Game {
     public Map<Integer, Move> moves = new LinkedHashMap<>();
     /** opponent pieces that may be chosen during the "move an opponent" surprise */
     public Player chooserPlayer; public List<Integer> chooserPieces = new ArrayList<>();
-    public long startMillis, pausedAt;          // pausedAt = 0 when running
+    public long startMillis;
+    /** when the pause menu was opened, 0 when running; volatile because the bot thread reads it */
+    public volatile long pausedAt;
     private String msg = "", lastLogged = null;
 
     /**
