@@ -25,6 +25,11 @@ public final class AppController {
         java.nio.file.Path data = DataPaths.dataDir();
         bank = new QuestionBank(data.resolve("questions.dat"));
         history = new HistoryRepository(data.resolve(DataPaths.HISTORY_FILE));
+        try {
+            history.createIfMissing();   // NFR-12: recreate a missing history file with the template header
+        } catch (java.io.IOException e) {
+            // not fatal (NFR-10): the History screen reports the missing file and saving a game tries again
+        }
         admin = new AdminAccount(data.resolve("admin.dat"));
     }
 

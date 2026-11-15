@@ -70,6 +70,8 @@ LudoElephant/
 ├── .vscode/                    run configuration + build tasks for VS Code
 ├── data/
 │   └── History-DataBase_Tempalte - Game.csv   the course CSV (header + sample row), used UNCHANGED
+├── docs/
+│   └── iteration1_scrumReport_Elephant.xlsx   HW4 SCRUM report of iteration 1 (course template columns)
 ├── resources/                  packed into the JAR (loaded from the class path)
 │   ├── art/                    animal artwork, gift icon, "peek_*" feathered pictures for dialogs
 │   ├── fonts/                  Karantina (titles) + Poppins Bold (board symbols), SIL OFL licences
@@ -201,6 +203,7 @@ All boards are built from one **52-square inner track** (the classic cross). The
 
 ### 5.6 Setup rules (`Model.GameSetup`)
 Players 2–4; each name **1–15 characters, no commas, unique (case-insensitive)**; each player a different animal. Defaults: 4 players, Medium. The start button is disabled until everything is valid.
+Each player row shows its own message (FR-SET-05). A duplicate animal (`GameSetup.animalError`) is reported on the later of the two players, e.g. *"Player 1 has this animal – choose another."* – this happens when the player count is raised and the new player's default animal is already taken; the hint next to the start button then says *"Each player needs a different animal."*
 
 ### 5.7 Bot players
 Each player slot on the setup screen has a **Human / Bot** toggle (green = Bot, cream = Human). **At least one player must be Human** – `GameSetup.valid()` returns false otherwise (the "Let's play" button stays disabled with the hint *"At least one player must be Human, not Bot."*).
@@ -253,7 +256,7 @@ Example rows (written with CRLF line endings):
 2,easy,03/11/2026;13:25:13,P1,P0,,,00:00:13
 ```
 * `gameID` continues from the highest existing ID; `difficulty` is `easy|medium|hard`; timestamp `dd/MM/yyyy;HH:mm:ss`; places in finishing order, **empty when fewer than 4 players**; duration `HH:MM:SS`.
-* Reading (`HistoryRepository.load`) **skips invalid rows and counts them** (the History screen shows a warning). A row is invalid unless it has exactly 8 columns, a positive ID, a known difficulty, a real date and time, a valid duration, and at least two places with no gaps. If the file exists but cannot be read, the History screen shows an error and saving is refused so that no game ID is reused. A missing file is created with the header on the first save; if writing fails (for example the file is open in Excel) a *Try again* dialog appears.
+* Reading (`HistoryRepository.load`) **skips invalid rows and counts them** (the History screen shows a warning). A row is invalid unless it has exactly 8 columns, a positive ID, a known difficulty, a real date and time, a valid duration, and at least two places with no gaps. If the file exists but cannot be read, the History screen shows an error and saving is refused so that no game ID is reused. A missing file is recreated with the template header when the program starts (NFR-12, `HistoryRepository.createIfMissing`, called by `AppController`; an existing file is never changed) and, if that was not possible, on the first save; if writing fails (for example the file is open in Excel) a *Try again* dialog appears.
 * The History screen shows names only (the template has no color columns). Names cannot contain commas, so a row can never break.
 * The History screen also has a difficulty filter (newest games first) and an **Export CSV** button that saves a copy of the file.
 
@@ -276,12 +279,12 @@ Example rows (written with CRLF line endings):
 | Test | What it covers | How |
 |---|---|---|
 | `EngineTest` (51 checks) | Board squares per level, castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, bots wait while the game is paused, full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
-| `SetupHistoryTest` | Setup validation (`GameSetup`), history CSV reading, invalid rows, game IDs, appending, write failures and export | `sh test/run_tests.sh` – uses a temporary folder only |
+| `SetupHistoryTest` (61 checks) | Setup validation (`GameSetup`: names, duplicate animals, bots), history CSV reading, invalid rows, game IDs, appending, write failures, export, and recreating a missing file at startup (NFR-12) | `sh test/run_tests.sh` – uses a temporary folder only |
 | `GuiPlayTest` | Plays complete Easy, Medium and Hard games through the real window (buttons, background thread, in-window dialogs, answers, surprises) | Needs a display (on Linux: `xvfb-run`); run from a folder that contains `LudoElephant.jar` and a `data/` copy, because it writes to history |
 
 Test hooks in production code: `GameController.FAST`, `GameController.forceSurprise`, `GameUI.choosePieceDirectly` (default `null`; the fake test UI picks a piece directly), `Modal.shownCard(frame)`.
 
-Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**. **Still to do by the team:** run on macOS and Windows – the course requires that the JAR works on more than one computer.
+Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**, and on **Windows 10 with JDK 19** (13/11/2026: EngineTest, SetupHistoryTest, DialogKeyTest; History and Setup screens checked at 1100×700 and 1440×900). On Windows use `test\run_tests.bat` – `run_tests.sh` uses `:` as the class-path separator, which fails in Git Bash. `EngineTest` expects `data/History-DataBase_Tempalte - Game.csv` to contain only the template row, so remove locally played games before running it. **Still to do by the team:** run on macOS and Windows – the course requires that the JAR works on more than one computer.
 
 ---
 
