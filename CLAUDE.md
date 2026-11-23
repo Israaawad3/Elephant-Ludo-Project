@@ -136,7 +136,16 @@ Files created at run time in `data/` (git-ignored): `questions.dat` (encrypted q
 | `GameUI` | Interface of what the game flow needs from the view (ask a question, show a surprise, choose an opponent…). The window implements it; the tests use a fake. |
 
 ### 4.4 Design patterns used
-**Observer** (`GameListener`), **Singleton** (`AppController`), **Factory Method** (`BoardFactory`), and an **interface-based strategy** (`GameUI`, so the same game flow runs with the Swing dialogs or with an automated player in tests).
+| Pattern | Where | Who |
+|---|---|---|
+| **Observer** | `GameListener` interface; `Game.addListener/fire()` notifies the View on every state change | Habib / Isra'a |
+| **Singleton** | `AppController.get()` – single application controller | Isra'a |
+| **Factory Method** | `BoardFactory.create(difficulty, random)` – builds the board of each level | Samah |
+| **Strategy (interface)** | `GameUI` – same game-flow code runs with Swing dialogs or the test fake | Samar |
+| **Template Method** | `SurpriseHandler` – `handle()` is the final skeleton; each of the 6 `Surprise` types overrides `applyEffect()` | Habib |
+
+**Template Method detail** (`src/Controller/SurpriseHandler.java`):
+Every surprise type shares two invariant steps — showing the announcement dialog (skipped for bots) and logging the message — followed by one type-specific board effect. `handle()` is declared `final` and enforces this order; `applyEffect()` is `abstract` and overridden by six inner classes: `FinishHandler`, `CastleHandler`, `Back3Handler`, `LoseHandler`, `UltraHandler`, `OpponentHandler`. `GameController.surprise()` now delegates entirely to `SurpriseHandler.forType(s, …).handle(p, k)` instead of a switch block.
 
 ### 4.5 Threading model – important when you change anything
 * All Swing code runs on the **Event Dispatch Thread (EDT)**.
@@ -316,7 +325,7 @@ Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**, and on **Windows 10 
 | I want to… | Change |
 |---|---|
 | Change the number of special squares or dice of a level | `Model/Difficulty.java` (single place) and check `BoardFactory` |
-| Add / change a surprise | `Model/Surprise.java` (enum + probability, must sum to 100) and the `switch` in `GameController.surprise()` |
+| Add / change a surprise | `Model/Surprise.java` (enum + probability, must sum to 100), add a new concrete inner class in `Controller/SurpriseHandler.java`, and add the `case` to `SurpriseHandler.forType()` |
 | Change question rewards | `Difficulty.questionSteps` |
 | Change a board shape | `BoardFactory.INNER`, `baseRoute`, `baseArrows` (route of the top-left animal; others are rotated) |
 | Add a game rule | `Game.legalMoves` / `capture` (pure rules) and `GameController` (flow); add a case to `EngineTest` |

@@ -62,6 +62,7 @@ LudoElephant/
 * **Singleton** – `AppController.get()` is the single application controller.
 * **Factory Method** – `BoardFactory.create(difficulty, random)` builds the board of each level.
 * **Strategy (interface)** – `GameController` talks to the view only through `GameUI`, so the same game flow runs with the Swing dialogs or with the automated test player.
+* **Template Method** – `SurpriseHandler.handle()` defines the fixed skeleton for every surprise square (announce → log → apply); the six concrete inner classes (`FinishHandler`, `CastleHandler`, `Back3Handler`, `LoseHandler`, `UltraHandler`, `OpponentHandler`) each override `applyEffect()` with their specific board effect.
 
 ## Interface notes
 * Questions, surprises and confirmations open as **cards inside the window** (the game is dimmed behind them), so they are always centered and never hidden behind other windows.

@@ -18,7 +18,7 @@ public class GameController {
     private final Game game; private final GameUI ui; private final QuestionBank bank; private final HistoryRepository history;
     private final Consumer<GameResult> onFinish;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "game-flow"); t.setDaemon(true); return t; });
-    private volatile CompletableFuture<Integer> chooser;
+    volatile CompletableFuture<Integer> chooser;
     /** forced outcomes for tests */
     public Surprise forceSurprise;
 
@@ -121,12 +121,12 @@ public class GameController {
         afterMove();
     }
 
-    private void capture(Player p, int k) {
+    void capture(Player p, int k) {
         Player q = game.capture(p, k);
         if (q != null) game.say(game.message() + " Capture! " + q.name + "'s piece returns to its castle.");
     }
 
-    private void land(Player p, int k, int depth) {
+    void land(Player p, int k, int depth) {
         Game g = game; int pos = p.pieces[k];
         if (pos < 0) return;
         if (pos == g.finish()) { g.say(g.message() + " The piece reached the finish!"); return; }
@@ -144,7 +144,7 @@ public class GameController {
         if (c.special == Cell.Special.SURPRISE) surprise(p, k, depth);
     }
 
-    private boolean moveBy(Player p, int k, int delta) {
+    boolean moveBy(Player p, int k, int delta) {
         Game g = game; int start = p.pieces[k];
         if (delta > 0 && start + delta > g.finish()) { g.say(g.message() + " The piece cannot move past the finish, so it stays."); return false; }
         int dir = Integer.signum(delta);
@@ -158,44 +158,8 @@ public class GameController {
     }
 
     private void surprise(Player p, int k, int depth) {
-        Game g = game;
-        Surprise s = forceSurprise != null ? forceSurprise : Surprise.draw(g.random); forceSurprise = null;
-        String text = s.text(p.name);
-        // Skip the surprise modal when a bot lands on the square; the event is still logged below
-        if (!p.isBot) ui.showSurprise(s.title, text);
-        g.say("Surprise – " + s.title + ": " + text);
-        switch (s) {
-            case FINISH: p.pieces[k] = g.finish(); g.fire(); break;
-            case CASTLE: p.pieces[k] = -1; g.fire(); break;
-            case BACK3: if (moveBy(p, k, -3)) land(p, k, depth + 1); break;
-            case LOSE: p.skipNextTurn = true; g.endTurn = true; g.fire(); break;
-            case ULTRA: g.extraUltra = true; break;
-            case OPPONENT: {
-                // FR-SUR-03/04: offer only opponents with a piece that can really move back (Game.piecesMovableBack);
-                // pieces on the home path, on their start square or right behind a Double Block are not offered.
-                List<Player> opps = new ArrayList<>();
-                for (Player q : g.players) if (q != p && !g.piecesMovableBack(q).isEmpty()) opps.add(q);
-                if (opps.isEmpty()) { g.say(g.message() + " No opponent has a piece that can move back, so the outcome is cancelled."); return; }
-                // Bots pick a random opponent and piece; humans use the UI
-                Player opp = p.isBot ? opps.get(g.random.nextInt(opps.size())) : ui.chooseOpponent(opps);
-                int d = p.isBot ? (1 + g.random.nextInt(6)) : ui.rollForOpponent(opp);
-                int back = (d + 1) / 2;                                                          // half, rounded up
-                List<Integer> ks = g.piecesMovableBack(opp);
-                int kk = ks.get(0);
-                Integer direct = ks.size() > 1 ? (p.isBot ? ks.get(0) : ui.choosePieceDirectly(opp, ks)) : null;
-                if (direct != null) kk = direct;
-                else if (ks.size() > 1) {
-                    CompletableFuture<Integer> f = new CompletableFuture<>();
-                    g.chooserPlayer = opp; g.chooserPieces = ks; chooser = f; g.phase = Game.Phase.CHOOSE;
-                    g.say("Choose one of " + opp.name + "'s pieces (pulsing) to move back " + back + " step" + (back > 1 ? "s" : "") + ".");
-                    try { kk = f.get(); } catch (Exception e) { kk = ks.get(0); }
-                    g.chooserPlayer = null; g.chooserPieces = new ArrayList<>();
-                }
-                g.say(opp.name + "'s piece moves back " + back + " step" + (back > 1 ? "s" : "") + ".");
-                if (moveBy(opp, kk, -back)) capture(opp, kk);                                   // capture only if the piece moved
-                break;
-            }
-        }
+        Surprise s = forceSurprise != null ? forceSurprise : Surprise.draw(game.random); forceSurprise = null;
+        SurpriseHandler.forType(s, game, ui, this, depth).handle(p, k);
     }
 
     /**
