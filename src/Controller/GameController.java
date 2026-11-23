@@ -174,17 +174,17 @@ public class GameController {
         if (g.ranking.contains(p) || g.endTurn) { advance(); return; }
         if (g.extraUltra) {
             if (g.roll != null && g.roll == 6) g.pendingSixRolls++;                     // keep the roll earned by this 6 for after the UltraBoost roll
-            g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " Roll again with the UltraBoost die!");
+            g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " " + p.name + " rolls again with the UltraBoost die!");
             if (p.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { botWait(400); roll(null); })); }
             return;
         }
         if (g.roll != null && g.roll == 6) {
-            g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " You rolled a 6: roll again!");
+            g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " " + p.name + " rolled a 6 – roll again!");
             if (p.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { botWait(400); roll(null); })); }
             return;
         }
         if (g.pendingSixRolls > 0) {
-            g.pendingSixRolls--; g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " You still have the extra roll from your 6: roll again!");
+            g.pendingSixRolls--; g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " " + p.name + " still has the extra roll from the 6 – roll again!");
             if (p.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { botWait(400); roll(null); })); }
             return;
         }

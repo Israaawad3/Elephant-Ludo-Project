@@ -358,6 +358,14 @@ Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**, and on **Windows 10 
 * Medium and Hard games are long by design (routes of 116 and 188 steps and many multiplier results of 0 or 1); use Easy for a quick full game.
 * The main window itself is not closed with Esc (only dialog cards are).
 
+**Bug fixes (Habib – November 2026)**
+Three status messages in `GameController.afterMove()` used the second-person pronoun "You" instead of the active player's name:
+* "You rolled a 6: roll again!" → `p.name + " rolled a 6 – roll again!"`
+* "You still have the extra roll from your 6: roll again!" → `p.name + " still has the extra roll from the 6 – roll again!"`
+* "Roll again with the UltraBoost die!" → `p.name + " rolls again with the UltraBoost die!"`
+
+In multiplayer the wrong-person message was confusing (Bob watches Alice roll a 6 and sees "You rolled a 6"). The same bug appeared for bots since bots and humans share the same code path.
+
 **Ideas for the bonus points**
 * Sound effects and piece animations; an "explanation" text after each question; player statistics from the history file; import / export of questions; save and resume; key derived from the admin password; smarter bot AI (currently picks the most-advanced piece, 50/50 on questions); localization (the course material is bilingual).
 

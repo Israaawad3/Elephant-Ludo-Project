@@ -85,6 +85,9 @@ written to a temporary copy of the history file. `GuiPlayTest` plays full games 
 * Built and tested with OpenJDK 17 (`javac --release 17`); runs on Java 17 and later.
 * Fonts: Karantina and Poppins, SIL Open Font License (see `resources/fonts`).
 
+## Bug fixes
+* **Status messages used "You" instead of the player's name** (`GameController.afterMove`): "You rolled a 6: roll again!", "You still have the extra roll from your 6", and "Roll again with the UltraBoost die!" all replaced with messages that include `p.name`. In multiplayer, the previous wording was confusing — a spectating player would see "You rolled a 6" on another player's turn. Also affected bot turns.
+
 ## Team (Group Elephant)
 
 | Member | GitHub |
