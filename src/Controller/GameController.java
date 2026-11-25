@@ -123,7 +123,7 @@ public class GameController {
 
     void capture(Player p, int k) {
         Player q = game.capture(p, k);
-        if (q != null) game.say(game.message() + " Capture! " + q.name + "'s piece returns to its castle.");
+        if (q != null) { p.capturesMade++; game.say(game.message() + " Capture! " + q.name + "'s piece returns to its castle."); }
     }
 
     void land(Player p, int k, int depth) {
@@ -136,8 +136,15 @@ public class GameController {
         if (c.special == Cell.Special.QUESTION) {
             Difficulty lvl = c.questionLevel; int steps = lvl.questionSteps;
             Question q = bank.pick(lvl, g.usedQuestions.get(lvl), g.random);
-            // Bots answer randomly (50/50); humans see the question dialog
-            boolean ok = q == null || (p.isBot ? g.random.nextBoolean() : ui.askQuestion(q));
+            boolean ok;
+            if (q == null) {
+                ok = true;
+            } else if (p.isBot) {
+                g.say(g.message() + " " + p.name + " is thinking…"); sleep(900);
+                ok = g.random.nextBoolean(); p.questionsAsked++; if (ok) p.questionsCorrect++;
+            } else {
+                ok = ui.askQuestion(q); p.questionsAsked++; if (ok) p.questionsCorrect++;
+            }
             g.say(p.name + " answered " + (ok ? "correctly" : "wrongly") + " (" + (ok ? "+" : "−") + steps + ")" + (p.isBot ? " (bot)." : "."));
             if (moveBy(p, k, ok ? steps : -steps)) land(p, k, depth + 1);
         }
@@ -223,12 +230,24 @@ public class GameController {
         onFinish.accept(new GameResult(ranked, rec, real, err));
     }
 
-    /** Picks the best move for a bot: the legal move that advances a piece furthest along the route. */
+    /** Picks the best move for a bot: capture opponent (+500) > safe square (+300) > escape castle (+200) > furthest advance. */
     private int botPickMove() {
-        return game.moves.entrySet().stream()
-            .max(Comparator.comparingInt(e -> e.getValue().target))
-            .map(Map.Entry::getKey)
-            .orElse(game.moves.keySet().iterator().next());
+        Game g = game; Player p = g.current(); int best = -1; int bestScore = Integer.MIN_VALUE;
+        for (Map.Entry<Integer, Move> e : g.moves.entrySet()) {
+            Move m = e.getValue(); int score = m.target;
+            if (m.enter) score += 200;
+            String key = g.keyOf(p, m.target);
+            if (key != null) {
+                if (g.isSafe(key)) { score += 300; }
+                else {
+                    java.util.List<int[]> at = g.piecesAt(key);
+                    long opps = at.stream().filter(o -> g.players.get(o[0]) != p).count();
+                    if (opps == 1) score += 500;
+                }
+            }
+            if (score > bestScore) { bestScore = score; best = e.getKey(); }
+        }
+        return best >= 0 ? best : g.moves.keySet().iterator().next();
     }
 
     /**

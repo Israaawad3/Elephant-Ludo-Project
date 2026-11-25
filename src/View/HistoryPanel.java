@@ -3,6 +3,8 @@ package View;
 import Controller.AppController;
 import Model.*;
 import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.*;
 import java.awt.*;
 import java.util.*;
@@ -31,6 +33,7 @@ public class HistoryPanel extends JPanel implements MainFrame.Screen, MainFrame.
     private final AppController app;
     private final JPanel content = Widgets.column();
     private final JComboBox<String> filter = Widgets.combo(new String[]{ALL, "Easy", "Medium", "Hard"});
+    private final JTextField nameSearch = new JTextField(14);
 
     /**
      * Creates the history screen and loads the history file. The last chosen difficulty filter is
@@ -58,7 +61,17 @@ public class HistoryPanel extends JPanel implements MainFrame.Screen, MainFrame.
         });
         filter.setMaximumSize(new Dimension(170, 44));
         JLabel filterLabel = Widgets.label("Filter by difficulty:", Theme.bodyBold(17), Theme.INK);
-        paper.add(Widgets.row(10, filterLabel, filter, Widgets.glue(), export), BorderLayout.NORTH);
+        JLabel nameLabel = Widgets.label("Search by name:", Theme.bodyBold(17), Theme.INK);
+        nameSearch.setText(app.historyNameFilter());
+        nameSearch.setFont(Theme.body(15));
+        nameSearch.setMaximumSize(new Dimension(200, 36));
+        nameSearch.getDocument().addDocumentListener(new DocumentListener() {
+            private void onChange() { app.setHistoryNameFilter(nameSearch.getText().trim()); fill(); }
+            public void insertUpdate(DocumentEvent e) { onChange(); }
+            public void removeUpdate(DocumentEvent e) { onChange(); }
+            public void changedUpdate(DocumentEvent e) { onChange(); }
+        });
+        paper.add(Widgets.row(10, filterLabel, filter, Box.createHorizontalStrut(16), nameLabel, nameSearch, Widgets.glue(), export), BorderLayout.NORTH);
         paper.add(content, BorderLayout.CENTER);
         add(paper, BorderLayout.CENTER);
         fill();
@@ -69,9 +82,16 @@ public class HistoryPanel extends JPanel implements MainFrame.Screen, MainFrame.
         content.removeAll();
         HistoryRepository.LoadResult res = app.history().load();
         String level = (String) filter.getSelectedItem();
+        String nameFilter = app.historyNameFilter().toLowerCase(java.util.Locale.ROOT);
         List<HistoryRecord> rows = new ArrayList<>();
         for (HistoryRecord h : res.records) {
-            if (level.equals(ALL) || h.difficulty.label.equals(level)) rows.add(h);
+            if (!level.equals(ALL) && !h.difficulty.label.equals(level)) continue;
+            if (!nameFilter.isEmpty()) {
+                boolean found = false;
+                for (String pl : h.places) if (pl != null && pl.toLowerCase(java.util.Locale.ROOT).contains(nameFilter)) { found = true; break; }
+                if (!found) continue;
+            }
+            rows.add(h);
         }
         Collections.reverse(rows);   // newest first
 
