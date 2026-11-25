@@ -8,6 +8,8 @@ public class Player {
     public boolean skipNextTurn;
     /** true if this player is controlled by the computer */
     public final boolean isBot;
+    /** per-game stats tracked by GameController */
+    public int questionsAsked, questionsCorrect, capturesMade;
 
     /**
      * Creates a player with all four pieces in the castle.

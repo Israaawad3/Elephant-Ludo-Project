@@ -18,7 +18,7 @@ public final class AppController {
     private final Setup setup = new Setup();
     private MainFrame frame;
     private GameController gameCtl; private GameController.GameResult lastResult;
-    private boolean adminLogged; private String screen = "home", rulesBack = "home", histFilter = "All", qSearch = "", qLevel = "All levels";
+    private boolean adminLogged; private String screen = "home", rulesBack = "home", histFilter = "All", histNameFilter = "", qSearch = "", qLevel = "All levels";
     private Integer editingId;
 
     private AppController() {
@@ -58,6 +58,8 @@ public final class AppController {
     public String historyFilter() { return histFilter; }
     /** @param f the difficulty filter chosen on the history screen */
     public void setHistoryFilter(String f) { histFilter = f; }
+    public String historyNameFilter() { return histNameFilter; }
+    public void setHistoryNameFilter(String f) { histNameFilter = f; }
     /** @return the search text last used on the question bank screen */
     public String qSearch() { return qSearch; }
     /** @return the level filter last used on the question bank screen */
