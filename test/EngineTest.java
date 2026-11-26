@@ -82,6 +82,39 @@ public class EngineTest {
         check(last != null && last.real && last.ranked.size() == n && last.saveError == null,
             d.label + " full game, " + n + " players: rolls=" + rolls + " questions=" + ui.questions + " surprises=" + ui.surprises + " winner=" + (last == null ? "-" : last.ranked.get(0).name));
     }
+    /** A bot must not play while the pause menu is open, and must go on after Resume. */
+    static void botPauseChecks() throws Exception {
+        List<Player> ps = new ArrayList<>();
+        ps.add(new Player("Bot", Animal.CAT, true));
+        ps.add(new Player("P1", Animal.BIRD));
+        Game g = new Game(Difficulty.EASY, ps, new Random(1));
+        g.turn = botIndex(g);
+        GameController c = new GameController(g, new FakeUI(), bank, repo, r -> last = r);
+
+        g.pausedAt = System.currentTimeMillis();              // the pause menu is open
+        c.checkInitialBot();
+        Thread.sleep(300);
+        check(!botPlayed(g), "bot: does not play while the game is paused");
+
+        g.pausedAt = 0;                                        // Resume
+        long end = System.currentTimeMillis() + 2000;
+        while (!botPlayed(g) && System.currentTimeMillis() < end) Thread.sleep(20);
+        check(botPlayed(g), "bot: plays again after Resume");
+        c.shutdown();
+    }
+    /** @return the index of the bot (players are sorted by castle, so it is not always 0) */
+    static int botIndex(Game g) {
+        for (int i = 0; i < g.players.size(); i++) if (g.players.get(i).isBot) return i;
+        return -1;
+    }
+    /** @return true once the bot has rolled: the turn passed on, or one of its pieces left the castle */
+    static boolean botPlayed(Game g) {
+        int b = botIndex(g);
+        if (g.turn != b || g.roll != null) return true;
+        for (int pos : g.players.get(b).pieces) if (pos != -1) return true;
+        return false;
+    }
+
     static Game easy(GameController[] out) { FakeUI ui = new FakeUI(); out[0] = newGame(Difficulty.EASY, 2, ui); Game g = out[0].game(); g.turn = 0; for (Cell c : g.board.cells()) c.special = Cell.Special.NONE; return g; }
 
     public static void main(String[] a) throws Exception {
@@ -93,6 +126,7 @@ public class EngineTest {
         check(bank.all().size() == 50, "default question bank loaded (" + bank.all().size() + ")");
         check(!new String(Files.readAllBytes(tmp.resolve("questions.dat"))).contains("Scrum"), "question bank file is encrypted");
         questionBankChecks();
+        botPauseChecks();
         HistoryRepository.LoadResult lr = repo.load();
         check(lr.records.size() == 1 && lr.records.get(0).places[0].equals("Mor"), "template CSV row is read");
 

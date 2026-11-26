@@ -18,13 +18,18 @@ public final class AppController {
     private final Setup setup = new Setup();
     private MainFrame frame;
     private GameController gameCtl; private GameController.GameResult lastResult;
-    private boolean adminLogged; private String screen = "home", rulesBack = "home", histFilter = "All", qSearch = "", qLevel = "All levels";
+    private boolean adminLogged; private String screen = "home", rulesBack = "home", histFilter = "All", histNameFilter = "", qSearch = "", qLevel = "All levels";
     private Integer editingId;
 
     private AppController() {
         java.nio.file.Path data = DataPaths.dataDir();
         bank = new QuestionBank(data.resolve("questions.dat"));
         history = new HistoryRepository(data.resolve(DataPaths.HISTORY_FILE));
+        try {
+            history.createIfMissing();   // NFR-12: recreate a missing history file with the template header
+        } catch (java.io.IOException e) {
+            // not fatal (NFR-10): the History screen reports the missing file and saving a game tries again
+        }
         admin = new AdminAccount(data.resolve("admin.dat"));
     }
 
@@ -53,6 +58,8 @@ public final class AppController {
     public String historyFilter() { return histFilter; }
     /** @param f the difficulty filter chosen on the history screen */
     public void setHistoryFilter(String f) { histFilter = f; }
+    public String historyNameFilter() { return histNameFilter; }
+    public void setHistoryNameFilter(String f) { histNameFilter = f; }
     /** @return the search text last used on the question bank screen */
     public String qSearch() { return qSearch; }
     /** @return the level filter last used on the question bank screen */

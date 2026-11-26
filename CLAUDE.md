@@ -70,6 +70,8 @@ LudoElephant/
 ├── .vscode/                    run configuration + build tasks for VS Code
 ├── data/
 │   └── History-DataBase_Tempalte - Game.csv   the course CSV (header + sample row), used UNCHANGED
+├── docs/
+│   └── iteration1_scrumReport_Elephant.xlsx   HW4 SCRUM report of iteration 1 (course template columns)
 ├── resources/                  packed into the JAR (loaded from the class path)
 │   ├── art/                    animal artwork, gift icon, "peek_*" feathered pictures for dialogs
 │   ├── fonts/                  Karantina (titles) + Poppins Bold (board symbols), SIL OFL licences
@@ -79,7 +81,7 @@ LudoElephant/
 │   ├── View/                   Swing screens, board drawing, dialogs, look and feel
 │   └── Controller/             Main, AppController (navigation), GameController (turn flow), GameUI
 └── test/
-    ├── EngineTest.java         49 automated checks of the rules (no window)
+    ├── EngineTest.java         51 automated checks of the rules (no window)
     ├── SetupHistoryTest.java   automated checks of setup validation and the history CSV (no window)
     ├── GuiPlayTest.java        plays full games through the real window
     └── run_tests.sh / .bat
@@ -134,7 +136,16 @@ Files created at run time in `data/` (git-ignored): `questions.dat` (encrypted q
 | `GameUI` | Interface of what the game flow needs from the view (ask a question, show a surprise, choose an opponent…). The window implements it; the tests use a fake. |
 
 ### 4.4 Design patterns used
-**Observer** (`GameListener`), **Singleton** (`AppController`), **Factory Method** (`BoardFactory`), and an **interface-based strategy** (`GameUI`, so the same game flow runs with the Swing dialogs or with an automated player in tests).
+| Pattern | Where | Who |
+|---|---|---|
+| **Observer** | `GameListener` interface; `Game.addListener/fire()` notifies the View on every state change | Habib / Isra'a |
+| **Singleton** | `AppController.get()` – single application controller | Isra'a |
+| **Factory Method** | `BoardFactory.create(difficulty, random)` – builds the board of each level | Samah |
+| **Strategy (interface)** | `GameUI` – same game-flow code runs with Swing dialogs or the test fake | Samar |
+| **Template Method** | `SurpriseHandler` – `handle()` is the final skeleton; each of the 6 `Surprise` types overrides `applyEffect()` | Habib |
+
+**Template Method detail** (`src/Controller/SurpriseHandler.java`):
+Every surprise type shares two invariant steps — showing the announcement dialog (skipped for bots) and logging the message — followed by one type-specific board effect. `handle()` is declared `final` and enforces this order; `applyEffect()` is `abstract` and overridden by six inner classes: `FinishHandler`, `CastleHandler`, `Back3Handler`, `LoseHandler`, `UltraHandler`, `OpponentHandler`. `GameController.surprise()` now delegates entirely to `SurpriseHandler.forType(s, …).handle(p, k)` instead of a switch block.
 
 ### 4.5 Threading model – important when you change anything
 * All Swing code runs on the **Event Dispatch Thread (EDT)**.
@@ -201,6 +212,7 @@ All boards are built from one **52-square inner track** (the classic cross). The
 
 ### 5.6 Setup rules (`Model.GameSetup`)
 Players 2–4; each name **1–15 characters, no commas, unique (case-insensitive)**; each player a different animal. Defaults: 4 players, Medium. The start button is disabled until everything is valid.
+Each player row shows its own message (FR-SET-05). A duplicate animal (`GameSetup.animalError`) is reported on the later of the two players, e.g. *"Player 1 has this animal – choose another."* – this happens when the player count is raised and the new player's default animal is already taken; the hint next to the start button then says *"Each player needs a different animal."*
 
 ### 5.7 Bot players
 Each player slot on the setup screen has a **Human / Bot** toggle (green = Bot, cream = Human). **At least one player must be Human** – `GameSetup.valid()` returns false otherwise (the "Let's play" button stays disabled with the hint *"At least one player must be Human, not Bot."*).
@@ -217,6 +229,8 @@ Bot names follow the same validation rules as human names and can be customised 
 | Extra roll (6, UltraBoost, pending six) | 400 ms | Submits another `roll(null)` task to the worker |
 | Question square | — | Answers **randomly** (50 % chance); no dialog shown; outcome is logged |
 | Surprise square | — | Modal is **skipped** (outcome is logged). For the *Move opponent back* surprise: a random eligible opponent and their first eligible piece are picked automatically, bypassing the CHOOSE phase |
+
+**Pause**: every bot step waits through `GameController.botWait()`, which keeps waiting while `Game.pausedAt != 0`, so a bot never plays behind the pause menu (it continues after *Resume*; `Game.pausedAt` is `volatile` because the bot thread reads it).
 
 `PlayerCard` shows **BOT** / **BOT'S TURN** tags for bot players and adds `· Bot` to the subtitle line.
 
@@ -251,7 +265,7 @@ Example rows (written with CRLF line endings):
 2,easy,03/11/2026;13:25:13,P1,P0,,,00:00:13
 ```
 * `gameID` continues from the highest existing ID; `difficulty` is `easy|medium|hard`; timestamp `dd/MM/yyyy;HH:mm:ss`; places in finishing order, **empty when fewer than 4 players**; duration `HH:MM:SS`.
-* Reading (`HistoryRepository.load`) **skips invalid rows and counts them** (the History screen shows a warning). A row is invalid unless it has exactly 8 columns, a positive ID, a known difficulty, a real date and time, a valid duration, and at least two places with no gaps. If the file exists but cannot be read, the History screen shows an error and saving is refused so that no game ID is reused. A missing file is created with the header on the first save; if writing fails (for example the file is open in Excel) a *Try again* dialog appears.
+* Reading (`HistoryRepository.load`) **skips invalid rows and counts them** (the History screen shows a warning). A row is invalid unless it has exactly 8 columns, a positive ID, a known difficulty, a real date and time, a valid duration, and at least two places with no gaps. If the file exists but cannot be read, the History screen shows an error and saving is refused so that no game ID is reused. A missing file is recreated with the template header when the program starts (NFR-12, `HistoryRepository.createIfMissing`, called by `AppController`; an existing file is never changed) and, if that was not possible, on the first save; if writing fails (for example the file is open in Excel) a *Try again* dialog appears.
 * The History screen shows names only (the template has no color columns). Names cannot contain commas, so a row can never break.
 * The History screen also has a difficulty filter (newest games first) and an **Export CSV** button that saves a copy of the file.
 
@@ -265,7 +279,7 @@ Example rows (written with CRLF line endings):
 * **Board**: drawn by `BoardView` with Java2D (not images). Movable pieces pulse; Double Blocks get a dark ring; stacked pieces share a square side by side.
 * **Cross-platform text width – read before editing labels**: Swing renders CSS `px` as *points*, so a `width:400px` HTML label is about 33 % wider on Windows (96 dpi) than on macOS (72 dpi). **Always use `Theme.css(px)`** for widths inside HTML labels (`Modal.text`, `Widgets.Note`, … already do). Forgetting this makes text clip on one platform.
 * **Layout pitfalls we hit**: (1) mixing `alignmentX` values in a `BoxLayout` clips children – set `setAlignmentX(0)` consistently (`Scrap` does it itself); (2) `GridBagLayout` shrinks components to 1 px if the group is wider than the window – give pictures/titles a minimum size (done in `Picture` and `Scrap`) and keep preferred widths under ~1100; (3) a label with long HTML text and no width reports a huge preferred width.
-* Keyboard: the first button of a card gets focus; Tab stays inside the card. **Esc** closes a card when it calls `Modal.onEscape(...)`: confirm boxes (= Cancel), info and surprise cards (= OK), the pause menu (= Resume). Question and opponent-choice cards ignore Esc on purpose, so a question cannot be skipped (`test/DialogKeyTest`).
+* Keyboard: the first button of a card gets focus; Tab stays inside the card. **Esc** closes a card when it calls `Modal.onEscape(...)`: confirm boxes (= Cancel), info and surprise cards (= OK), the pause menu (= Resume), the "Change password" card (= Cancel). Question and opponent-choice cards ignore Esc on purpose, so a question cannot be skipped (`test/DialogKeyTest`).
 
 ---
 
@@ -273,13 +287,13 @@ Example rows (written with CRLF line endings):
 
 | Test | What it covers | How |
 |---|---|---|
-| `EngineTest` (49 checks) | Board squares per level, castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
-| `SetupHistoryTest` | Setup validation (`GameSetup`), history CSV reading, invalid rows, game IDs, appending, write failures and export | `sh test/run_tests.sh` – uses a temporary folder only |
+| `EngineTest` (51 checks) | Board squares per level, castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, bots wait while the game is paused, full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
+| `SetupHistoryTest` (61 checks) | Setup validation (`GameSetup`: names, duplicate animals, bots), history CSV reading, invalid rows, game IDs, appending, write failures, export, and recreating a missing file at startup (NFR-12) | `sh test/run_tests.sh` – uses a temporary folder only |
 | `GuiPlayTest` | Plays complete Easy, Medium and Hard games through the real window (buttons, background thread, in-window dialogs, answers, surprises) | Needs a display (on Linux: `xvfb-run`); run from a folder that contains `LudoElephant.jar` and a `data/` copy, because it writes to history |
 
 Test hooks in production code: `GameController.FAST`, `GameController.forceSurprise`, `GameUI.choosePieceDirectly` (default `null`; the fake test UI picks a piece directly), `Modal.shownCard(frame)`.
 
-Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**. **Still to do by the team:** run on macOS and Windows – the course requires that the JAR works on more than one computer.
+Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**, and on **Windows 10 with JDK 19** (13/11/2026: EngineTest, SetupHistoryTest, DialogKeyTest; History and Setup screens checked at 1100×700 and 1440×900). On Windows use `test\run_tests.bat` – `run_tests.sh` uses `:` as the class-path separator, which fails in Git Bash. `EngineTest` expects `data/History-DataBase_Tempalte - Game.csv` to contain only the template row, so remove locally played games before running it. **Still to do by the team:** run on macOS and Windows – the course requires that the JAR works on more than one computer.
 
 ---
 
@@ -311,7 +325,7 @@ Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**. **Still to do by the
 | I want to… | Change |
 |---|---|
 | Change the number of special squares or dice of a level | `Model/Difficulty.java` (single place) and check `BoardFactory` |
-| Add / change a surprise | `Model/Surprise.java` (enum + probability, must sum to 100) and the `switch` in `GameController.surprise()` |
+| Add / change a surprise | `Model/Surprise.java` (enum + probability, must sum to 100), add a new concrete inner class in `Controller/SurpriseHandler.java`, and add the `case` to `SurpriseHandler.forType()` |
 | Change question rewards | `Difficulty.questionSteps` |
 | Change a board shape | `BoardFactory.INNER`, `baseRoute`, `baseArrows` (route of the top-left animal; others are rotated) |
 | Add a game rule | `Game.legalMoves` / `capture` (pure rules) and `GameController` (flow); add a case to `EngineTest` |
@@ -342,7 +356,15 @@ Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**. **Still to do by the
 * Admin lockout counters are in memory only (reset on restart); the question-bank key is not secret (§6).
 * No save / resume of unfinished games, no network play, no sound (all intentionally out of scope for now).
 * Medium and Hard games are long by design (routes of 116 and 188 steps and many multiplier results of 0 or 1); use Easy for a quick full game.
-* The main window itself is not closed with Esc (only dialog cards are); the "Change password" card does not use `onEscape` yet.
+* The main window itself is not closed with Esc (only dialog cards are).
+
+**Bug fixes (Habib – November 2026)**
+Three status messages in `GameController.afterMove()` used the second-person pronoun "You" instead of the active player's name:
+* "You rolled a 6: roll again!" → `p.name + " rolled a 6 – roll again!"`
+* "You still have the extra roll from your 6: roll again!" → `p.name + " still has the extra roll from the 6 – roll again!"`
+* "Roll again with the UltraBoost die!" → `p.name + " rolls again with the UltraBoost die!"`
+
+In multiplayer the wrong-person message was confusing (Bob watches Alice roll a 6 and sees "You rolled a 6"). The same bug appeared for bots since bots and humans share the same code path.
 
 **Ideas for the bonus points**
 * Sound effects and piece animations; an "explanation" text after each question; player statistics from the history file; import / export of questions; save and resume; key derived from the admin password; smarter bot AI (currently picks the most-advanced piece, 50/50 on questions); localization (the course material is bilingual).

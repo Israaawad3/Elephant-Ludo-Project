@@ -84,8 +84,30 @@ public class SetupHistoryTest {
         check(!s.valid(), "setup: two players cannot share an animal");
 
         s = validSetup();
+        s.animals[1] = s.animals[0];
+        check(s.animalError(0).isEmpty() && s.animalError(1).equals("Player 1 has this animal – choose another.") && s.hasDuplicateAnimal(),
+                "setup: a duplicate animal is reported on the later player, naming the earlier one");
+        check(validSetup().animalError(0).isEmpty() && validSetup().animalError(1).isEmpty() && !validSetup().hasDuplicateAnimal(),
+                "setup: different animals give no animal message");
+
+        s = validSetup();
+        s.animals[0] = Animal.RABBIT;   // chosen while only 2 players take part
+        check(s.valid(), "setup: animal of an unused slot does not count while it is unused");
+        s.count = 3;                    // player 3 still has the default Rabbit
+        s.names[2] = "Cy";
+        check(!s.valid() && s.hasDuplicateAnimal() && s.animalError(0).isEmpty() && !s.animalError(2).isEmpty(),
+                "setup: raising the player count reports the new player's duplicate default animal");
+
+        s = validSetup();
         s.animals[1] = null;
-        check(!s.valid(), "setup: every player needs an animal");
+        check(!s.valid() && s.animalError(1).equals("Choose an animal."), "setup: every player needs an animal");
+
+        s = validSetup();
+        s.bots[0] = true;
+        s.bots[1] = true;
+        check(!s.valid(), "setup: a game with only bots is rejected");
+        s.bots[1] = false;
+        check(s.valid(), "setup: one human and one bot are valid");
 
         s = validSetup();
         s.names[2] = s.names[0];
@@ -232,6 +254,36 @@ public class SetupHistoryTest {
         check(failed && !Files.exists(nothing), "export: clear message when there is no history yet");
     }
 
+    static void startupFile() throws IOException {
+        HistoryRepository repo = new HistoryRepository(tmp.resolve("startup-folder").resolve("history.csv"));
+        boolean created = repo.createIfMissing();
+        String text = new String(Files.readAllBytes(repo.file()), StandardCharsets.UTF_8);
+        check(created && text.equals(HistoryRepository.HEADER + "\r\n"), "startup (NFR-12): missing file is created with the template header and CRLF");
+        HistoryRepository.LoadResult r = repo.load();
+        check(!r.missing && r.readError == null && r.records.isEmpty() && r.invalidRows == 0, "startup (NFR-12): the new file reads as an empty history");
+        check(!repo.createIfMissing() && Files.readAllBytes(repo.file()).length == text.length(), "startup (NFR-12): a second start changes nothing");
+        repo.append(record(repo.nextGameId()));
+        check(Files.readAllLines(repo.file()).size() == 2 && repo.load().records.get(0).gameId == 1, "startup (NFR-12): first game after startup gets ID 1 and no second header");
+
+        HistoryRepository full = repoWith(GOOD_ROW);
+        byte[] before = Files.readAllBytes(full.file());
+        check(!full.createIfMissing() && java.util.Arrays.equals(before, Files.readAllBytes(full.file())), "startup (NFR-12): an existing file with games is never changed");
+
+        Path empty = newFile();
+        Files.write(empty, new byte[0]);
+        check(!new HistoryRepository(empty).createIfMissing() && Files.size(empty) == 0, "startup (NFR-12): an existing empty file is left as it is");
+
+        Path notAFolder = newFile();
+        Files.write(notAFolder, "x".getBytes(StandardCharsets.UTF_8));
+        boolean failed = false;
+        try {
+            new HistoryRepository(notAFolder.resolve("history.csv")).createIfMissing();
+        } catch (IOException e) {
+            failed = true;
+        }
+        check(failed, "startup (NFR-12): a file that cannot be created is reported to the caller");
+    }
+
     public static void main(String[] args) throws Exception {
         tmp = Files.createTempDirectory("ludo-history");
         setupRules();
@@ -239,6 +291,7 @@ public class SetupHistoryTest {
         gameIds();
         writing();
         exporting();
+        startupFile();
         System.out.println("\n" + pass + " passed, " + fail + " failed");
         System.exit(fail == 0 ? 0 : 1);
     }

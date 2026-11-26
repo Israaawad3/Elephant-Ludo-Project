@@ -44,6 +44,26 @@ public class DialogKeyTest {
         t.join(2000);
         check(!cardOpen() && !t.isAlive(), "Esc closes the surprise card");
 
+        // the "Change password" card: Esc = Cancel, even while the player is typing in a password field
+        SwingUtilities.invokeAndWait(() -> app.adminLoggedIn());
+        Thread.sleep(700);
+        t = open(() -> {
+            try {
+                SwingUtilities.invokeAndWait(() -> findButton(app.frame().getContentPane(), "CHANGE PASSWORD").doClick());
+            } catch (Exception e) { e.printStackTrace(); }
+        });
+        check(cardOpen(), "change-password card is shown");
+        SwingUtilities.invokeAndWait(() -> {
+            JPasswordField f = findPasswordField(View.Modal.shownCard(app.frame()));
+            f.requestFocusInWindow();
+            f.setText("abc");
+        });
+        Thread.sleep(200);
+        pressEscape();
+        check(!cardOpen(), "Esc closes the change-password card (Cancel)");
+        SwingUtilities.invokeAndWait(() -> app.go("home"));
+        Thread.sleep(500);
+
         // a question: Esc must NOT close it – the player has to answer
         Question q = app.bank().all().get(0);
         t = open(() -> app.dialogs().askQuestion(q));
@@ -82,6 +102,24 @@ public class DialogKeyTest {
             target.dispatchEvent(new KeyEvent(target, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0, KeyEvent.VK_ESCAPE, KeyEvent.CHAR_UNDEFINED));
         });
         Thread.sleep(300);
+    }
+
+    /** @return the button with this text inside {@code c}, or null */
+    static AbstractButton findButton(Container c, String text) {
+        for (Component x : c.getComponents()) {
+            if (x instanceof AbstractButton && text.equals(((AbstractButton) x).getText())) return (AbstractButton) x;
+            if (x instanceof Container) { AbstractButton r = findButton((Container) x, text); if (r != null) return r; }
+        }
+        return null;
+    }
+
+    /** @return the first password field inside {@code c}, or null */
+    static JPasswordField findPasswordField(Container c) {
+        for (Component x : c.getComponents()) {
+            if (x instanceof JPasswordField) return (JPasswordField) x;
+            if (x instanceof Container) { JPasswordField r = findPasswordField((Container) x); if (r != null) return r; }
+        }
+        return null;
     }
 
     static Component firstButton(Container c) {
