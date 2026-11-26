@@ -190,9 +190,16 @@ public class BoardView extends JComponent implements GameObserver {
 ## 5. How to See It in the Running Application
 
 1. Start `LudoElephant.jar` → **New game** → choose players and a level → **Let's play**. The game screen opens: `GamePanel` and `BoardView` register with the new `Game`, and `HistorySaver` was registered by `GameController`.
-2. **Press "Roll dice".** `DICE_ROLLED` + `MESSAGE` → `GamePanel` shows the dice values, the "Steps = …" hint and the message. `BoardView` makes the movable pieces pulse.
+2. **Press "Roll dice".** Two events are sent:
+   - **`DICE_ROLLED`:** `GamePanel` shows the dice values and the "Steps = …" hint. `BoardView` **ignores** this event, because the dice are not drawn on the board.
+   - **`MESSAGE`:** `GameController` first finds the legal moves and sets the phase to *MOVE*. Then `say()` sends `MESSAGE`. `GamePanel` shows the message ("Select a pulsing piece…"), and `BoardView` repaints, so the movable pieces now get their ring. While the phase stays *MOVE*, the board's own animation timer keeps them pulsing.
 3. **Click a pulsing piece.** One `PIECE_MOVED` per square → `BoardView` repaints, and the piece walks square by square. The side panel is *not* rebuilt for each step. Then `MESSAGE` → the move log gets a new line.
 4. **Land on a question `?` or a surprise 🎁 square.** After the answer or the surprise card, the piece moves forward or back (`PIECE_MOVED`), and the result appears in the message and the move log (`MESSAGE` / `STATE_CHANGED`).
+
+   **[Screenshot 1: surprise card]**
+
+   **[Screenshot 2: board after the surprise — piece moved back, message updated, turn passed]**
+
 5. **End of a turn.** `TURN_CHANGED` → the "YOUR TURN" tag moves to the next player card.
 6. **Finish the game** (an Easy game with 2 players is quickest). `GAME_OVER` → `HistorySaver` appends one row to `data/History-DataBase_Tempalte - Game.csv` and opens the **Game over** screen. Open **Game history** to see the new row.
 7. **Leave a game before the end** (pause ⏸ → *Main menu* → *Leave*). The game screen unregisters its observers. No `GAME_OVER` is sent, so nothing is saved (FR-END-04).
@@ -208,19 +215,23 @@ Automated proof: `test\run_tests.bat` runs the 5 Observer checks in `EngineTest`
 
 ## 6. Relation to Course Material
 
-**Advantages (as in the Observer slides)**
+### 6.1 From the Observer slides
 
-- **Loose coupling:** the Subject (`Game`) only knows the `GameObserver` interface, never `BoardView`, `GamePanel` or `HistorySaver`. The Model has no dependency on the View, which is exactly the MVC separation required by the course. This is checked by an automated test.
-- **Observers can be added or removed at run time** without changing the Subject. Each game screen registers when it opens and unregisters when it closes, and `HistorySaver` removes itself after saving.
+**Advantages**
+
+- **Loose coupling:** the Subject (`Game`) only knows the `GameObserver` interface, never `BoardView`, `GamePanel` or `HistorySaver`. The Model has no dependency on the View, which is exactly the MVC separation required by the course. An automated test checks this. Observers can also be added or removed at run time without changing the Subject: each game screen registers when it opens and unregisters when it closes.
 - **Broadcast communication:** one `notifyObservers()` call reaches every interested part of the program. Each observer decides for itself how to react (repaint, refresh the panel, save the file).
-- **Open/Closed:** a new reaction to the game (for example sound or statistics) is a new observer class, with no change to `Game` or `GameController`.
 
-**Disadvantages (as in the Observer slides) and how we handled them**
+**Disadvantages and how we handled them**
 
 - **Harder debugging:** the control flow is indirect. `notifyObservers()` calls code that cannot be seen from the place that changes the state, and the order of the observers matters. *How we handled it:* the event `Type` makes every notification explicit, every role is marked in the code with a comment ("Observer pattern – Subject" / "Concrete Observer"), and an automated test checks the order of the events.
-- **Observers must be unregistered**, otherwise the Subject keeps them alive (memory leak) and they keep reacting to a game that is no longer on the screen. *How we handled it:* `GamePanel.leaving()` and `BoardView.stop()` call `removeObserver()`, `HistorySaver` unregisters itself after `GAME_OVER`, and a test checks it with `Game.observerCount()`.
-- **Unexpected or too many updates:** a simple "something changed" notification makes every observer redo all its work. *How we handled it:* typed events let `GamePanel` skip the per-step `PIECE_MOVED` events.
-- **Threading** (specific to our game): notifications come from the `game-flow` thread. The View observers therefore pass their work to the Swing thread with `SwingUtilities.invokeLater`, and the observer list is a thread-safe `CopyOnWriteArrayList`.
+- **Memory: observers must be unregistered.** Otherwise the Subject keeps them alive (a memory leak), and they keep reacting to a game that is no longer on the screen. *How we handled it:* `GamePanel.leaving()` and `BoardView.stop()` call `removeObserver()`, `HistorySaver` unregisters itself after `GAME_OVER`, and a test checks it with `Game.observerCount()`.
+
+### 6.2 Additional points from our implementation
+
+- **Open/Closed (advantage):** a new reaction to the game, for example sound or statistics, is a new observer class, with no change to `Game` or `GameController`.
+- **Too many updates (disadvantage):** a simple "something changed" notification makes every observer redo all its work. *How we handled it:* typed events let `GamePanel` skip the per-step `PIECE_MOVED` events, and `BoardView` skips `DICE_ROLLED`.
+- **Threading (disadvantage):** notifications come from the `game-flow` thread, not the Swing thread. *How we handled it:* the View observers pass their work to the Swing thread with `SwingUtilities.invokeLater`, and the observer list is a thread-safe `CopyOnWriteArrayList`.
 
 ---
 
