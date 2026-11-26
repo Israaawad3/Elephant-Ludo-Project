@@ -81,7 +81,7 @@ LudoElephant/
 │   ├── View/                   Swing screens, board drawing, dialogs, look and feel
 │   └── Controller/             Main, AppController (navigation), GameController (turn flow), GameUI
 └── test/
-    ├── EngineTest.java         60 automated checks of the rules (no window)
+    ├── EngineTest.java         65 automated checks of the rules (no window)
     ├── SetupHistoryTest.java   automated checks of setup validation and the history CSV (no window)
     ├── GuiPlayTest.java        plays full games through the real window
     └── run_tests.sh / .bat
@@ -289,7 +289,7 @@ Example rows (written with CRLF line endings):
 
 | Test | What it covers | How |
 |---|---|---|
-| `EngineTest` (60 checks) | Board squares per level, the Factory Method (right creator and board class per level, same seed → same board, special squares only on shared tracks), castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, bots wait while the game is paused, full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
+| `EngineTest` (65 checks) | NFR-11: every die face and surprise outcome within ±2 pp over 10,000 rolls/draws (fixed seed), board squares per level, the Factory Method (right creator and board class per level, same seed → same board, special squares only on shared tracks), castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, bots wait while the game is paused, full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
 | `SetupHistoryTest` (61 checks) | Setup validation (`GameSetup`: names, duplicate animals, bots), history CSV reading, invalid rows, game IDs, appending, write failures, export, and recreating a missing file at startup (NFR-12) | `sh test/run_tests.sh` – uses a temporary folder only |
 | `GuiPlayTest` | Plays complete Easy, Medium and Hard games through the real window (buttons, background thread, in-window dialogs, answers, surprises) | Needs a display (on Linux: `xvfb-run`); run from a folder that contains `LudoElephant.jar` and a `data/` copy, because it writes to history |
 

@@ -78,7 +78,7 @@ steps = regular × (N − 1) for Boost (1–3) and UltraBoost (1–6), questions
 the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and end of game when all players but one have finished.
 
 ## Tests
-`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 121 automated checks — 60 engine/rules tests (`EngineTest`) and 61 setup and history tests (`SetupHistoryTest`) — all written to a temporary copy of the history file. `GuiPlayTest` plays full games through the real window.
+`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 126 automated checks — 65 engine/rules tests (including the NFR-11 10,000-roll probability checks) (`EngineTest`) and 61 setup and history tests (`SetupHistoryTest`) — all written to a temporary copy of the history file. `GuiPlayTest` plays full games through the real window.
 
 ## Notes
 * Built and tested with OpenJDK 17 (`javac --release 17`); runs on Java 17 and later.

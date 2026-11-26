@@ -111,6 +111,60 @@ public class EngineTest {
             check(onShared, "factory method: " + d.label + " special squares only on shared-track squares");
         }
     }
+    /**
+     * NFR-11 (Samar): over 10,000 rolls every die face and every surprise outcome must be within
+     * ±2 percentage points of its defined probability. The dice are rolled through the real
+     * GameController.roll() of a Medium game (regular + Boost) and with the extra UltraBoost roll;
+     * the surprises are drawn with Surprise.draw(), which the game uses. A fixed seed keeps the test repeatable.
+     */
+    static void nfr11Checks() {
+        final int N = 10_000;
+        List<Player> ps = new ArrayList<>();
+        ps.add(new Player("P0", Animal.CAT));
+        ps.add(new Player("P1", Animal.BIRD));
+        Game g = new Game(Difficulty.MEDIUM, ps, new Random(2026));
+        GameController c = new GameController(g, new FakeUI(), bank, repo, r -> last = r);
+        int[] regular = new int[7], boost = new int[4], ultra = new int[7];
+        for (int i = 0; i < N; i++) {
+            g.sixes = 0;                                   // so a third 6 never ends the test turn
+            c.roll(null);
+            regular[g.roll]++;
+            boost[g.boost]++;
+        }
+        for (int i = 0; i < N; i++) {
+            g.sixes = 0;
+            g.extraUltra = true;                           // the extra UltraBoost roll from a surprise
+            c.roll(null);
+            ultra[g.boost]++;
+        }
+        check(within(regular, 1, 6, N, 100.0 / 6), "NFR-11: regular die 1–6, each face 16.7 % ± 2 pp over 10,000 rolls " + pct(regular, 1, 6, N));
+        check(within(boost, 1, 3, N, 100.0 / 3), "NFR-11: Boost die 1–3, each face 33.3 % ± 2 pp over 10,000 rolls " + pct(boost, 1, 3, N));
+        check(within(ultra, 1, 6, N, 100.0 / 6), "NFR-11: UltraBoost die 1–6, each face 16.7 % ± 2 pp over 10,000 rolls " + pct(ultra, 1, 6, N));
+
+        int sum = 0;
+        for (Surprise s : Surprise.values()) sum += s.percent;
+        check(sum == 100, "NFR-11: surprise probabilities add up to 100 %");
+        Random rnd = new Random(2026);
+        Map<Surprise, Integer> count = new EnumMap<>(Surprise.class);
+        for (int i = 0; i < N; i++) count.merge(Surprise.draw(rnd), 1, Integer::sum);
+        boolean ok = true;
+        StringBuilder sb = new StringBuilder();
+        for (Surprise s : Surprise.values()) {
+            double p = 100.0 * count.getOrDefault(s, 0) / N;
+            if (Math.abs(p - s.percent) > 2) ok = false;
+            sb.append(String.format(Locale.ROOT, " %s %.1f", s.name(), p));
+        }
+        check(ok, "NFR-11: each surprise outcome within ± 2 pp of 10/10/10/30/30/10 % over 10,000 draws (" + sb.toString().trim() + ")");
+    }
+    static boolean within(int[] counts, int lo, int hi, int n, double expected) {
+        for (int v = lo; v <= hi; v++) if (Math.abs(100.0 * counts[v] / n - expected) > 2) return false;
+        return true;
+    }
+    static String pct(int[] counts, int lo, int hi, int n) {
+        StringBuilder sb = new StringBuilder("(");
+        for (int v = lo; v <= hi; v++) sb.append(v > lo ? " " : "").append(String.format(Locale.ROOT, "%d:%.1f", v, 100.0 * counts[v] / n));
+        return sb.append(")").toString();
+    }
     /** A bot must not play while the pause menu is open, and must go on after Resume. */
     static void botPauseChecks() throws Exception {
         List<Player> ps = new ArrayList<>();
@@ -168,6 +222,7 @@ public class EngineTest {
                 d.label + " board: " + d.gridSize + "x" + d.gridSize + ", route length " + b.routeLength());
         }
         factoryMethodChecks();
+        nfr11Checks();
         GameController[] c = new GameController[1]; Game g;
         g = easy(c); c[0].roll(new int[]{5}); check(g.phase == Game.Phase.NO_MOVE, "no entry without a 6");
         g = easy(c); c[0].roll(new int[]{6}); check(g.moves.size() == 4, "a 6 lets castle pieces enter");
