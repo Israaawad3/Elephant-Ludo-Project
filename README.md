@@ -58,7 +58,7 @@ LudoElephant/
 * **Controller** – `Main` (entry point), `AppController` (navigation, setup, admin session), `GameController` (rolling, moving, questions, surprises, extra turns, end of game), `GameUI` (what the game flow asks from the view).
 
 ### Design patterns
-* **Observer** – the view registers a `GameListener` on `Game`; every change of the model repaints the board and the side panel.
+* **Observer** – `Game` is the Subject (`addObserver` / `removeObserver` / `notifyObservers`); it sends a typed `GameEvent` (dice rolled, piece moved, message, turn changed, game over) to every `GameObserver`. Three concrete observers react: `BoardView` repaints the board, `GamePanel` updates the dice, player cards, message and move log, and `HistorySaver` appends the finished game to the history CSV. The Model never imports the View.
 * **Singleton** – `AppController.get()` is the single application controller.
 * **Factory Method** – `BoardFactory.create(difficulty, random)` builds the board of each level.
 * **Strategy (interface)** – `GameController` talks to the view only through `GameUI`, so the same game flow runs with the Swing dialogs or with the automated test player.
@@ -78,7 +78,7 @@ steps = regular × (N − 1) for Boost (1–3) and UltraBoost (1–6), questions
 the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and end of game when all players but one have finished.
 
 ## Tests
-`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 112 automated checks — 51 engine/rules tests (`EngineTest`) and 61 setup and history tests (`SetupHistoryTest`) — all written to a temporary copy of the history file. `GuiPlayTest` plays full games through the real window.
+`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 117 automated checks — 56 engine/rules tests (`EngineTest`, including 5 Observer pattern checks) and 61 setup and history tests (`SetupHistoryTest`) — all written to a temporary copy of the history file. `GuiPlayTest` plays full games through the real window.
 
 ## Notes
 * Built and tested with OpenJDK 17 (`javac --release 17`); runs on Java 17 and later.
