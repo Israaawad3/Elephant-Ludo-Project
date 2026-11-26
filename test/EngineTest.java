@@ -82,6 +82,35 @@ public class EngineTest {
         check(last != null && last.real && last.ranked.size() == n && last.saveError == null,
             d.label + " full game, " + n + " players: rolls=" + rolls + " questions=" + ui.questions + " surprises=" + ui.surprises + " winner=" + (last == null ? "-" : last.ranked.get(0).name));
     }
+    /** Factory Method (Samar): each level has its own creator, which creates its own board class. */
+    static void factoryMethodChecks() {
+        BoardCreator ec = Difficulty.EASY.boardCreator(), mc = Difficulty.MEDIUM.boardCreator(), hc = Difficulty.HARD.boardCreator();
+        check(ec instanceof EasyBoardCreator && mc instanceof MediumBoardCreator && hc instanceof HardBoardCreator,
+            "factory method: each level returns its own concrete creator");
+        Board eb = ec.create(new Random(3)), mb = mc.create(new Random(3)), hb = hc.create(new Random(3));
+        check(eb instanceof EasyBoard && mb instanceof MediumBoard && hb instanceof HardBoard,
+            "factory method: each creator builds its own concrete board");
+        check(eb.difficulty == Difficulty.EASY && mb.difficulty == Difficulty.MEDIUM && hb.difficulty == Difficulty.HARD,
+            "factory method: each board belongs to the right level");
+        check(eb.routeLength() == 57 && mb.routeLength() == 116 && hb.routeLength() == 188,
+            "factory method: route lengths 57 / 116 / 188 (outer tracks of each board)");
+        check(Difficulty.MEDIUM.boardCreator() != mc, "factory method: a new creator for every request (no shared state between games)");
+        Board a = mc.create(new Random(42)), b = mc.create(new Random(42));
+        boolean same = true;
+        for (Cell c : a.cells()) {
+            Cell o = b.cell(Board.key(c.row, c.col));
+            if (o == null || o.special != c.special || o.questionLevel != c.questionLevel) same = false;
+        }
+        check(same, "factory method: the same random seed gives the same board");
+        for (Difficulty d : Difficulty.values()) {
+            Board bd = d.boardCreator().create(new Random(7));
+            boolean onShared = true;
+            for (Cell c : bd.cells()) {
+                if (c.special != Cell.Special.NONE && (c.kind != Cell.Kind.TRACK || c.startOwner != null || c.arrowOwner != null)) onShared = false;
+            }
+            check(onShared, "factory method: " + d.label + " special squares only on shared-track squares");
+        }
+    }
     /** A bot must not play while the pause menu is open, and must go on after Resume. */
     static void botPauseChecks() throws Exception {
         List<Player> ps = new ArrayList<>();
@@ -132,12 +161,13 @@ public class EngineTest {
 
         // board geometry per level
         for (Difficulty d : Difficulty.values()) {
-            Board b = BoardFactory.create(d, new Random());
+            Board b = d.boardCreator().create(new Random());
             int q = (int) b.count(Cell.Special.QUESTION);
             check(b.size == d.gridSize && b.count(Cell.Special.SAFE) == d.safeSquares && q == 3 * d.questionsPerLevel
                 && b.count(Cell.Special.SURPRISE) == d.surpriseSquares && b.arrowCount() == (d == Difficulty.EASY ? 4 : d == Difficulty.MEDIUM ? 8 : 12),
                 d.label + " board: " + d.gridSize + "x" + d.gridSize + ", route length " + b.routeLength());
         }
+        factoryMethodChecks();
         GameController[] c = new GameController[1]; Game g;
         g = easy(c); c[0].roll(new int[]{5}); check(g.phase == Game.Phase.NO_MOVE, "no entry without a 6");
         g = easy(c); c[0].roll(new int[]{6}); check(g.moves.size() == 4, "a 6 lets castle pieces enter");

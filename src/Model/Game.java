@@ -48,7 +48,7 @@ public class Game {
      */
     public Game(Difficulty d, List<Player> chosen, Random random) {
         this.difficulty = d; this.random = random;
-        this.board = BoardFactory.create(d, random);
+        this.board = d.boardCreator().create(random);                     // Factory Method: the level's creator builds its board
         List<Player> ps = new ArrayList<>(chosen);
         ps.sort(Comparator.comparingInt(p -> p.animal.boardIndex()));      // FR-SET-06: clockwise by castle
         this.players = Collections.unmodifiableList(ps);

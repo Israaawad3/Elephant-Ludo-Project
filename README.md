@@ -22,7 +22,7 @@ Keep `LudoElephant.jar` and the `data` folder together. The game reads and write
 | File in `data/` | Content |
 |---|---|
 | `History-DataBase_Tempalte - Game.csv` | The game history: the CSV file published on the course website, used **unchanged** (same 8 columns). Every finished game appends one row. |
-| `questions.dat` | The question bank, **encrypted** (AES-GCM) so the answers cannot be read from the file. Created on the first run from the 48 default questions. |
+| `questions.dat` | The question bank, **encrypted** (AES-GCM) so the answers cannot be read from the file. Created on the first run from the 50 default questions. |
 | `admin.dat` | Only a **salted SHA-256 hash** of the administrator password. Created on the first run. |
 
 Administrator login: **admin / ludo2026** (can be changed in Question management → Change password).
@@ -53,14 +53,14 @@ LudoElephant/
 └── .vscode/                  run configuration and build tasks for VS Code
 ```
 
-* **Model** – `Game` (state, legal moves, captures, Double Blocks), `Board` + `BoardFactory` (Easy 15×15, Medium 17×17, Hard 19×19 boards, random special squares), `Player`, `Move`, `Difficulty`, `Animal`, `Surprise`, `Question` + `QuestionBank`, `HistoryRecord` + `HistoryRepository`, `AdminAccount`.
+* **Model** – `Game` (state, legal moves, captures, Double Blocks), `Board` (abstract) + `EasyBoard` / `MediumBoard` / `HardBoard` (15×15, 17×17, 19×19), built by `BoardCreator` + `EasyBoardCreator` / `MediumBoardCreator` / `HardBoardCreator` (routes and random special squares), `Player`, `Move`, `Difficulty`, `Animal`, `Surprise`, `Question` + `QuestionBank`, `HistoryRecord` + `HistoryRepository`, `AdminAccount`.
 * **View** – `MainFrame` and one panel per screen (`HomePanel`, `SetupPanel`, `GamePanel`, `ResultsPanel`, `HistoryPanel`, `RulesPanel`, `LoginPanel`, `QuestionsPanel`, `QuestionFormPanel`), `BoardView`, `PlayerCard`, `DieView`, `GameDialogs`, `Theme`, `Widgets`, `Icons`, `Modal` (in-window cards), `Doodles` (background drawings).
 * **Controller** – `Main` (entry point), `AppController` (navigation, setup, admin session), `GameController` (rolling, moving, questions, surprises, extra turns, end of game), `GameUI` (what the game flow asks from the view).
 
 ### Design patterns
 * **Observer** – the view registers a `GameListener` on `Game`; every change of the model repaints the board and the side panel.
 * **Singleton** – `AppController.get()` is the single application controller.
-* **Factory Method** – `BoardFactory.create(difficulty, random)` builds the board of each level.
+* **Factory Method** – `BoardCreator.create(random)` builds a board and calls the factory method `createBoard()`; each level's creator (`EasyBoardCreator`, `MediumBoardCreator`, `HardBoardCreator`, given by `Difficulty.boardCreator()`) decides which board class is created (`EasyBoard`, `MediumBoard`, `HardBoard`), and each board knows its own outer tracks. A new level needs new classes only, no `if`/`switch` on the level.
 * **Strategy (interface)** – `GameController` talks to the view only through `GameUI`, so the same game flow runs with the Swing dialogs or with the automated test player.
 * **Template Method** – `SurpriseHandler.handle()` defines the fixed skeleton for every surprise square (announce → log → apply); the six concrete inner classes (`FinishHandler`, `CastleHandler`, `Back3Handler`, `LoseHandler`, `UltraHandler`, `OpponentHandler`) each override `applyEffect()` with their specific board effect.
 
@@ -78,7 +78,7 @@ steps = regular × (N − 1) for Boost (1–3) and UltraBoost (1–6), questions
 the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and end of game when all players but one have finished.
 
 ## Tests
-`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 112 automated checks — 51 engine/rules tests (`EngineTest`) and 61 setup and history tests (`SetupHistoryTest`) — all written to a temporary copy of the history file. `GuiPlayTest` plays full games through the real window.
+`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 121 automated checks — 60 engine/rules tests (`EngineTest`) and 61 setup and history tests (`SetupHistoryTest`) — all written to a temporary copy of the history file. `GuiPlayTest` plays full games through the real window.
 
 ## Notes
 * Built and tested with OpenJDK 17 (`javac --release 17`); runs on Java 17 and later.
