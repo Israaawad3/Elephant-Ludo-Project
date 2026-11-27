@@ -126,10 +126,10 @@ abstract class SurpriseHandler {
             if (direct != null) {
                 kk = direct;
             } else if (ks.size() > 1) {
-                CompletableFuture<Integer> f = new CompletableFuture<>();
-                game.chooserPlayer = opp; game.chooserPieces = ks; ctrl.chooser = f; game.phase = Game.Phase.CHOOSE;
+                TurnState.ChooseState choose = new TurnState.ChooseState();            // State pattern: wait for the click
+                game.chooserPlayer = opp; game.chooserPieces = ks; ctrl.setState(choose);
                 game.say("Choose one of " + opp.name + "'s pieces (pulsing) to move back " + back + " step" + (back > 1 ? "s" : "") + ".");
-                try { kk = f.get(); } catch (Exception e) { kk = ks.get(0); }
+                try { kk = choose.choice.get(); } catch (Exception e) { kk = ks.get(0); }
                 game.chooserPlayer = null; game.chooserPieces = new ArrayList<>();
             }
             game.say(opp.name + "'s piece moves back " + back + " step" + (back > 1 ? "s" : "") + ".");
