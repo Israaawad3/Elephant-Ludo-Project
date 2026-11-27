@@ -4,7 +4,7 @@
 > the design decisions behind it, and everything that was done so far – so that anyone (or any AI assistant) can continue the work
 > without asking the original authors.
 > FOR THE AI AGENT WORKING ON THIS PROJECT, UPDATE THIS FILE AFTER EVERY CHANGE
-> Last updated: 26 November 2026 (Observer pattern refactor) · Branch this file was written for: `israa` · Repository: `Israaawad3/Elephant-Ludo-Project`
+> Last updated: 28 November 2026 (results-screen stats fix, History no-match message) · Branch this file was written for: `main` · Repository: `Israaawad3/Elephant-Ludo-Project`
 
 ---
 
@@ -374,6 +374,9 @@ Three status messages in `GameController.afterMove()` used the second-person pro
 * "Roll again with the UltraBoost die!" → `p.name + " rolls again with the UltraBoost die!"`
 
 In multiplayer the wrong-person message was confusing (Bob watches Alice roll a 6 and sees "You rolled a 6"). The same bug appeared for bots since bots and humans share the same code path.
+
+**Results-screen stats fix (Samah – 27 November 2026)**
+`ResultsPanel.RankRow` showed `Q: 2/3  ★1`; on Windows the ★ was an empty box (Arial has no such glyph) and the text was small and grey. It now reads **"Questions 2/3 · Captures 1"** in bold ink; when a long name would touch it, the short form "Q 2/3 · C 1" is used.
 
 **Ideas for the bonus points**
 * Sound effects and piece animations; an "explanation" text after each question; player statistics from the history file; import / export of questions; save and resume; key derived from the admin password; smarter bot AI (currently picks the most-advanced piece, 50/50 on questions); localization (the course material is bilingual).
