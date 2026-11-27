@@ -273,7 +273,7 @@ Example rows (written with CRLF line endings):
 * `gameID` continues from the highest existing ID; `difficulty` is `easy|medium|hard`; timestamp `dd/MM/yyyy;HH:mm:ss`; places in finishing order, **empty when fewer than 4 players**; duration `HH:MM:SS`.
 * Reading (`HistoryRepository.load`) **skips invalid rows and counts them** (the History screen shows a warning). A row is invalid unless it has exactly 8 columns, a positive ID, a known difficulty, a real date and time, a valid duration, and at least two places with no gaps. If the file exists but cannot be read, the History screen shows an error and saving is refused so that no game ID is reused. A missing file is recreated with the template header when the program starts (NFR-12, `HistoryRepository.createIfMissing`, called by `AppController`; an existing file is never changed) and, if that was not possible, on the first save; if writing fails (for example the file is open in Excel) a *Try again* dialog appears.
 * The History screen shows names only (the template has no color columns). Names cannot contain commas, so a row can never break.
-* The History screen also has a difficulty filter (newest games first) and an **Export CSV** button that saves a copy of the file.
+* The History screen also has a difficulty filter (newest games first), a name search (part of a name, any place column, case-insensitive) and an **Export CSV** button that saves a copy of the file. When filters hide every game it shows *"No games match"* with a *Clear filters* button (not *"No games played yet"*).
 
 ---
 
@@ -376,7 +376,10 @@ Three status messages in `GameController.afterMove()` used the second-person pro
 In multiplayer the wrong-person message was confusing (Bob watches Alice roll a 6 and sees "You rolled a 6"). The same bug appeared for bots since bots and humans share the same code path.
 
 **Results-screen stats fix (Samah – 27 November 2026)**
-`ResultsPanel.RankRow` showed `Q: 2/3  ★1`; on Windows the ★ was an empty box (Arial has no such glyph) and the text was small and grey. It now reads **"Questions 2/3 · Captures 1"** in bold ink; when a long name would touch it, the short form "Q 2/3 · C 1" is used.
+`ResultsPanel.RankRow` showed `Q: 2/3  ★1`; on Windows the ★ was an empty box (Arial has no such glyph) and the text was small and grey. It now reads **"Questions 2/3 · Captures 1"** in bold ink; when a long name would touch it, the short form "Q 2/3 · C 1" is used. The text keeps a margin from the torn right edge of the ticket.
+
+**History "no match" message (Samah – 27 November 2026)**
+When saved games exist but the difficulty / name filters hide all of them, the History screen said *"No games played yet"*. It now says **"No games match"** with a **Clear filters** button (`HistoryPanel.emptyMessage(missing, filtered)`). Checked on Windows 11 / JDK 25 together with the name filter (`sam` finds Samah and Samar – the search is "contains", case-insensitive) and name + difficulty combined.
 
 **Ideas for the bonus points**
 * Sound effects and piece animations; an "explanation" text after each question; player statistics from the history file; import / export of questions; save and resume; key derived from the admin password; smarter bot AI (currently picks the most-advanced piece, 50/50 on questions); localization (the course material is bilingual).
