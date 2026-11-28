@@ -75,13 +75,13 @@ LudoElephant/
 ├── resources/                  packed into the JAR (loaded from the class path)
 │   ├── art/                    animal artwork, gift icon, "peek_*" feathered pictures for dialogs
 │   ├── fonts/                  Karantina (titles) + Poppins Bold (board symbols), SIL OFL licences
-│   └── data/questions_default.tsv   the 48 default questions (tab separated)
+│   └── data/questions_default.tsv   the 50 default questions (tab separated)
 ├── src/
 │   ├── Model/                  game state and rules – no Swing code
 │   ├── View/                   Swing screens, board drawing, dialogs, look and feel
 │   └── Controller/             Main, AppController (navigation), GameController (turn flow), GameUI
 └── test/
-    ├── EngineTest.java         56 automated checks of the rules and the Observer pattern (no window)
+    ├── EngineTest.java         70 automated checks of the rules, the Observer and Factory Method patterns and NFR-11 (no window)
     ├── SetupHistoryTest.java   automated checks of setup validation and the history CSV (no window)
     ├── GuiPlayTest.java        plays full games through the real window
     └── run_tests.sh / .bat
@@ -103,8 +103,10 @@ Files created at run time in `data/` (git-ignored): `questions.dat` (encrypted q
 | Class | Responsibility |
 |---|---|
 | `Game` | State of one game: players, turn, dice values, phase, ranking, log. Rules: `legalMoves()`, `capture()`, `isSafe()`, `opponentBlock()`, `finalRanking()`. **Observer – Subject**: `addObserver()`, `removeObserver()`, `notifyObservers(type)`; `say()` sends `MESSAGE`, `fire()` is a shortcut for `STATE_CHANGED`. |
-| `Board`, `Cell` | Board geometry: squares, routes per animal. Created by `BoardFactory`. |
-| `BoardFactory` | **Factory Method**: `create(difficulty, random)` builds the board of a level and places safe/question/surprise squares randomly. |
+| `Board`, `Cell` | Board geometry: squares, routes per animal. `Board` is **abstract** (Factory Method product) and holds the shared 52-square inner track, home path and geometry helpers (`ring`, `off`, `rotate`). |
+| `EasyBoard`, `MediumBoard`, `HardBoard` | Concrete products: each overrides `outerTrack()` and `outerArrows()` with the outer track(s) of its level (Easy: none). |
+| `BoardCreator` | **Factory Method** creator: `create(random)` calls the factory method `createBoard()`, then lays out the routes and places safe/question/surprise squares randomly. |
+| `EasyBoardCreator`, `MediumBoardCreator`, `HardBoardCreator` | Concrete creators: `createBoard()` returns the board of their level. `Difficulty.boardCreator()` gives the creator of a level. |
 | `Difficulty` | Easy / Medium / Hard configuration (grid size, counts of special squares, multiplier die, question steps). |
 | `Animal` | The four characters: Cat (red, crown), Bird (green, star), Rabbit (yellow, crescent), Frog (blue, clover). `BOARD_ORDER` = clockwise from top-left: **Bird, Rabbit, Frog, Cat**. |
 | `Player`, `Move` | A player (name, animal, 4 pieces, skip flag); a legal move. |
@@ -141,7 +143,7 @@ Files created at run time in `data/` (git-ignored): `questions.dat` (encrypted q
 |---|---|---|
 | **Observer** | Subject `Game` (`addObserver/removeObserver/notifyObservers`), interface `GameObserver.update(GameEvent)`; concrete observers `BoardView`, `GamePanel`, `HistorySaver` (iteration 2 refactor, see below) | Isra'a |
 | **Singleton** | `AppController.get()` – single application controller | Isra'a |
-| **Factory Method** | `BoardFactory.create(difficulty, random)` – builds the board of each level | Samah |
+| **Factory Method** | `BoardCreator` + 3 concrete creators → `Board` + 3 concrete boards; `Difficulty.boardCreator().create(random)` (iteration 2, replaced the static `BoardFactory`) | Samar |
 | **Strategy (interface)** | `GameUI` – same game-flow code runs with Swing dialogs or the test fake | Samar |
 | **Template Method** | `SurpriseHandler` – `handle()` is the final skeleton; each of the 6 `Surprise` types overrides `applyEffect()` | Habib |
 
@@ -246,7 +248,7 @@ Bot names follow the same validation rules as human names and can be customised 
 * Change password: needs the current password; the new one needs **8+ characters with a letter and a digit**.
 * Question rules (`QuestionFormPanel`, `QuestionBank`): text 1–300 characters, four **different** answers of 1–150 characters, exactly one correct answer, no duplicate question text, topic optional (stored as "General").
 * **Deletion rules**: blocked if fewer than **30 questions in total** or fewer than **5 in a level** would remain. Changing a question's level is blocked by the same rule when the old level would drop below 5 (`QuestionBank.levelChangeBlockedReason`). All question checks are in `QuestionBank.check()` (Model); the form only shows the messages. A damaged line in `questions.dat` is skipped; an unreadable file is kept as `questions.dat.bad` and the defaults are loaded.
-* The bank starts with **48 default questions** (16 easy, 16 medium, 16 hard) from `resources/data/questions_default.tsv` and is then persisted in `data/questions.dat`.
+* The bank starts with **50 default questions** (16 easy, 17 medium, 17 hard) from `resources/data/questions_default.tsv` and is then persisted in `data/questions.dat`.
 
 ### Security notes (be honest in the documentation / presentation)
 * `questions.dat` is encrypted with **AES-GCM**, but the key is derived from a constant in the source code (`QuestionBank.KEY`). It stops casual reading of the answers by opening the file; it is **not** protection against someone who has the source. A stronger design would derive the key from the admin password.
@@ -291,7 +293,7 @@ Example rows (written with CRLF line endings):
 
 | Test | What it covers | How |
 |---|---|---|
-| `EngineTest` (56 checks) | Board squares per level, castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, bots wait while the game is paused, Observer pattern (event order, removed observer, `GAME_OVER` once and saved once, `HistorySaver` unregisters, Model has no View/Swing imports), full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
+| `EngineTest` (70 checks) | NFR-11: every die face and surprise outcome within ±2 pp over 10,000 rolls/draws (fixed seed), board squares per level, the Factory Method (right creator and board class per level, same seed → same board, special squares only on shared tracks), castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, bots wait while the game is paused, Observer pattern (event order, removed observer, `GAME_OVER` once and saved once, `HistorySaver` unregisters, Model has no View/Swing imports), full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
 | `SetupHistoryTest` (61 checks) | Setup validation (`GameSetup`: names, duplicate animals, bots), history CSV reading, invalid rows, game IDs, appending, write failures, export, and recreating a missing file at startup (NFR-12) | `sh test/run_tests.sh` – uses a temporary folder only |
 | `GuiPlayTest` | Plays complete Easy, Medium and Hard games through the real window (buttons, background thread, in-window dialogs, answers, surprises) | Needs a display (on Linux: `xvfb-run`); run from a folder that contains `LudoElephant.jar` and a `data/` copy, because it writes to history |
 
@@ -330,10 +332,11 @@ Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**, and on **Windows 10 
 
 | I want to… | Change |
 |---|---|
-| Change the number of special squares or dice of a level | `Model/Difficulty.java` (single place) and check `BoardFactory` |
+| Change the number of special squares or dice of a level | `Model/Difficulty.java` (single place) and check `BoardCreator.placeSpecials` |
 | Add / change a surprise | `Model/Surprise.java` (enum + probability, must sum to 100), add a new concrete inner class in `Controller/SurpriseHandler.java`, and add the `case` to `SurpriseHandler.forType()` |
 | Change question rewards | `Difficulty.questionSteps` |
-| Change a board shape | `BoardFactory.INNER`, `baseRoute`, `baseArrows` (route of the top-left animal; others are rotated) |
+| Change a board shape | Outer tracks: `outerTrack()` / `outerArrows()` in `EasyBoard`, `MediumBoard`, `HardBoard`; inner track: `Board.INNER`, `Board.baseRoute` (route of the top-left animal; others are rotated) |
+| Add a difficulty level | New `XBoard extends Board` + `XBoardCreator extends BoardCreator`, and a new `Difficulty` constant with `XBoardCreator::new` – no other code changes (Factory Method) |
 | Add a game rule | `Game.legalMoves` / `capture` (pure rules) and `GameController` (flow); add a case to `EngineTest` |
 | Add a screen | New `JPanel implements MainFrame.Screen` in `View/`, add a `case` in `AppController.go` and a breadcrumb in `CRUMBS` |
 | Add a dialog | Use `Modal` + `GameDialogs` patterns; widths via `Theme.css` |

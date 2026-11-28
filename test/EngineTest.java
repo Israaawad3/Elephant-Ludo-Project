@@ -39,7 +39,7 @@ public class EngineTest {
         check(qb.check(null, Difficulty.EASY, "Q?", ok, -1).answers != null, "question check: no correct answer is rejected");
         boolean threw = false;
         try { qb.add(Difficulty.EASY, "T", "", ok, 0); } catch (IllegalArgumentException e) { threw = true; }
-        check(threw && qb.all().size() == 48, "question bank: add() refuses an invalid question");
+        check(threw && qb.all().size() == 50, "question bank: add() refuses an invalid question");
 
         while (qb.count(Difficulty.EASY) > QuestionBank.MIN_PER_LEVEL)                 // leave exactly 5 easy questions
             for (Question q : qb.all()) if (q.level == Difficulty.EASY) { qb.delete(q); break; }
@@ -59,7 +59,7 @@ public class EngineTest {
             && QuestionBank.parseLine("7\teasy\tT\tText?\tA\tB") == null, "question file: damaged lines are skipped, not fatal");
         Path broken = tmp.resolve("q-broken.dat"); Files.write(broken, new byte[]{1, 2, 3, 4, 5});
         QuestionBank fromBroken = new QuestionBank(broken);
-        check(fromBroken.all().size() == 48 && Files.exists(tmp.resolve("q-broken.dat.bad")), "question file: an unreadable file is kept as .bad and the defaults are loaded");
+        check(fromBroken.all().size() == 50 && Files.exists(tmp.resolve("q-broken.dat.bad")), "question file: an unreadable file is kept as .bad and the defaults are loaded");
     }
 
     /** A Medium game where player 0's piece 0 will land on a "Move an opponent back" surprise with the roll {3, 2}. */
@@ -81,6 +81,89 @@ public class EngineTest {
         }
         check(last != null && last.real && last.ranked.size() == n && last.saveError == null,
             d.label + " full game, " + n + " players: rolls=" + rolls + " questions=" + ui.questions + " surprises=" + ui.surprises + " winner=" + (last == null ? "-" : last.ranked.get(0).name));
+    }
+    /** Factory Method (Samar): each level has its own creator, which creates its own board class. */
+    static void factoryMethodChecks() {
+        BoardCreator ec = Difficulty.EASY.boardCreator(), mc = Difficulty.MEDIUM.boardCreator(), hc = Difficulty.HARD.boardCreator();
+        check(ec instanceof EasyBoardCreator && mc instanceof MediumBoardCreator && hc instanceof HardBoardCreator,
+            "factory method: each level returns its own concrete creator");
+        Board eb = ec.create(new Random(3)), mb = mc.create(new Random(3)), hb = hc.create(new Random(3));
+        check(eb instanceof EasyBoard && mb instanceof MediumBoard && hb instanceof HardBoard,
+            "factory method: each creator builds its own concrete board");
+        check(eb.difficulty == Difficulty.EASY && mb.difficulty == Difficulty.MEDIUM && hb.difficulty == Difficulty.HARD,
+            "factory method: each board belongs to the right level");
+        check(eb.routeLength() == 57 && mb.routeLength() == 116 && hb.routeLength() == 188,
+            "factory method: route lengths 57 / 116 / 188 (outer tracks of each board)");
+        check(Difficulty.MEDIUM.boardCreator() != mc, "factory method: a new creator for every request (no shared state between games)");
+        Board a = mc.create(new Random(42)), b = mc.create(new Random(42));
+        boolean same = true;
+        for (Cell c : a.cells()) {
+            Cell o = b.cell(Board.key(c.row, c.col));
+            if (o == null || o.special != c.special || o.questionLevel != c.questionLevel) same = false;
+        }
+        check(same, "factory method: the same random seed gives the same board");
+        for (Difficulty d : Difficulty.values()) {
+            Board bd = d.boardCreator().create(new Random(7));
+            boolean onShared = true;
+            for (Cell c : bd.cells()) {
+                if (c.special != Cell.Special.NONE && (c.kind != Cell.Kind.TRACK || c.startOwner != null || c.arrowOwner != null)) onShared = false;
+            }
+            check(onShared, "factory method: " + d.label + " special squares only on shared-track squares");
+        }
+    }
+    /**
+     * NFR-11 (Samar): over 10,000 rolls every die face and every surprise outcome must be within
+     * ±2 percentage points of its defined probability. The dice are rolled through the real
+     * GameController.roll() of a Medium game (regular + Boost) and with the extra UltraBoost roll;
+     * the surprises are drawn with Surprise.draw(), which the game uses. A fixed seed keeps the test repeatable.
+     */
+    static void nfr11Checks() {
+        final int N = 10_000;
+        List<Player> ps = new ArrayList<>();
+        ps.add(new Player("P0", Animal.CAT));
+        ps.add(new Player("P1", Animal.BIRD));
+        Game g = new Game(Difficulty.MEDIUM, ps, new Random(2026));
+        GameController c = new GameController(g, new FakeUI(), bank, repo, r -> last = r);
+        int[] regular = new int[7], boost = new int[4], ultra = new int[7];
+        for (int i = 0; i < N; i++) {
+            g.sixes = 0;                                   // so a third 6 never ends the test turn
+            c.roll(null);
+            regular[g.roll]++;
+            boost[g.boost]++;
+        }
+        for (int i = 0; i < N; i++) {
+            g.sixes = 0;
+            g.extraUltra = true;                           // the extra UltraBoost roll from a surprise
+            c.roll(null);
+            ultra[g.boost]++;
+        }
+        check(within(regular, 1, 6, N, 100.0 / 6), "NFR-11: regular die 1–6, each face 16.7 % ± 2 pp over 10,000 rolls " + pct(regular, 1, 6, N));
+        check(within(boost, 1, 3, N, 100.0 / 3), "NFR-11: Boost die 1–3, each face 33.3 % ± 2 pp over 10,000 rolls " + pct(boost, 1, 3, N));
+        check(within(ultra, 1, 6, N, 100.0 / 6), "NFR-11: UltraBoost die 1–6, each face 16.7 % ± 2 pp over 10,000 rolls " + pct(ultra, 1, 6, N));
+
+        int sum = 0;
+        for (Surprise s : Surprise.values()) sum += s.percent;
+        check(sum == 100, "NFR-11: surprise probabilities add up to 100 %");
+        Random rnd = new Random(2026);
+        Map<Surprise, Integer> count = new EnumMap<>(Surprise.class);
+        for (int i = 0; i < N; i++) count.merge(Surprise.draw(rnd), 1, Integer::sum);
+        boolean ok = true;
+        StringBuilder sb = new StringBuilder();
+        for (Surprise s : Surprise.values()) {
+            double p = 100.0 * count.getOrDefault(s, 0) / N;
+            if (Math.abs(p - s.percent) > 2) ok = false;
+            sb.append(String.format(Locale.ROOT, " %s %.1f", s.name(), p));
+        }
+        check(ok, "NFR-11: each surprise outcome within ± 2 pp of 10/10/10/30/30/10 % over 10,000 draws (" + sb.toString().trim() + ")");
+    }
+    static boolean within(int[] counts, int lo, int hi, int n, double expected) {
+        for (int v = lo; v <= hi; v++) if (Math.abs(100.0 * counts[v] / n - expected) > 2) return false;
+        return true;
+    }
+    static String pct(int[] counts, int lo, int hi, int n) {
+        StringBuilder sb = new StringBuilder("(");
+        for (int v = lo; v <= hi; v++) sb.append(v > lo ? " " : "").append(String.format(Locale.ROOT, "%d:%.1f", v, 100.0 * counts[v] / n));
+        return sb.append(")").toString();
     }
     /** A bot must not play while the pause menu is open, and must go on after Resume. */
     static void botPauseChecks() throws Exception {
@@ -163,7 +246,7 @@ public class EngineTest {
         bank = new QuestionBank(tmp.resolve("questions.dat"));
         Files.copy(Paths.get("data/History-DataBase_Tempalte - Game.csv"), tmp.resolve("h.csv"));
         repo = new HistoryRepository(tmp.resolve("h.csv"));
-        check(bank.all().size() == 48, "default question bank loaded (" + bank.all().size() + ")");
+        check(bank.all().size() == 50, "default question bank loaded (" + bank.all().size() + ")");
         check(!new String(Files.readAllBytes(tmp.resolve("questions.dat"))).contains("Scrum"), "question bank file is encrypted");
         questionBankChecks();
         botPauseChecks();
@@ -172,12 +255,14 @@ public class EngineTest {
 
         // board geometry per level
         for (Difficulty d : Difficulty.values()) {
-            Board b = BoardFactory.create(d, new Random());
+            Board b = d.boardCreator().create(new Random());
             int q = (int) b.count(Cell.Special.QUESTION);
             check(b.size == d.gridSize && b.count(Cell.Special.SAFE) == d.safeSquares && q == 3 * d.questionsPerLevel
                 && b.count(Cell.Special.SURPRISE) == d.surpriseSquares && b.arrowCount() == (d == Difficulty.EASY ? 4 : d == Difficulty.MEDIUM ? 8 : 12),
                 d.label + " board: " + d.gridSize + "x" + d.gridSize + ", route length " + b.routeLength());
         }
+        factoryMethodChecks();
+        nfr11Checks();
         GameController[] c = new GameController[1]; Game g;
         g = easy(c); c[0].roll(new int[]{5}); check(g.phase == Game.Phase.NO_MOVE, "no entry without a 6");
         g = easy(c); c[0].roll(new int[]{6}); check(g.moves.size() == 4, "a 6 lets castle pieces enter");
