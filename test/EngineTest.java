@@ -198,6 +198,46 @@ public class EngineTest {
         return false;
     }
 
+    /** Observer pattern: the Subject (Game) notifies its observers, observers can unregister, GAME_OVER saves the game once. */
+    static void observerChecks() throws Exception {
+        // 1. a normal move sends the expected events in order
+        GameController[] c = new GameController[1]; Game g = easy(c);
+        List<GameEvent.Type> seen = new ArrayList<>(); GameObserver rec = e -> seen.add(e.type);
+        g.addObserver(rec); g.current().pieces[0] = 5;
+        c[0].roll(new int[]{3}); c[0].move(0);                                          // 3 steps, no 6 → the turn passes
+        int dice = seen.indexOf(GameEvent.Type.DICE_ROLLED), firstStep = seen.indexOf(GameEvent.Type.PIECE_MOVED);
+        check(dice >= 0 && firstStep > dice && Collections.frequency(seen, GameEvent.Type.PIECE_MOVED) == 3
+            && seen.contains(GameEvent.Type.MESSAGE) && seen.indexOf(GameEvent.Type.TURN_CHANGED) > firstStep,
+            "observer: roll + move send DICE_ROLLED, 3× PIECE_MOVED, MESSAGE and TURN_CHANGED in order " + seen);
+
+        // 2. an observer that was removed is not notified any more
+        g.removeObserver(rec); seen.clear(); c[0].roll(new int[]{3});
+        check(seen.isEmpty(), "observer: a removed observer receives no more events");
+
+        // 3. the end of the game: GAME_OVER is sent once, and the history saver appends exactly one row
+        g = easy(c); Player p0 = g.players.get(0);
+        int[] over = {0}; GameObserver counter = e -> { if (e.type == GameEvent.Type.GAME_OVER) over[0]++; };
+        g.addObserver(counter);
+        int observersBefore = g.observerCount();                                         // history saver + counter
+        int rows = repo.load().records.size(); last = null;
+        p0.pieces[0] = g.finish() - 2; p0.pieces[1] = p0.pieces[2] = p0.pieces[3] = g.finish();
+        c[0].roll(new int[]{2}); c[0].move(0);                                           // last piece in → 2-player game over
+        c[0].finish(true);                                                                // a second call must do nothing
+        check(g.phase == Game.Phase.OVER && over[0] == 1 && last != null && last.ranked.get(0) == p0
+            && repo.load().records.size() == rows + 1, "observer: GAME_OVER is sent once and the game is saved to the history once");
+
+        // 4. the history saver unregisters itself after saving (observers must unregister)
+        check(observersBefore == 2 && g.observerCount() == 1, "observer: the history saver unregisters itself after GAME_OVER");
+
+        // 5. loose coupling: the Model (Subject) does not depend on the View or on Swing
+        boolean clean = true;
+        try (DirectoryStream<Path> ds = Files.newDirectoryStream(Paths.get("src/Model"), "*.java")) {
+            for (Path f : ds) { String s = new String(Files.readAllBytes(f), "UTF-8");
+                if (s.contains("import View") || s.contains("import javax.swing") || s.contains("import java.awt")) { clean = false; System.out.println("  View/Swing import in " + f); } }
+        }
+        check(clean, "observer: no class in Model imports View, Swing or AWT");
+    }
+
     static Game easy(GameController[] out) { FakeUI ui = new FakeUI(); out[0] = newGame(Difficulty.EASY, 2, ui); Game g = out[0].game(); g.turn = 0; for (Cell c : g.board.cells()) c.special = Cell.Special.NONE; return g; }
 
     public static void main(String[] a) throws Exception {
@@ -304,6 +344,7 @@ public class EngineTest {
             p0.pieces[1] = k0; p0.pieces[2] = k0;                                    // p0's Double Block right behind p1's first piece
             check(g.piecesMovableBack(p1).equals(List.of(1)), "opponent surprise: a piece right behind a Double Block is not offered");
         }
+        observerChecks();
         int before = repo.load().records.size();
         play(Difficulty.EASY, 2); play(Difficulty.MEDIUM, 3); play(Difficulty.HARD, 4);
         HistoryRepository.LoadResult after = repo.load();

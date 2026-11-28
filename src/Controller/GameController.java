@@ -1,8 +1,6 @@
 package Controller;
 
 import Model.*;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.Consumer;
@@ -15,8 +13,9 @@ public class GameController {
     /** set to true by automated tests: no animation delays */
     public static volatile boolean FAST = false;
 
-    private final Game game; private final GameUI ui; private final QuestionBank bank; private final HistoryRepository history;
-    private final Consumer<GameResult> onFinish;
+    private final Game game; private final GameUI ui; private final QuestionBank bank;
+    /** Observer pattern – Concrete Observer that saves the game to the history CSV when GAME_OVER is sent */
+    private final HistorySaver saver;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "game-flow"); t.setDaemon(true); return t; });
     volatile CompletableFuture<Integer> chooser;
     /** forced outcomes for tests */
@@ -33,10 +32,12 @@ public class GameController {
      * @param ui the view used for questions, surprises and choices
      * @param bank the question bank
      * @param history the game history, where the result is saved
-     * @param onFinish called with the result when the game ends
+     * @param onFinish called with the result when the game ends (after it was saved)
      */
     public GameController(Game game, GameUI ui, QuestionBank bank, HistoryRepository history, Consumer<GameResult> onFinish) {
-        this.game = game; this.ui = ui; this.bank = bank; this.history = history; this.onFinish = onFinish;
+        this.game = game; this.ui = ui; this.bank = bank;
+        this.saver = new HistorySaver(ui, history, onFinish);
+        game.addObserver(saver);                                                      // Observer pattern: register the history saver
     }
     /** @return the game run by this controller */
     public Game game() { return game; }
@@ -84,6 +85,7 @@ public class GameController {
             g.steps = g.roll * (g.boost - 1);                                              // steps = regular × (N − 1)
         } else { g.boost = null; g.steps = g.roll; }
         g.rolled = true; g.ultraRoll = ultra;
+        g.notifyObservers(GameEvent.Type.DICE_ROLLED);
         Player cur = g.current();
         if (!ultra && g.roll == 6) {
             g.sixes++;
@@ -114,7 +116,7 @@ public class GameController {
         g.phase = Game.Phase.BUSY; g.moves = new LinkedHashMap<>();
         if (m.enter) { p.pieces[k] = 0; g.say(p.name + " brought a piece out of the castle."); sleep(250); }
         else {
-            for (int i = p.pieces[k] + 1; i <= m.target; i++) { p.pieces[k] = i; g.fire(); sleep(70); }
+            for (int i = p.pieces[k] + 1; i <= m.target; i++) { p.pieces[k] = i; g.notifyObservers(GameEvent.Type.PIECE_MOVED); sleep(70); }
             g.say(p.name + " moved piece " + (k + 1) + " " + (m.partial ? "up to the Double Block" : "by " + m.steps + " steps") + ".");
             land(p, k, 0);
         }
@@ -159,7 +161,7 @@ public class GameController {
             int next = p.pieces[k] + dir;
             if (next < 0) break;                                                            // never behind its own start square (FR-MOV-11)
             if (g.opponentBlock(g.keyOf(p, next), p.animal)) { g.say(g.message() + " A Double Block stops the piece."); break; }
-            p.pieces[k] = next; g.fire(); sleep(130);
+            p.pieces[k] = next; g.notifyObservers(GameEvent.Type.PIECE_MOVED); sleep(130);
         }
         return p.pieces[k] != start;
     }
@@ -208,26 +210,21 @@ public class GameController {
         } while (++guard < 10);
         g.sixes = 0; g.pendingSixRolls = 0; g.extraUltra = false; g.endTurn = false; g.rolled = false; g.roll = null; g.boost = null; g.steps = null; g.multiplierName = null;
         g.moves = new LinkedHashMap<>(); g.phase = Game.Phase.ROLL;
+        g.notifyObservers(GameEvent.Type.TURN_CHANGED);
         g.say(g.message() + " Now it is " + g.current().name + "'s turn.");
         if (g.current().isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { botWait(600); roll(null); })); }
     }
 
-    /** Ends the game, ranks the players, appends the result to the history CSV and shows the results screen. */
+    /**
+     * Ends the game and sends {@link GameEvent.Type#GAME_OVER} once. The observers react: the
+     * {@link HistorySaver} appends the result to the history CSV and opens the results screen,
+     * the board and the side panel show the final state. Calling it again does nothing.
+     * @param real false only for a game ended without a real winner
+     */
     public void finish(boolean real) {
         Game g = game; if (g.phase == Game.Phase.OVER) return;
-        g.phase = Game.Phase.OVER;
-        List<Player> rest = new ArrayList<>(); for (Player p : g.players) if (!g.ranking.contains(p)) rest.add(p);
-        rest.sort((a, b) -> g.progress(b) - g.progress(a));
-        List<Player> ranked = new ArrayList<>(g.ranking); ranked.addAll(rest);
-        String[] places = {"", "", "", ""}; for (int i = 0; i < ranked.size(); i++) places[i] = ranked.get(i).name;
-        String ts = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy;HH:mm:ss"));
-        String err = null; HistoryRecord rec = null;
-        while (true) {
-            try { rec = new HistoryRecord(history.nextGameId(), g.difficulty, ts, places, formatDuration(g.elapsedMillis())); history.append(rec); err = null; break; }
-            catch (Exception e) { err = e.getMessage(); if (!ui.saveFailed(err)) break; }
-        }
-        if (rec == null) rec = new HistoryRecord(0, g.difficulty, ts, places, formatDuration(g.elapsedMillis()));
-        onFinish.accept(new GameResult(ranked, rec, real, err));
+        g.phase = Game.Phase.OVER; saver.real = real;
+        g.notifyObservers(GameEvent.Type.GAME_OVER);
     }
 
     /** Picks the best move for a bot: capture opponent (+500) > safe square (+300) > escape castle (+200) > furthest advance. */
