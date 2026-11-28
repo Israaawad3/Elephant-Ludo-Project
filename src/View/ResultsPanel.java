@@ -195,11 +195,19 @@ public class ResultsPanel extends JPanel implements MainFrame.Screen {
             g.setColor(Theme.INK);
             g.setFont(Theme.title(32));
             g.drawString(p.name, 130, h / 2 + 11);
-            String stats = "Q: " + p.questionsCorrect + "/" + p.questionsAsked + "  ★" + p.capturesMade;
-            g.setFont(Theme.body(14));
-            g.setColor(new Color(0x555555));
+            int nameEnd = 130 + g.getFontMetrics().stringWidth(p.name);
+            // Plain words (no ★ – that glyph shows as an empty box in Arial on Windows).
+            String stats = "Questions " + p.questionsCorrect + "/" + p.questionsAsked
+                    + " · Captures " + p.capturesMade;
+            g.setFont(Theme.bodyBold(15));
+            g.setColor(Theme.INK);
+            int right = n == 1 ? getWidth() - 64 : getWidth() - 36; // keep clear of the torn ticket edge
             int sw = g.getFontMetrics().stringWidth(stats);
-            int statsX = n == 1 ? getWidth() - 60 - sw : getWidth() - 16 - sw;
+            if (right - sw < nameEnd + 16) { // long name: shorter form so the texts never overlap
+                stats = "Q " + p.questionsCorrect + "/" + p.questionsAsked + " · C " + p.capturesMade;
+                sw = g.getFontMetrics().stringWidth(stats);
+            }
+            int statsX = right - sw;
             g.drawString(stats, statsX, h / 2 + 11);
             if (n == 1)
                 Icons.symbol(
