@@ -10,8 +10,13 @@ import java.awt.geom.*;
 import java.util.*;
 import java.util.List;
 
-/** The game board – same design as the first working prototype: colored castles, home paths, center, # starts, arrows, ★, ? and gifts. */
-public class BoardView extends JComponent {
+/**
+ * The game board – same design as the first working prototype: colored castles, home paths, center, # starts, arrows, ★, ? and gifts.
+ * <p>
+ * Observer pattern – Concrete Observer: it registers with the {@link Game} (the Subject) and repaints
+ * itself when pieces move or the state changes. It unregisters in {@link #stop()}.
+ */
+public class BoardView extends JComponent implements GameObserver {
     private final Game game;
     private final GameController ctl;
     private final List<Object[]> hits = new ArrayList<>(); // {Rectangle2D, Player, Integer}
@@ -58,11 +63,26 @@ public class BoardView extends JComponent {
                                                 : Cursor.DEFAULT_CURSOR));
                     }
                 });
+        game.addObserver(this); // Observer pattern: register with the Subject
     }
 
-    /** Stops the timer that animates the pulsing pieces; call it when the game screen is left. */
+    /**
+     * Stops the timer that animates the pulsing pieces and unregisters from the game; call it when the
+     * game screen is left.
+     */
     public void stop() {
         pulse.stop();
+        game.removeObserver(this); // Observer pattern: unregister, so the old board is not kept alive
+    }
+
+    /**
+     * Observer pattern – Concrete Observer: repaints the board for every event except a dice roll (the dice
+     * are not drawn on the board). Called on the game-flow thread, so the repaint is passed to the Swing thread.
+     */
+    @Override
+    public void update(GameEvent event) {
+        if (event.type == GameEvent.Type.DICE_ROLLED) return;
+        SwingUtilities.invokeLater(this::repaint);
     }
 
     private Object[] hit(Point p) {
