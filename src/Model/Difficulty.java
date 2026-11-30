@@ -1,10 +1,12 @@
 package Model;
 
+import java.util.function.Supplier;
+
 /** Difficulty levels and their board / dice configuration (SRS 3.2.3, project description). */
 public enum Difficulty {
-    EASY("Easy", "easy", 'E', 15, 0, 4, 0, 0, null, 0, 1),
-    MEDIUM("Medium", "medium", 'M', 17, 1, 8, 2, 2, "Boost", 3, 2),
-    HARD("Hard", "hard", 'H', 19, 2, 12, 3, 3, "UltraBoost", 6, 3);
+    EASY("Easy", "easy", 'E', 15, 0, 4, 0, 0, null, 0, 1, EasyBoardCreator::new),
+    MEDIUM("Medium", "medium", 'M', 17, 1, 8, 2, 2, "Boost", 3, 2, MediumBoardCreator::new),
+    HARD("Hard", "hard", 'H', 19, 2, 12, 3, 3, "UltraBoost", 6, 3, HardBoardCreator::new);
 
     public final String label, csv; public final char letter;
     /** grid size, offset of the inner 15x15 board, safe squares, questions per question level, surprise squares */
@@ -13,11 +15,22 @@ public enum Difficulty {
     public final String multiplierDie; public final int multiplierFaces;
     /** steps forward / back for a question of this level */
     public final int questionSteps;
+    /** makes the Factory Method creator of this level's board */
+    private final Supplier<BoardCreator> creator;
 
-    Difficulty(String label, String csv, char letter, int g, int o, int safe, int q, int s, String die, int faces, int qSteps) {
+    Difficulty(String label, String csv, char letter, int g, int o, int safe, int q, int s, String die, int faces, int qSteps,
+               Supplier<BoardCreator> creator) {
         this.label = label; this.csv = csv; this.letter = letter; this.gridSize = g; this.offset = o; this.safeSquares = safe;
         this.questionsPerLevel = q; this.surpriseSquares = s; this.multiplierDie = die; this.multiplierFaces = faces; this.questionSteps = qSteps;
+        this.creator = creator;
     }
+
+    /**
+     * Factory Method pattern: the creator that builds this level's board, so that no code has to choose the
+     * board with a switch on the level.
+     * @return a new {@link EasyBoardCreator}, {@link MediumBoardCreator} or {@link HardBoardCreator}
+     */
+    public BoardCreator boardCreator() { return creator.get(); }
     /**
      * @param s a level name as stored in the history CSV: easy, medium or hard (any case)
      * @return the matching level

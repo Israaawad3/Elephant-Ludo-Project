@@ -104,7 +104,7 @@ public class HistoryPanel extends JPanel implements MainFrame.Screen, MainFrame.
         addNote("History file: <b>data/" + DataPaths.HISTORY_FILE + "</b> – the course template with its 8 columns, unchanged."
                 + " Every finished game appends one row.", "note");
 
-        if (rows.isEmpty()) content.add(emptyMessage(res.missing));
+        if (rows.isEmpty()) content.add(emptyMessage(res.missing, !res.records.isEmpty()));
         else content.add(table(rows));
         content.revalidate();
         content.repaint();
@@ -125,11 +125,29 @@ public class HistoryPanel extends JPanel implements MainFrame.Screen, MainFrame.
     }
 
     /**
-     * @param missing true if the history file does not exist
-     * @return the "No games played yet" message with a New game button (FR-HIS-02)
+     * @param missing  true if the history file does not exist
+     * @param filtered true if there are saved games but the filters hide all of them
+     * @return the "No games played yet" message with a New game button (FR-HIS-02),
+     *         or a "No games match" message when only the filters are the reason
      */
-    private JComponent emptyMessage(boolean missing) {
+    private JComponent emptyMessage(boolean missing, boolean filtered) {
         JPanel empty = Widgets.column();
+        if (filtered) {   // games exist – say so instead of "No games played yet"
+            JLabel title = Widgets.label("NO GAMES MATCH", Theme.title(32), Theme.INK);
+            title.setAlignmentX(0.5f);
+            JLabel sub = Widgets.label("No saved game matches this difficulty and name. Change or clear the filters.", Theme.body(17), Theme.MUTED);
+            sub.setAlignmentX(0.5f);
+            Widgets.Ticket clear = new Widgets.Ticket("Clear filters", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.SMALL);
+            clear.setAlignmentX(0.5f);
+            clear.addActionListener(e -> { nameSearch.setText(""); filter.setSelectedItem(ALL); });
+            empty.add(Box.createVerticalStrut(20));
+            empty.add(title);
+            empty.add(sub);
+            empty.add(Box.createVerticalStrut(10));
+            empty.add(clear);
+            empty.setAlignmentX(0);
+            return empty;
+        }
         JLabel title = Widgets.label("NO GAMES PLAYED YET", Theme.title(32), Theme.INK);
         title.setAlignmentX(0.5f);
         String why = missing ? "The history file is missing; it will be created when a game ends." : "Finished games will appear here.";

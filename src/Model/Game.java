@@ -1,11 +1,15 @@
 package Model;
 
 import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * The state of one game and the pure board rules (legal moves, captures, Double Blocks).
  * The turn flow (rolling, moving, questions, surprises) is driven by Controller.GameController.
- * Observers ({@link GameListener}) are notified when the state changes.
+ * <p>
+ * Observer pattern – Subject: {@link GameObserver}s register with {@link #addObserver} and are told
+ * about every change with a {@link GameEvent}. The game does not know who its observers are
+ * (the board, the side panel, the history saver …), so the Model never depends on the View.
  */
 public class Game {
     /**
@@ -20,7 +24,9 @@ public class Game {
     public final List<Player> ranking = new ArrayList<>();
     public final Random random;
     private final List<String> log = new ArrayList<>();
-    private final List<GameListener> listeners = new ArrayList<>();
+    /** Observer pattern – the registered observers. Thread-safe: observers are added on the Swing thread
+     *  and notified from the game-flow thread; an observer may also unregister while it is being notified. */
+    private final List<GameObserver> observers = new CopyOnWriteArrayList<>();
     public final Map<Difficulty, Set<Integer>> usedQuestions = new EnumMap<>(Difficulty.class);
 
     public int turn;
@@ -48,7 +54,7 @@ public class Game {
      */
     public Game(Difficulty d, List<Player> chosen, Random random) {
         this.difficulty = d; this.random = random;
-        this.board = BoardFactory.create(d, random);
+        this.board = d.boardCreator().create(random);                     // Factory Method: the level's creator builds its board
         List<Player> ps = new ArrayList<>(chosen);
         ps.sort(Comparator.comparingInt(p -> p.animal.boardIndex()));      // FR-SET-06: clockwise by castle
         this.players = Collections.unmodifiableList(ps);
@@ -58,25 +64,41 @@ public class Game {
         say(current().name + " was chosen at random to start. Press \"Roll dice\".");
     }
 
-    /* ---------- observer ---------- */
+    /* ---------- Observer pattern – Subject ---------- */
     /**
-     * Registers an observer that is told about every change of the game (Observer pattern).
-     * @param l the listener, usually the game screen
+     * Observer pattern – Subject: registers an observer that is told about every change of the game.
+     * Adding the same observer twice has no effect.
+     * @param o the observer (the board, the side panel, the history saver …)
      */
-    public void addListener(GameListener l) { listeners.add(l); }
-    /** @param l a listener added with {@link #addListener} */
-    public void removeListener(GameListener l) { listeners.remove(l); }
-    /** Notifies all listeners that the game state changed. */
-    public void fire() { for (GameListener l : new ArrayList<>(listeners)) l.gameChanged(this); }
+    public void addObserver(GameObserver o) { if (o != null && !observers.contains(o)) observers.add(o); }
+    /**
+     * Observer pattern – Subject: unregisters an observer. Every observer must do this when it is no
+     * longer needed (for example when the game screen is left), otherwise the game keeps it alive.
+     * @param o an observer added with {@link #addObserver}
+     */
+    public void removeObserver(GameObserver o) { observers.remove(o); }
+    /**
+     * Observer pattern – Subject: sends an event to all registered observers, in the order they registered.
+     * Observers are called on the thread that changed the game (usually the game-flow thread).
+     * @param type what changed
+     */
+    public void notifyObservers(GameEvent.Type type) {
+        GameEvent e = new GameEvent(type, this);
+        for (GameObserver o : observers) o.update(e);
+    }
+    /** @return the number of registered observers (used by the tests to check that observers unregister) */
+    public int observerCount() { return observers.size(); }
+    /** Shortcut for {@code notifyObservers(GameEvent.Type.STATE_CHANGED)}: something in the game changed. */
+    public void fire() { notifyObservers(GameEvent.Type.STATE_CHANGED); }
 
     /* ---------- messages and move log ---------- */
     /** @return the current status message shown above the board */
     public String message() { return msg; }
-    /** Sets the status message; every new message is added to the move log (newest first). */
+    /** Sets the status message; every new message is added to the move log (newest first). Sends {@link GameEvent.Type#MESSAGE}. */
     public void say(String text) {
         msg = text;
         if (!text.equals(lastLogged)) { log.add(0, text); lastLogged = text; }
-        fire();
+        notifyObservers(GameEvent.Type.MESSAGE);
     }
     /** Adds text to the current message without a new log entry (it is logged with the next message). */
     public void appendMessage(String text) { msg = msg + text; }
@@ -183,4 +205,14 @@ public class Game {
 
     /** Score used to rank players who did not finish (sum of their positions). */
     public int progress(Player p) { int s = 0; for (int x : p.pieces) s += Math.max(0, x); return s; }
+    /**
+     * The final ranking: the players in finishing order, then the others by their progress.
+     * @return all players, first place first
+     */
+    public List<Player> finalRanking() {
+        List<Player> rest = new ArrayList<>(); for (Player p : players) if (!ranking.contains(p)) rest.add(p);
+        rest.sort((a, b) -> progress(b) - progress(a));
+        List<Player> ranked = new ArrayList<>(ranking); ranked.addAll(rest);
+        return ranked;
+    }
 }

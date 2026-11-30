@@ -4,7 +4,7 @@
 > the design decisions behind it, and everything that was done so far – so that anyone (or any AI assistant) can continue the work
 > without asking the original authors.
 > FOR THE AI AGENT WORKING ON THIS PROJECT, UPDATE THIS FILE AFTER EVERY CHANGE
-> Last updated: November 2026 · Branch this file was written for: `habib` · Repository: `Israaawad3/Elephant-Ludo-Project`
+> Last updated: 28 November 2026 (results-screen stats fix, History no-match message) · Branch this file was written for: `main` · Repository: `Israaawad3/Elephant-Ludo-Project`
 
 ---
 
@@ -75,13 +75,13 @@ LudoElephant/
 ├── resources/                  packed into the JAR (loaded from the class path)
 │   ├── art/                    animal artwork, gift icon, "peek_*" feathered pictures for dialogs
 │   ├── fonts/                  Karantina (titles) + Poppins Bold (board symbols), SIL OFL licences
-│   └── data/questions_default.tsv   the 48 default questions (tab separated)
+│   └── data/questions_default.tsv   the 50 default questions (tab separated)
 ├── src/
 │   ├── Model/                  game state and rules – no Swing code
 │   ├── View/                   Swing screens, board drawing, dialogs, look and feel
 │   └── Controller/             Main, AppController (navigation), GameController (turn flow), GameUI
 └── test/
-    ├── EngineTest.java         51 automated checks of the rules (no window)
+    ├── EngineTest.java         70 automated checks of the rules, the Observer and Factory Method patterns and NFR-11 (no window)
     ├── SetupHistoryTest.java   automated checks of setup validation and the history CSV (no window)
     ├── GuiPlayTest.java        plays full games through the real window
     └── run_tests.sh / .bat
@@ -96,15 +96,17 @@ Files created at run time in `data/` (git-ignored): `questions.dat` (encrypted q
 ```
  View  ── user actions ─▶  Controller  ── updates ─▶  Model
   ▲                                                      │
-  └────────────── GameListener (Observer) ◀──────────────┘
+  └──────── GameObserver.update(GameEvent) ◀─────────────┘
 ```
 
 ### 4.1 Model (`src/Model`) – pure Java, no Swing
 | Class | Responsibility |
 |---|---|
-| `Game` | State of one game: players, turn, dice values, phase, ranking, log. Rules: `legalMoves()`, `capture()`, `isSafe()`, `opponentBlock()`. Notifies listeners with `fire()`. |
-| `Board`, `Cell` | Board geometry: squares, routes per animal. Created by `BoardFactory`. |
-| `BoardFactory` | **Factory Method**: `create(difficulty, random)` builds the board of a level and places safe/question/surprise squares randomly. |
+| `Game` | State of one game: players, turn, dice values, phase, ranking, log. Rules: `legalMoves()`, `capture()`, `isSafe()`, `opponentBlock()`, `finalRanking()`. **Observer – Subject**: `addObserver()`, `removeObserver()`, `notifyObservers(type)`; `say()` sends `MESSAGE`, `fire()` is a shortcut for `STATE_CHANGED`. |
+| `Board`, `Cell` | Board geometry: squares, routes per animal. `Board` is **abstract** (Factory Method product) and holds the shared 52-square inner track, home path and geometry helpers (`ring`, `off`, `rotate`). |
+| `EasyBoard`, `MediumBoard`, `HardBoard` | Concrete products: each overrides `outerTrack()` and `outerArrows()` with the outer track(s) of its level (Easy: none). |
+| `BoardCreator` | **Factory Method** creator: `create(random)` calls the factory method `createBoard()`, then lays out the routes and places safe/question/surprise squares randomly. |
+| `EasyBoardCreator`, `MediumBoardCreator`, `HardBoardCreator` | Concrete creators: `createBoard()` returns the board of their level. `Difficulty.boardCreator()` gives the creator of a level. |
 | `Difficulty` | Easy / Medium / Hard configuration (grid size, counts of special squares, multiplier die, question steps). |
 | `Animal` | The four characters: Cat (red, crown), Bird (green, star), Rabbit (yellow, crescent), Frog (blue, clover). `BOARD_ORDER` = clockwise from top-left: **Bird, Rabbit, Frog, Cat**. |
 | `Player`, `Move` | A player (name, animal, 4 pieces, skip flag); a legal move. |
@@ -114,14 +116,14 @@ Files created at run time in `data/` (git-ignored): `questions.dat` (encrypted q
 | `HistoryRecord`, `HistoryRepository` | One CSV row; read (skipping invalid rows), append and export in the course template format. |
 | `AdminAccount` | Admin login: salted SHA-256, lockout after 3 failures, password rule. |
 | `DataPaths` | Finds the `data/` folder next to the JAR. |
-| `GameListener` | **Observer** interface the View implements. |
+| `GameObserver`, `GameEvent` | **Observer** interface (`update(GameEvent)`) and the event the Subject sends: `DICE_ROLLED`, `PIECE_MOVED`, `MESSAGE`, `TURN_CHANGED`, `STATE_CHANGED`, `GAME_OVER`. |
 
 ### 4.2 View (`src/View`) – Swing
 | Class | Role |
 |---|---|
 | `MainFrame` | The window: top bar with breadcrumbs, background doodles, toast messages, **centered stage layout**. Marker interfaces `TopAligned`, `FillHeight`, `Plain` control how a screen is placed. |
 | `HomePanel`, `SetupPanel`, `GamePanel`, `ResultsPanel`, `HistoryPanel`, `RulesPanel`, `LoginPanel`, `QuestionsPanel`, `QuestionFormPanel` | One class per screen. |
-| `BoardView` | Draws the board and the pieces; handles clicks on movable pieces (pulsing ring). |
+| `BoardView` | Draws the board and the pieces; handles clicks on movable pieces (pulsing ring). **Concrete Observer**: repaints on every event except `DICE_ROLLED`; unregisters in `stop()`. |
 | `PlayerCard`, `DieView` | Player card in the side panel; a die face. |
 | `Modal` | **In-window dialog card** (dimmed background, centered, animals peeking in). `open()` blocks like a modal dialog using `SecondaryLoop`. |
 | `GameDialogs` | Implements `GameUI`: question, surprise, opponent choice, die roll for the surprise; plus `confirm()` / `info()`. |
@@ -132,24 +134,28 @@ Files created at run time in `data/` (git-ignored): `questions.dat` (encrypted q
 |---|---|
 | `Main` | Entry point. |
 | `AppController` | **Singleton**. Owns the models (question bank, history, admin), the setup state and **navigation** (`go("home" \| "setup" \| "game" \| "results" \| "history" \| "rules" \| "login" \| "questions" \| "qform")`). Leaving the admin screens ends the admin session. |
-| `GameController` | The **turn flow**: roll → legal moves → move → capture → question/surprise → extra roll / next player → end of game → save to CSV. |
+| `GameController` | The **turn flow**: roll → legal moves → move → capture → question/surprise → extra roll / next player → end of game (sends `GAME_OVER`). Sends `DICE_ROLLED`, `PIECE_MOVED`, `TURN_CHANGED`. |
+| `HistorySaver` | **Concrete Observer** registered by `GameController`: on `GAME_OVER` appends the result to the history CSV (with *Try again*), passes the `GameResult` to the results screen, then **unregisters itself** (a game is saved exactly once; a left game never sends `GAME_OVER`, so it is never saved). |
 | `GameUI` | Interface of what the game flow needs from the view (ask a question, show a surprise, choose an opponent…). The window implements it; the tests use a fake. |
 
 ### 4.4 Design patterns used
 | Pattern | Where | Who |
 |---|---|---|
-| **Observer** | `GameListener` interface; `Game.addListener/fire()` notifies the View on every state change | Habib / Isra'a |
+| **Observer** | Subject `Game` (`addObserver/removeObserver/notifyObservers`), interface `GameObserver.update(GameEvent)`; concrete observers `BoardView`, `GamePanel`, `HistorySaver` (iteration 2 refactor, see below) | Isra'a |
 | **Singleton** | `AppController.get()` – single application controller | Isra'a |
-| **Factory Method** | `BoardFactory.create(difficulty, random)` – builds the board of each level | Samah |
+| **Factory Method** | `BoardCreator` + 3 concrete creators → `Board` + 3 concrete boards; `Difficulty.boardCreator().create(random)` (iteration 2, replaced the static `BoardFactory`) | Samar |
 | **Strategy (interface)** | `GameUI` – same game-flow code runs with Swing dialogs or the test fake | Samar |
 | **Template Method** | `SurpriseHandler` – `handle()` is the final skeleton; each of the 6 `Surprise` types overrides `applyEffect()` | Habib |
 
 **Template Method detail** (`src/Controller/SurpriseHandler.java`):
 Every surprise type shares two invariant steps — showing the announcement dialog (skipped for bots) and logging the message — followed by one type-specific board effect. `handle()` is declared `final` and enforces this order; `applyEffect()` is `abstract` and overridden by six inner classes: `FinishHandler`, `CastleHandler`, `Back3Handler`, `LoseHandler`, `UltraHandler`, `OpponentHandler`. `GameController.surprise()` now delegates entirely to `SurpriseHandler.forType(s, …).handle(p, k)` instead of a switch block.
 
+**Observer detail** (Isra'a, iteration 2 – replaced the old untyped `GameListener.gameChanged(Game)`):
+`Game` (Subject) keeps its observers in a `CopyOnWriteArrayList` (registered on the EDT, notified from the `game-flow` thread; an observer may unregister while being notified). Every notification is a `GameEvent` with a `Type`, so each observer reacts only to what it needs: `GamePanel` skips `PIECE_MOVED` (the side panel is no longer rebuilt for every animation step), `BoardView` skips `DICE_ROLLED`, `HistorySaver` handles only `GAME_OVER`. View observers switch to the EDT with `invokeLater`. Every observer unregisters (`GamePanel.leaving()`, `BoardView.stop()`, `HistorySaver` itself after saving). `fire()` was kept as a shortcut for `STATE_CHANGED`, so `SurpriseHandler` did not need to change. Write-up: `docs/observer_israa.md`.
+
 ### 4.5 Threading model – important when you change anything
 * All Swing code runs on the **Event Dispatch Thread (EDT)**.
-* Long actions (piece animation, waiting for the player's answers) run on **one background thread** named `game-flow` (see `GameController.worker`). It never touches Swing directly: it changes the `Game` model and calls `game.fire()`; the view repaints on the EDT.
+* Long actions (piece animation, waiting for the player's answers) run on **one background thread** named `game-flow` (see `GameController.worker`). It never touches Swing directly: it changes the `Game` model and calls `game.notifyObservers(type)` (or `game.fire()`); the observers in the view repaint on the EDT. Observers are called synchronously on the notifying thread – `HistorySaver` therefore saves on the game thread, before the results screen opens.
 * Dialogs are called from the game thread through `SwingUtilities.invokeAndWait` (`GameDialogs.onEdt`). `Modal.open()` then pumps events with a `SecondaryLoop` until `dispose()` – the game thread stays blocked until the player answers, exactly like a modal dialog.
 * **Piece clicks during "move an opponent"**: `GameController` sets `Game.Phase.CHOOSE` and waits on a `CompletableFuture`; `pieceClicked` completes it.
 * Tests set `GameController.FAST = true` to remove animation delays.
@@ -242,7 +248,7 @@ Bot names follow the same validation rules as human names and can be customised 
 * Change password: needs the current password; the new one needs **8+ characters with a letter and a digit**.
 * Question rules (`QuestionFormPanel`, `QuestionBank`): text 1–300 characters, four **different** answers of 1–150 characters, exactly one correct answer, no duplicate question text, topic optional (stored as "General").
 * **Deletion rules**: blocked if fewer than **30 questions in total** or fewer than **5 in a level** would remain. Changing a question's level is blocked by the same rule when the old level would drop below 5 (`QuestionBank.levelChangeBlockedReason`). All question checks are in `QuestionBank.check()` (Model); the form only shows the messages. A damaged line in `questions.dat` is skipped; an unreadable file is kept as `questions.dat.bad` and the defaults are loaded.
-* The bank starts with **48 default questions** (16 easy, 16 medium, 16 hard) from `resources/data/questions_default.tsv` and is then persisted in `data/questions.dat`.
+* The bank starts with **50 default questions** (16 easy, 17 medium, 17 hard) from `resources/data/questions_default.tsv` and is then persisted in `data/questions.dat`.
 
 ### Security notes (be honest in the documentation / presentation)
 * `questions.dat` is encrypted with **AES-GCM**, but the key is derived from a constant in the source code (`QuestionBank.KEY`). It stops casual reading of the answers by opening the file; it is **not** protection against someone who has the source. A stronger design would derive the key from the admin password.
@@ -267,7 +273,7 @@ Example rows (written with CRLF line endings):
 * `gameID` continues from the highest existing ID; `difficulty` is `easy|medium|hard`; timestamp `dd/MM/yyyy;HH:mm:ss`; places in finishing order, **empty when fewer than 4 players**; duration `HH:MM:SS`.
 * Reading (`HistoryRepository.load`) **skips invalid rows and counts them** (the History screen shows a warning). A row is invalid unless it has exactly 8 columns, a positive ID, a known difficulty, a real date and time, a valid duration, and at least two places with no gaps. If the file exists but cannot be read, the History screen shows an error and saving is refused so that no game ID is reused. A missing file is recreated with the template header when the program starts (NFR-12, `HistoryRepository.createIfMissing`, called by `AppController`; an existing file is never changed) and, if that was not possible, on the first save; if writing fails (for example the file is open in Excel) a *Try again* dialog appears.
 * The History screen shows names only (the template has no color columns). Names cannot contain commas, so a row can never break.
-* The History screen also has a difficulty filter (newest games first) and an **Export CSV** button that saves a copy of the file.
+* The History screen also has a difficulty filter (newest games first), a name search (part of a name, any place column, case-insensitive) and an **Export CSV** button that saves a copy of the file. When filters hide every game it shows *"No games match"* with a *Clear filters* button (not *"No games played yet"*).
 
 ---
 
@@ -287,11 +293,13 @@ Example rows (written with CRLF line endings):
 
 | Test | What it covers | How |
 |---|---|---|
-| `EngineTest` (51 checks) | Board squares per level, castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, bots wait while the game is paused, full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
+| `EngineTest` (70 checks) | NFR-11: every die face and surprise outcome within ±2 pp over 10,000 rolls/draws (fixed seed), board squares per level, the Factory Method (right creator and board class per level, same seed → same board, special squares only on shared tracks), castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, bots wait while the game is paused, Observer pattern (event order, removed observer, `GAME_OVER` once and saved once, `HistorySaver` unregisters, Model has no View/Swing imports), full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
 | `SetupHistoryTest` (61 checks) | Setup validation (`GameSetup`: names, duplicate animals, bots), history CSV reading, invalid rows, game IDs, appending, write failures, export, and recreating a missing file at startup (NFR-12) | `sh test/run_tests.sh` – uses a temporary folder only |
 | `GuiPlayTest` | Plays complete Easy, Medium and Hard games through the real window (buttons, background thread, in-window dialogs, answers, surprises) | Needs a display (on Linux: `xvfb-run`); run from a folder that contains `LudoElephant.jar` and a `data/` copy, because it writes to history |
 
-Test hooks in production code: `GameController.FAST`, `GameController.forceSurprise`, `GameUI.choosePieceDirectly` (default `null`; the fake test UI picks a piece directly), `Modal.shownCard(frame)`.
+Test hooks in production code: `GameController.FAST`, `GameController.forceSurprise`, `GameUI.choosePieceDirectly` (default `null`; the fake test UI picks a piece directly), `Modal.shownCard(frame)`, `Game.observerCount()`.
+
+**Windows note (26/11/2026):** if `java -jar` / `jar` are not found in a shell, the JDK is in `C:\Program Files\Java\jdk-19\bin`. On a PC where double-clicking a `.jar` opens WinRAR (a per-user "Open with" choice), use `run.bat` or *Open with → Java(TM) Platform SE binary*; the JAR itself is fine.
 
 Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**, and on **Windows 10 with JDK 19** (13/11/2026: EngineTest, SetupHistoryTest, DialogKeyTest; History and Setup screens checked at 1100×700 and 1440×900). On Windows use `test\run_tests.bat` – `run_tests.sh` uses `:` as the class-path separator, which fails in Git Bash. `EngineTest` expects `data/History-DataBase_Tempalte - Game.csv` to contain only the template row, so remove locally played games before running it. **Still to do by the team:** run on macOS and Windows – the course requires that the JAR works on more than one computer.
 
@@ -324,10 +332,11 @@ Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**, and on **Windows 10 
 
 | I want to… | Change |
 |---|---|
-| Change the number of special squares or dice of a level | `Model/Difficulty.java` (single place) and check `BoardFactory` |
+| Change the number of special squares or dice of a level | `Model/Difficulty.java` (single place) and check `BoardCreator.placeSpecials` |
 | Add / change a surprise | `Model/Surprise.java` (enum + probability, must sum to 100), add a new concrete inner class in `Controller/SurpriseHandler.java`, and add the `case` to `SurpriseHandler.forType()` |
 | Change question rewards | `Difficulty.questionSteps` |
-| Change a board shape | `BoardFactory.INNER`, `baseRoute`, `baseArrows` (route of the top-left animal; others are rotated) |
+| Change a board shape | Outer tracks: `outerTrack()` / `outerArrows()` in `EasyBoard`, `MediumBoard`, `HardBoard`; inner track: `Board.INNER`, `Board.baseRoute` (route of the top-left animal; others are rotated) |
+| Add a difficulty level | New `XBoard extends Board` + `XBoardCreator extends BoardCreator`, and a new `Difficulty` constant with `XBoardCreator::new` – no other code changes (Factory Method) |
 | Add a game rule | `Game.legalMoves` / `capture` (pure rules) and `GameController` (flow); add a case to `EngineTest` |
 | Add a screen | New `JPanel implements MainFrame.Screen` in `View/`, add a `case` in `AppController.go` and a breadcrumb in `CRUMBS` |
 | Add a dialog | Use `Modal` + `GameDialogs` patterns; widths via `Theme.css` |
@@ -366,6 +375,12 @@ Three status messages in `GameController.afterMove()` used the second-person pro
 
 In multiplayer the wrong-person message was confusing (Bob watches Alice roll a 6 and sees "You rolled a 6"). The same bug appeared for bots since bots and humans share the same code path.
 
+**Results-screen stats fix (Samah – 27 November 2026)**
+`ResultsPanel.RankRow` showed `Q: 2/3  ★1`; on Windows the ★ was an empty box (Arial has no such glyph) and the text was small and grey. It now reads **"Questions 2/3 · Captures 1"** in bold ink; when a long name would touch it, the short form "Q 2/3 · C 1" is used. The text keeps a margin from the torn right edge of the ticket.
+
+**History "no match" message (Samah – 27 November 2026)**
+When saved games exist but the difficulty / name filters hide all of them, the History screen said *"No games played yet"*. It now says **"No games match"** with a **Clear filters** button (`HistoryPanel.emptyMessage(missing, filtered)`). Checked on Windows 11 / JDK 25 together with the name filter (`sam` finds Samah and Samar – the search is "contains", case-insensitive) and name + difficulty combined.
+
 **Ideas for the bonus points**
 * Sound effects and piece animations; an "explanation" text after each question; player statistics from the history file; import / export of questions; save and resume; key derived from the admin password; smarter bot AI (currently picks the most-advanced piece, 50/50 on questions); localization (the course material is bilingual).
 
@@ -380,3 +395,4 @@ In multiplayer the wrong-person message was confusing (Bob watches Alice roll a 
 5. After changing source, rebuild the JAR (`build.sh`) – a stale JAR is a graded error.
 6. When unsure about a rule, the authority order is: course staff answers → project description V2 → SRS → this file.
 7. Bot-aware code: wherever `GameController` shows a dialog (`ui.askQuestion`, `ui.showSurprise`, `ui.chooseOpponent`, `ui.rollForOpponent`), check `p.isBot` first and bypass the dialog. New bot auto-play triggers go through `worker.submit(...)` to keep the call stack flat (see §5.7).
+8. Observer pattern (§4.4): to react to the game, implement `Model.GameObserver`, register with `game.addObserver(this)` and **always** `removeObserver` when done. `update()` may run on the `game-flow` thread – Swing work goes through `SwingUtilities.invokeLater`. Send a specific `GameEvent.Type` with `game.notifyObservers(type)` instead of `fire()` when the change has a name. Never import `View` in `Model`.
