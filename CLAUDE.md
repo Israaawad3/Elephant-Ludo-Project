@@ -4,7 +4,7 @@
 > the design decisions behind it, and everything that was done so far – so that anyone (or any AI assistant) can continue the work
 > without asking the original authors.
 > FOR THE AI AGENT WORKING ON THIS PROJECT, UPDATE THIS FILE AFTER EVERY CHANGE
-> Last updated: 28 November 2026 (results-screen stats fix, History no-match message) · Branch this file was written for: `main` · Repository: `Israaawad3/Elephant-Ludo-Project`
+> Last updated: 30 November 2026 (bot AI difficulty levels: Easy random / Medium capture+safety / Hard strategic with danger avoidance) · Branch this file was written for: `main` · Repository: `Israaawad3/Elephant-Ludo-Project`
 
 ---
 
@@ -223,6 +223,8 @@ Each player row shows its own message (FR-SET-05). A duplicate animal (`GameSetu
 ### 5.7 Bot players
 Each player slot on the setup screen has a **Human / Bot** toggle (green = Bot, cream = Human). **At least one player must be Human** – `GameSetup.valid()` returns false otherwise (the "Let's play" button stays disabled with the hint *"At least one player must be Human, not Bot."*).
 
+When a slot is set to Bot, three difficulty buttons appear next to the toggle: **E** (Easy), **M** (Medium, default), **H** (Hard). The selected level is stored in `GameSetup.botLevels[i]` and carried to `Player.botLevel` (0/1/2). Question answers are always random (50 %) regardless of level; only *movement selection* differs.
+
 Bot names follow the same validation rules as human names and can be customised freely.
 
 **How a bot turn works** (all auto-play runs on the same `game-flow` background thread; no EDT work):
@@ -230,11 +232,19 @@ Bot names follow the same validation rules as human names and can be customised 
 | Step | Delay | Behaviour |
 |---|---|---|
 | Start of turn | 600 ms | `GameController.checkInitialBot()` / `advance()` submits a roll task |
-| Roll → moves exist | 500 ms | `botPickMove()` picks the piece whose move ends at the **highest route position** |
+| Roll → moves exist | 500 ms | `botPickMove()` dispatches to the right strategy for the bot's level |
 | Roll → no moves | 400 ms | `afterMove()` is called directly (equivalent to clicking "OK – continue") |
 | Extra roll (6, UltraBoost, pending six) | 400 ms | Submits another `roll(null)` task to the worker |
 | Question square | — | Answers **randomly** (50 % chance); no dialog shown; outcome is logged |
 | Surprise square | — | Modal is **skipped** (outcome is logged). For the *Move opponent back* surprise: a random eligible opponent and their first eligible piece are picked automatically, bypassing the CHOOSE phase |
+
+**Bot AI levels** (`GameController.botPickMove*`):
+
+| Level | Method | Strategy |
+|---|---|---|
+| **Easy** | `botPickMoveEasy()` | Picks a **random** legal move – no strategy at all |
+| **Medium** | `botPickMoveMedium()` | Scoring: capture opponent (+500) > safe square (+300) > escape castle (+200) > furthest advance |
+| **Hard** | `botPickMoveHard()` | Scoring: reach finish (+1000) > capture (+800) > create Double Block on unsafe square (+400) > safe (+350) > home-stretch bonus (up to +100 based on distance to finish) > furthest; penalises exposed squares by running `botDanger()` (up to −600): counts how many opponent pieces can reach the target in one turn based on the game's maximum step count |
 
 **Pause**: every bot step waits through `GameController.botWait()`, which keeps waiting while `Game.pausedAt != 0`, so a bot never plays behind the pause menu (it continues after *Resume*; `Game.pausedAt` is `volatile` because the bot thread reads it).
 
@@ -343,7 +353,7 @@ Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**, and on **Windows 10 
 | Change colors / fonts | `View/Theme.java` |
 | Add default questions | `resources/data/questions_default.tsv` (id, level, topic, text, 4 answers, correct index 0–3). Existing installs keep their own `data/questions.dat` – delete it to reload defaults |
 | Change the history format | **Do not** – the template is fixed by the course (if the staff change it: `HistoryRepository`, `HistoryPanel`, README, SRS §3.6.1) |
-| Change bot behaviour | `GameController.botPickMove()` (move selection), `GameController.land()` (question answer logic), `GameController.surprise()` (surprise handling), sleep delays throughout |
+| Change bot behaviour | `GameController.botPickMoveEasy/Medium/Hard()` (move selection per level), `botDanger()` (Hard danger scoring), `GameController.land()` (question answer logic), `GameController.surprise()` (surprise handling), sleep delays throughout |
 
 ---
 
@@ -382,7 +392,7 @@ In multiplayer the wrong-person message was confusing (Bob watches Alice roll a 
 When saved games exist but the difficulty / name filters hide all of them, the History screen said *"No games played yet"*. It now says **"No games match"** with a **Clear filters** button (`HistoryPanel.emptyMessage(missing, filtered)`). Checked on Windows 11 / JDK 25 together with the name filter (`sam` finds Samah and Samar – the search is "contains", case-insensitive) and name + difficulty combined.
 
 **Ideas for the bonus points**
-* Sound effects and piece animations; an "explanation" text after each question; player statistics from the history file; import / export of questions; save and resume; key derived from the admin password; smarter bot AI (currently picks the most-advanced piece, 50/50 on questions); localization (the course material is bilingual).
+* Sound effects and piece animations; an "explanation" text after each question; player statistics from the history file; import / export of questions; save and resume; key derived from the admin password; localization (the course material is bilingual).
 
 ---
 

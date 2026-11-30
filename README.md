@@ -87,6 +87,12 @@ the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and en
 ## Bug fixes
 * **Status messages used "You" instead of the player's name** (`GameController.afterMove`): "You rolled a 6: roll again!", "You still have the extra roll from your 6", and "Roll again with the UltraBoost die!" all replaced with messages that include `p.name`. In multiplayer, the previous wording was confusing — a spectating player would see "You rolled a 6" on another player's turn. Also affected bot turns.
 
+## Improvements (iteration 2 – Habib)
+* **Bot AI difficulty levels** – when a player slot is set to Bot, three buttons appear on the setup screen: **E** (Easy), **M** (Medium, default), **H** (Hard). Each level uses a different movement strategy: Easy picks a random legal move; Medium prefers captures > safe squares > castle escapes > furthest advance; Hard adds finish-rush priority, Double Block creation, a home-stretch bonus, and a danger-avoidance penalty that estimates how many opponent pieces can reach the target square in one turn.
+* **Bot thinking pause** – a 900 ms "is thinking…" message appears before the bot answers a question square, so human players can follow the game state.
+* **History name filter** – a "Search by name" text box on the history screen filters games by any player's name in real time (case-insensitive substring match across all four place columns).
+* **Results screen stats** – each rank row shows the player's question accuracy and captures: "Questions 2/3 · Captures 1" (or "Q 2/3 · C 1" when the player name is long).
+
 ## Team (Group Elephant)
 
 | Member | GitHub |
