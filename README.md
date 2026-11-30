@@ -55,13 +55,14 @@ LudoElephant/
 
 * **Model** – `Game` (state, legal moves, captures, Double Blocks), `Board` (abstract) + `EasyBoard` / `MediumBoard` / `HardBoard` (15×15, 17×17, 19×19), built by `BoardCreator` + `EasyBoardCreator` / `MediumBoardCreator` / `HardBoardCreator` (routes and random special squares), `Player`, `Move`, `Difficulty`, `Animal`, `Surprise`, `Question` + `QuestionBank`, `HistoryRecord` + `HistoryRepository`, `AdminAccount`.
 * **View** – `MainFrame` and one panel per screen (`HomePanel`, `SetupPanel`, `GamePanel`, `ResultsPanel`, `HistoryPanel`, `RulesPanel`, `LoginPanel`, `QuestionsPanel`, `QuestionFormPanel`), `BoardView`, `PlayerCard`, `DieView`, `GameDialogs`, `Theme`, `Widgets`, `Icons`, `Modal` (in-window cards), `Doodles` (background drawings).
-* **Controller** – `Main` (entry point), `AppController` (navigation, setup, admin session), `GameController` (rolling, moving, questions, surprises, extra turns, end of game), `GameUI` (what the game flow asks from the view).
+* **Controller** – `Main` (entry point), `AppController` (navigation, setup, admin session), `GameController` (rolling, moving, questions, surprises, extra turns, end of game), `BotStrategy` (how Easy / Medium / Hard bots choose their moves), `GameUI` (what the game flow asks from the view).
 
 ### Design patterns
 * **Observer** – `Game` is the Subject (`addObserver` / `removeObserver` / `notifyObservers`); it sends a typed `GameEvent` (dice rolled, piece moved, message, turn changed, game over) to every `GameObserver`. Three concrete observers react: `BoardView` repaints the board, `GamePanel` updates the dice, player cards, message and move log, and `HistorySaver` appends the finished game to the history CSV. The Model never imports the View.
 * **Singleton** – `AppController.get()` is the single application controller.
 * **Factory Method** – `BoardCreator.create(random)` builds a board and calls the factory method `createBoard()`; each level's creator (`EasyBoardCreator`, `MediumBoardCreator`, `HardBoardCreator`, given by `Difficulty.boardCreator()`) decides which board class is created (`EasyBoard`, `MediumBoard`, `HardBoard`), and each board knows its own outer tracks. A new level needs new classes only, no `if`/`switch` on the level.
 * **Strategy (interface)** – `GameController` talks to the view only through `GameUI`, so the same game flow runs with the Swing dialogs or with the automated test player.
+* **Strategy** – `BotStrategy` decides how a bot plays; `Easy`, `Medium` and `Hard` are interchangeable strategies chosen by the bot's level (`BotStrategy.forLevel`). The game flow only calls the interface.
 * **Template Method** – `SurpriseHandler.handle()` defines the fixed skeleton for every surprise square (announce → log → apply); the six concrete inner classes (`FinishHandler`, `CastleHandler`, `Back3Handler`, `LoseHandler`, `UltraHandler`, `OpponentHandler`) each override `applyEffect()` with their specific board effect.
 
 ## Interface notes
@@ -78,7 +79,7 @@ steps = regular × (N − 1) for Boost (1–3) and UltraBoost (1–6), questions
 the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and end of game when all players but one have finished.
 
 ## Tests
-`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 131 automated checks — 70 engine/rules tests (`EngineTest`, including the Observer, Factory Method and NFR-11 10,000-roll probability checks) and 61 setup and history tests (`SetupHistoryTest`) — all written to a temporary copy of the history file. `GuiPlayTest` plays full games through the real window.
+`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 140 automated checks — 79 engine/rules tests (`EngineTest`, including the Observer, Factory Method, bot-level and NFR-11 10,000-roll probability checks) and 61 setup and history tests (`SetupHistoryTest`) — all written to a temporary copy of the history file. `GuiPlayTest` plays full games through the real window.
 
 ## Notes
 * Built and tested with OpenJDK 17 (`javac --release 17`); runs on Java 17 and later.
@@ -88,7 +89,11 @@ the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and en
 * **Status messages used "You" instead of the player's name** (`GameController.afterMove`): "You rolled a 6: roll again!", "You still have the extra roll from your 6", and "Roll again with the UltraBoost die!" all replaced with messages that include `p.name`. In multiplayer, the previous wording was confusing — a spectating player would see "You rolled a 6" on another player's turn. Also affected bot turns.
 
 ## Improvements (iteration 2 – Habib)
-* **Bot AI difficulty levels** – when a player slot is set to Bot, three buttons appear on the setup screen: **E** (Easy), **M** (Medium, default), **H** (Hard). Each level uses a different movement strategy: Easy picks a random legal move; Medium prefers captures > safe squares > castle escapes > furthest advance; Hard adds finish-rush priority, Double Block creation, a home-stretch bonus, and a danger-avoidance penalty that estimates how many opponent pieces can reach the target square in one turn.
+* **Bot levels (Strategy pattern)** – when a player is set to Bot, three buttons appear on the setup screen: **E** (Easy), **M** (Medium, default), **H** (Hard); the level is shown under the player and on its game card. Question answers stay random for every level; only board decisions differ:
+  * **Easy** – random legal moves.
+  * **Medium** – fixed priorities: capture > safe square > leave the castle > furthest piece; on *Move an opponent back* it targets the leader's furthest piece.
+  * **Hard** – one-ply **expectimax**: it tries every legal move on a copy of the board and scores the result: its pieces' value minus the **exact probability** of being captured before its next turn (computed from the level's dice, including the extra roll after a 6, Double Blocks in the way and opponents who lose their turn), minus the opponents' pieces' value (so capturing an advanced piece counts more), plus chances to capture next turn and Double Blocks in opponents' way. Surprise squares count by their expected value.
+  * Measured over hundreds of bot-vs-bot games: Hard beats Medium ≈ 61 %, Hard beats Easy ≈ 91 %, Medium beats Easy ≈ 87 % (checked automatically by `EngineTest`).
 * **Bot thinking pause** – a 900 ms "is thinking…" message appears before the bot answers a question square, so human players can follow the game state.
 * **History name filter** – a "Search by name" text box on the history screen filters games by any player's name in real time (case-insensitive substring match across all four place columns).
 * **Results screen stats** – each rank row shows the player's question accuracy and captures: "Questions 2/3 · Captures 1" (or "Q 2/3 · C 1" when the player name is long).

@@ -232,4 +232,10 @@ public final class Theme {
                 RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
         g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
     }
+
+    /**
+     * @param level a bot level (0–2)
+     * @return its display name: Easy, Medium or Hard
+     */
+    public static String botLevelName(int level) { return level <= 0 ? "Easy" : level == 1 ? "Medium" : "Hard"; }
 }

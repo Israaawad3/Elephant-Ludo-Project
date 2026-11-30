@@ -179,7 +179,8 @@ public class SetupPanel extends JPanel implements MainFrame.Screen {
         row.add(animals, BorderLayout.EAST);
         wrap.add(row);
 
-        JLabel who = Widgets.label(st.animals[i].displayName() + " · " + st.animals[i].colorName(), Theme.body(16), SOFT_TEXT);
+        JLabel who = Widgets.label(st.animals[i].displayName() + " · " + st.animals[i].colorName()
+                + (st.bots[i] ? " · " + Theme.botLevelName(st.botLevels[i]) + " bot" : ""), Theme.body(16), SOFT_TEXT);
         msgs[i] = Widgets.label("", Theme.body(16), SOFT_TEXT);
         msgs[i].setHorizontalAlignment(SwingConstants.RIGHT);   // an HTML label ("✓ OK") takes the spare width, so keep its text on the right
         JPanel line = Widgets.row(0, who, Widgets.glue(), msgs[i]);
