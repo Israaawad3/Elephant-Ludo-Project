@@ -72,7 +72,7 @@ public class PlayerCard extends JComponent {
                 p.animal.displayName()
                         + " · "
                         + p.animal.colorName()
-                        + (p.isBot ? " · Bot" : "")
+                        + (p.isBot ? " · " + Theme.botLevelName(p.botLevel) + " bot" : "")
                         + (p.skipNextTurn ? " · skips next turn" : ""),
                 62,
                 50);

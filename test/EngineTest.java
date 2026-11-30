@@ -185,6 +185,55 @@ public class EngineTest {
         check(botPlayed(g), "bot: plays again after Resume");
         c.shutdown();
     }
+
+    /** Bot levels (Strategy pattern): the setup carries the level, each level picks differently, and stronger levels win more. */
+    static void botStrategyChecks() {
+        GameSetup st = new GameSetup(); st.count = 2; st.names[0] = "Ann"; st.names[1] = "Robo"; st.bots[1] = true; st.botLevels[1] = 2; st.botLevels[0] = 2;
+        List<Player> made = st.players();
+        check(made.get(1).isBot && made.get(1).botLevel == 2 && made.get(0).botLevel == 0, "bot level: the setup gives the chosen level to the bot (a human has none)");
+        check(BotStrategy.forLevel(0) instanceof BotStrategy.Easy && BotStrategy.forLevel(1) instanceof BotStrategy.Medium && BotStrategy.forLevel(2) instanceof BotStrategy.Hard,
+            "bot level: each level has its own strategy");
+
+        GameController[] c = new GameController[1]; Game g; Player p0, p1;
+        g = easy(c); p0 = g.players.get(0); p1 = g.players.get(1);
+        int idx = g.board.route(p1.animal).indexOf(g.board.route(p0.animal).get(10));
+        p0.pieces[0] = 7; p0.pieces[1] = 30; p1.pieces[0] = idx; c[0].roll(new int[]{3});
+        check(BotStrategy.HARD.pickMove(g) == 0 && BotStrategy.MEDIUM.pickMove(g) == 0, "hard/medium bot: takes a capture instead of a plain move");
+
+        g = easy(c); p0 = g.players.get(0); p1 = g.players.get(1);
+        p0.pieces[0] = 40; p0.pieces[1] = 10; p1.pieces[0] = idx - 2; c[0].roll(new int[]{5});
+        check(idx >= 3 && BotStrategy.MEDIUM.pickMove(g) == 0 && BotStrategy.HARD.pickMove(g) == 1,
+            "hard bot: moves the piece an opponent is right behind (medium just moves the furthest piece)");
+
+        g = easy(c); p0 = g.players.get(0); p1 = g.players.get(1);
+        p0.pieces[0] = 10; p1.pieces[0] = idx + 2; p1.pieces[1] = idx - 10;
+        List<Integer> ks = g.piecesMovableBack(p1);
+        check(ks.equals(List.of(0, 1)) && BotStrategy.MEDIUM.pickPieceToPushBack(g, p0, p1, ks, 2) == 0 && BotStrategy.HARD.pickPieceToPushBack(g, p0, p1, ks, 2) == 1,
+            "hard bot: never pushes an opponent back onto its own lone piece (medium pushes the furthest)");
+
+        HistoryRepository botRepo = new HistoryRepository(tmp.resolve("bot-games.csv"));   // keep the shared history copy unchanged
+        int[][] matches = {{2, 0}, {1, 0}, {2, 1}}; double[] min = {0.75, 0.65, 0.5}; int games = 300; boolean legal = true;
+        for (int mi = 0; mi < matches.length; mi++) {
+            int strong = 0;
+            for (int gi = 0; gi < games; gi++) {
+                List<Player> ps = new ArrayList<>();
+                ps.add(new Player("A", Animal.CAT, false, matches[mi][gi % 2])); ps.add(new Player("B", Animal.BIRD, false, matches[mi][1 - gi % 2]));
+                g = new Game(Difficulty.EASY, ps, new Random()); GameController gc = new GameController(g, new FakeUI(), bank, botRepo, r -> {});
+                int steps = 0;
+                while (g.phase != Game.Phase.OVER && steps++ < 200000) {
+                    if (g.phase == Game.Phase.ROLL) gc.roll(null);
+                    else if (g.phase == Game.Phase.NO_MOVE) gc.afterMove();
+                    else { int k = BotStrategy.forLevel(g.current().botLevel).pickMove(g); legal &= g.moves.containsKey(k); gc.move(k); }
+                }
+                if (g.finalRanking().get(0).botLevel == matches[mi][0]) strong++;
+                gc.shutdown();
+            }
+            String[] nm = {"Easy", "Medium", "Hard"};
+            check(strong > min[mi] * games, String.format(Locale.ROOT, "bot strength: %s beats %s in %d of %d games (more than %.0f%%)",
+                nm[matches[mi][0]], nm[matches[mi][1]], strong, games, 100 * min[mi]));
+        }
+        check(legal, "bot strategies: every chosen piece has a legal move");
+    }
     /** @return the index of the bot (players are sorted by castle, so it is not always 0) */
     static int botIndex(Game g) {
         for (int i = 0; i < g.players.size(); i++) if (g.players.get(i).isBot) return i;
@@ -250,6 +299,7 @@ public class EngineTest {
         check(!new String(Files.readAllBytes(tmp.resolve("questions.dat"))).contains("Scrum"), "question bank file is encrypted");
         questionBankChecks();
         botPauseChecks();
+        botStrategyChecks();
         HistoryRepository.LoadResult lr = repo.load();
         check(lr.records.size() == 1 && lr.records.get(0).places[0].equals("Mor"), "template CSV row is read");
 

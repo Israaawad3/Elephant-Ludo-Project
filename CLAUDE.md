@@ -4,7 +4,7 @@
 > the design decisions behind it, and everything that was done so far – so that anyone (or any AI assistant) can continue the work
 > without asking the original authors.
 > FOR THE AI AGENT WORKING ON THIS PROJECT, UPDATE THIS FILE AFTER EVERY CHANGE
-> Last updated: 30 November 2026 (bot AI difficulty levels: Easy random / Medium capture+safety / Hard strategic with danger avoidance) · Branch this file was written for: `main` · Repository: `Israaawad3/Elephant-Ludo-Project`
+> Last updated: 30 November 2026 (bot levels rebuilt as `BotStrategy` – Strategy pattern; Hard bot = one-ply expectimax with exact dice probabilities) · Branch this file was written for: `main` · Repository: `Israaawad3/Elephant-Ludo-Project`
 
 ---
 
@@ -81,7 +81,7 @@ LudoElephant/
 │   ├── View/                   Swing screens, board drawing, dialogs, look and feel
 │   └── Controller/             Main, AppController (navigation), GameController (turn flow), GameUI
 └── test/
-    ├── EngineTest.java         70 automated checks of the rules, the Observer and Factory Method patterns and NFR-11 (no window)
+    ├── EngineTest.java         79 automated checks of the rules, the Observer and Factory Method patterns, the bot levels and NFR-11 (no window)
     ├── SetupHistoryTest.java   automated checks of setup validation and the history CSV (no window)
     ├── GuiPlayTest.java        plays full games through the real window
     └── run_tests.sh / .bat
@@ -136,6 +136,7 @@ Files created at run time in `data/` (git-ignored): `questions.dat` (encrypted q
 | `AppController` | **Singleton**. Owns the models (question bank, history, admin), the setup state and **navigation** (`go("home" \| "setup" \| "game" \| "results" \| "history" \| "rules" \| "login" \| "questions" \| "qform")`). Leaving the admin screens ends the admin session. |
 | `GameController` | The **turn flow**: roll → legal moves → move → capture → question/surprise → extra roll / next player → end of game (sends `GAME_OVER`). Sends `DICE_ROLLED`, `PIECE_MOVED`, `TURN_CHANGED`. |
 | `HistorySaver` | **Concrete Observer** registered by `GameController`: on `GAME_OVER` appends the result to the history CSV (with *Try again*), passes the `GameResult` to the results screen, then **unregisters itself** (a game is saved exactly once; a left game never sends `GAME_OVER`, so it is never saved). |
+| `BotStrategy` | **Strategy pattern** – how a bot plays: `pickMove`, and for the *Move an opponent back* surprise `pickOpponent` / `pickPieceToPushBack`. Implementations `Easy`, `Medium`, `Hard` (+ `Eval`, the Hard bot's board evaluation); `BotStrategy.forLevel(player.botLevel)`. |
 | `GameUI` | Interface of what the game flow needs from the view (ask a question, show a surprise, choose an opponent…). The window implements it; the tests use a fake. |
 
 ### 4.4 Design patterns used
@@ -145,6 +146,7 @@ Files created at run time in `data/` (git-ignored): `questions.dat` (encrypted q
 | **Singleton** | `AppController.get()` – single application controller | Isra'a |
 | **Factory Method** | `BoardCreator` + 3 concrete creators → `Board` + 3 concrete boards; `Difficulty.boardCreator().create(random)` (iteration 2, replaced the static `BoardFactory`) | Samar |
 | **Strategy (interface)** | `GameUI` – same game-flow code runs with Swing dialogs or the test fake | Samar |
+| **Strategy** | `BotStrategy` – one strategy per bot level (`Easy`, `Medium`, `Hard`); `GameController.botPickMove()` and `SurpriseHandler.OpponentHandler` only call the interface | Habib |
 | **Template Method** | `SurpriseHandler` – `handle()` is the final skeleton; each of the 6 `Surprise` types overrides `applyEffect()` | Habib |
 
 **Template Method detail** (`src/Controller/SurpriseHandler.java`):
@@ -236,15 +238,27 @@ Bot names follow the same validation rules as human names and can be customised 
 | Roll → no moves | 400 ms | `afterMove()` is called directly (equivalent to clicking "OK – continue") |
 | Extra roll (6, UltraBoost, pending six) | 400 ms | Submits another `roll(null)` task to the worker |
 | Question square | — | Answers **randomly** (50 % chance); no dialog shown; outcome is logged |
-| Surprise square | — | Modal is **skipped** (outcome is logged). For the *Move opponent back* surprise: a random eligible opponent and their first eligible piece are picked automatically, bypassing the CHOOSE phase |
+| Surprise square | — | Modal is **skipped** (outcome is logged). For the *Move opponent back* surprise the bot's `BotStrategy` picks the opponent and the piece (`pickOpponent`, `pickPieceToPushBack`), bypassing the CHOOSE phase |
 
-**Bot AI levels** (`GameController.botPickMove*`):
+**Bot levels** (`Controller/BotStrategy.java`, Strategy pattern – `GameController.botPickMove()` calls `BotStrategy.forLevel(p.botLevel).pickMove(game)`):
 
-| Level | Method | Strategy |
-|---|---|---|
-| **Easy** | `botPickMoveEasy()` | Picks a **random** legal move – no strategy at all |
-| **Medium** | `botPickMoveMedium()` | Scoring: capture opponent (+500) > safe square (+300) > escape castle (+200) > furthest advance |
-| **Hard** | `botPickMoveHard()` | Scoring: reach finish (+1000) > capture (+800) > create Double Block on unsafe square (+400) > safe (+350) > home-stretch bonus (up to +100 based on distance to finish) > furthest; penalises exposed squares by running `botDanger()` (up to −600): counts how many opponent pieces can reach the target in one turn based on the game's maximum step count |
+| Level | Class | Moves | *Move an opponent back* surprise |
+|---|---|---|---|
+| **Easy** | `BotStrategy.Easy` | A **random** legal move | Random opponent, random piece |
+| **Medium** | `BotStrategy.Medium` | Fixed priorities: capture (+500) > safe square (+300) > leave the castle (+200) > route position (furthest piece) | The leading opponent (`Game.progress`), its furthest piece |
+| **Hard** | `BotStrategy.Hard` | **One-ply expectimax**: for every legal move it builds a copy of the board after the move (capture rule applied) and scores it with `Eval.score`; surprise squares add their expected value (`Eval.surpriseValue`) | Tries every eligible piece of every opponent and keeps the best resulting board (so it never pushes an opponent onto its own lone piece) |
+
+**How `Eval.score` works** (all in "steps" units; `avg` = average steps per turn of the level: 3.5 / 3.5 / 8.75):
+* Piece value: castle 0; on the board `4·avg + position` (leaving the castle is worth ~4 turns), `+avg` on the home path (safe forever), `+2·avg` in the finish; all four finished = +10 000.
+* **Risk**: for each own piece on an unsafe square, the probability that some opponent captures it before our next turn × its value is subtracted. The probability uses the **exact step distribution** of the level (Easy: 1–6; Medium: regular × (Boost − 1); Hard: regular × (UltraBoost − 1)), including the extra roll after a 6 and a castle piece that rolls a 6 and then moves from its start square. Opponents who already finished or lose their next turn are ignored; a path through a Double Block (of anyone but the attacker) is closed; a square with our own Double Block, or with two other players' pieces, cannot be captured.
+* **Opponents**: their total piece value is subtracted with weight `0.5 + 0.5/active opponents` (a capture is worth more in a 2-player game than in a 4-player game), so capturing an advanced piece is worth more than capturing a piece that just left its castle.
+* **Threat**: + 0.3 × weight × the chance that we capture an opponent piece on our next turn × its value.
+* **Blocks**: + 0.5·avg for every opponent piece within one roll behind one of our Double Blocks.
+* Surprise square: 10 % finish, 10 % castle, 30 % back 3, 30 % lose a turn (≈ avg), 10 % extra UltraBoost roll (8.75), 10 % opponent back.
+
+Measured strength (bot vs bot, seats alternating, `EngineTest` checks the first three on every run): Hard beats Easy ≈ 91 %, Medium beats Easy ≈ 87 %, Hard beats Medium ≈ 61 % (Easy, Medium and Hard boards alike); in a 4-player game (Hard, Medium, Easy, Medium) Hard wins ≈ 42 % from one seat. Ludo is mostly luck, so no bot wins every game.
+
+The setup line under a bot and its player card show the level (*"Bird · green · Hard bot"*, `Theme.botLevelName`).
 
 **Pause**: every bot step waits through `GameController.botWait()`, which keeps waiting while `Game.pausedAt != 0`, so a bot never plays behind the pause menu (it continues after *Resume*; `Game.pausedAt` is `volatile` because the bot thread reads it).
 
@@ -303,7 +317,7 @@ Example rows (written with CRLF line endings):
 
 | Test | What it covers | How |
 |---|---|---|
-| `EngineTest` (70 checks) | NFR-11: every die face and surprise outcome within ±2 pp over 10,000 rolls/draws (fixed seed), board squares per level, the Factory Method (right creator and board class per level, same seed → same board, special squares only on shared tracks), castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, bots wait while the game is paused, Observer pattern (event order, removed observer, `GAME_OVER` once and saved once, `HistorySaver` unregisters, Model has no View/Swing imports), full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
+| `EngineTest` (79 checks) | NFR-11: every die face and surprise outcome within ±2 pp over 10,000 rolls/draws (fixed seed), board squares per level, the Factory Method (right creator and board class per level, same seed → same board, special squares only on shared tracks), castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, bots wait while the game is paused, bot levels (setup carries the level, capture preferred, Hard moves the threatened piece, Hard never pushes an opponent onto its own piece, win rates Hard > Easy 75 %, Medium > Easy 65 %, Hard > Medium 50 % over 300 games each, every chosen move legal), Observer pattern (event order, removed observer, `GAME_OVER` once and saved once, `HistorySaver` unregisters, Model has no View/Swing imports), full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
 | `SetupHistoryTest` (61 checks) | Setup validation (`GameSetup`: names, duplicate animals, bots), history CSV reading, invalid rows, game IDs, appending, write failures, export, and recreating a missing file at startup (NFR-12) | `sh test/run_tests.sh` – uses a temporary folder only |
 | `GuiPlayTest` | Plays complete Easy, Medium and Hard games through the real window (buttons, background thread, in-window dialogs, answers, surprises) | Needs a display (on Linux: `xvfb-run`); run from a folder that contains `LudoElephant.jar` and a `data/` copy, because it writes to history |
 
@@ -353,7 +367,7 @@ Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**, and on **Windows 10 
 | Change colors / fonts | `View/Theme.java` |
 | Add default questions | `resources/data/questions_default.tsv` (id, level, topic, text, 4 answers, correct index 0–3). Existing installs keep their own `data/questions.dat` – delete it to reload defaults |
 | Change the history format | **Do not** – the template is fixed by the course (if the staff change it: `HistoryRepository`, `HistoryPanel`, README, SRS §3.6.1) |
-| Change bot behaviour | `GameController.botPickMoveEasy/Medium/Hard()` (move selection per level), `botDanger()` (Hard danger scoring), `GameController.land()` (question answer logic), `GameController.surprise()` (surprise handling), sleep delays throughout |
+| Change bot behaviour | `Controller/BotStrategy.java` (one class per level; Hard: weights in `Eval`), add a level = new `BotStrategy` class + a case in `forLevel` and a button in `SetupPanel`; `GameController.land()` (question answer logic), `GameController.surprise()` (surprise handling), sleep delays throughout |
 
 ---
 
