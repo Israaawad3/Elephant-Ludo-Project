@@ -287,6 +287,82 @@ public class EngineTest {
         check(clean, "observer: no class in Model imports View, Swing or AWT");
     }
 
+    /** Waits (at most 3 s) until {@code ok} is true; the game-flow thread works in the background. */
+    static boolean waitFor(java.util.function.BooleanSupplier ok) throws InterruptedException {
+        long end = System.currentTimeMillis() + 3000;
+        while (!ok.getAsBoolean() && System.currentTimeMillis() < end) Thread.sleep(10);
+        return ok.getAsBoolean();
+    }
+
+    /**
+     * State pattern (Samah): each phase of the turn accepts only its own input, through the same three
+     * methods the window calls (rollClicked, passClicked, pieceClicked).
+     */
+    static void stateChecks() throws Exception {
+        GameController[] c = new GameController[1]; Game g;
+
+        // ROLL: only Roll is accepted, and only once
+        g = easy(c); Player p0 = g.players.get(0), p1 = g.players.get(1); p0.pieces[0] = 5;
+        c[0].passClicked(); c[0].pieceClicked(p0, 0);
+        check(g.phase == Game.Phase.ROLL && !g.rolled && p0.pieces[0] == 5, "state ROLL: OK – continue and piece clicks are ignored");
+        int[] dice = {0}; g.addObserver(e -> { if (e.type == GameEvent.Type.DICE_ROLLED) dice[0]++; });
+        c[0].rollClicked();
+        check(g.phase == Game.Phase.BUSY, "state ROLL: Roll leaves the state at once (BUSY)");
+        c[0].rollClicked(); c[0].rollClicked();                                   // a quick double click
+        waitFor(() -> g0(c).phase != Game.Phase.BUSY); Thread.sleep(50);
+        check(dice[0] == 1, "state ROLL: pressing Roll three times quickly rolls only once (" + dice[0] + ")");
+
+        // NO_MOVE: only "OK – continue" is accepted, and it passes the turn
+        g = easy(c); p0 = g.players.get(0); c[0].roll(new int[]{5});              // all pieces in the castle, no 6
+        c[0].rollClicked(); Thread.sleep(50);
+        check(g.phase == Game.Phase.NO_MOVE && g.turn == 0 && g.roll == 5, "state NO_MOVE: Roll is ignored");
+        c[0].pieceClicked(p0, 0);
+        check(g.phase == Game.Phase.NO_MOVE && p0.pieces[0] == -1, "state NO_MOVE: piece clicks are ignored");
+        c[0].passClicked();
+        check(waitFor(() -> g0(c).turn == 1 && g0(c).phase == Game.Phase.ROLL), "state NO_MOVE: OK – continue passes the turn");
+
+        // MOVE: only a click on a pulsing piece of the current player is accepted
+        g = easy(c); p0 = g.players.get(0); p1 = g.players.get(1); p0.pieces[0] = 5; p1.pieces[0] = 20;
+        c[0].roll(new int[]{3});
+        c[0].rollClicked(); c[0].passClicked(); Thread.sleep(50);
+        check(g.phase == Game.Phase.MOVE && g.roll == 3 && p0.pieces[0] == 5, "state MOVE: Roll and OK – continue are ignored");
+        c[0].pieceClicked(p1, 0); Thread.sleep(50);
+        check(g.phase == Game.Phase.MOVE && p1.pieces[0] == 20, "state MOVE: a click on an opponent's piece is ignored");
+        c[0].pieceClicked(p0, 0);
+        check(waitFor(() -> g0(c).players.get(0).pieces[0] == 8), "state MOVE: a click on a pulsing piece moves it (5 → 8)");
+
+        // CHOOSE: "Move an opponent back" – only the chosen opponent's offered pieces are accepted
+        FakeUI clicks = new FakeUI() { @Override public Integer choosePieceDirectly(Player o, List<Integer> ks) { return null; } };  // the player clicks on the board
+        c[0] = opponentSurprise(clicks, 2); Game gc = c[0].game(); p0 = gc.players.get(0); p1 = gc.players.get(1);
+        p1.pieces[0] = 30; p1.pieces[1] = 40;
+        GameController cc = c[0]; cc.roll(new int[]{3, 2});
+        Thread mover = new Thread(() -> cc.move(0)); mover.setDaemon(true); mover.start();   // the game-flow thread waits for the click
+        waitFor(() -> gc.phase == Game.Phase.CHOOSE);
+        cc.pieceClicked(p0, 1); cc.pieceClicked(p1, 2); cc.rollClicked(); Thread.sleep(50);
+        check(gc.phase == Game.Phase.CHOOSE && p1.pieces[0] == 30 && p1.pieces[1] == 40, "state CHOOSE: other pieces and Roll are ignored");
+        cc.pieceClicked(p1, 1); mover.join(3000);
+        check(p1.pieces[1] == 37 && p1.pieces[0] == 30, "state CHOOSE: the clicked piece moves back half the roll (5 → 3 steps)");
+
+        // a bot never waits for "OK – continue": NoMoveState's entry action continues for it
+        List<Player> ps = new ArrayList<>(); ps.add(new Player("Bot", Animal.CAT, true)); ps.add(new Player("P1", Animal.BIRD));
+        Game gb = new Game(Difficulty.EASY, ps, new Random(3)); gb.turn = botIndex(gb);
+        for (Cell cl : gb.board.cells()) cl.special = Cell.Special.NONE;
+        GameController cb = new GameController(gb, new FakeUI(), bank, repo, r -> last = r);
+        int botTurn = gb.turn; cb.roll(new int[]{5});
+        boolean neverNoMove = gb.phase != Game.Phase.NO_MOVE;
+        check(neverNoMove && waitFor(() -> gb.turn != botTurn && gb.phase == Game.Phase.ROLL), "state NO_MOVE: a bot does not wait for OK – continue, it continues by itself");
+        cb.shutdown();
+
+        // OVER: a finished game cannot end (and be saved) twice
+        int[] results = {0};
+        g = new Game(Difficulty.EASY, new ArrayList<>(List.of(new Player("P0", Animal.CAT), new Player("P1", Animal.BIRD))), new Random());
+        GameController co = new GameController(g, new FakeUI(), bank, repo, r -> results[0]++);
+        int rows = repo.load().records.size();
+        co.finish(true); co.finish(true); co.rollClicked();
+        check(results[0] == 1 && repo.load().records.size() == rows + 1 && g.phase == Game.Phase.OVER, "state OVER: a finished game ends and is saved only once");
+    }
+    static Game g0(GameController[] c) { return c[0].game(); }
+
     static Game easy(GameController[] out) { FakeUI ui = new FakeUI(); out[0] = newGame(Difficulty.EASY, 2, ui); Game g = out[0].game(); g.turn = 0; for (Cell c : g.board.cells()) c.special = Cell.Special.NONE; return g; }
 
     public static void main(String[] a) throws Exception {
@@ -395,6 +471,7 @@ public class EngineTest {
             check(g.piecesMovableBack(p1).equals(List.of(1)), "opponent surprise: a piece right behind a Double Block is not offered");
         }
         observerChecks();
+        stateChecks();
         int before = repo.load().records.size();
         play(Difficulty.EASY, 2); play(Difficulty.MEDIUM, 3); play(Difficulty.HARD, 4);
         HistoryRepository.LoadResult after = repo.load();

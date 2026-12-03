@@ -4,7 +4,7 @@
 > the design decisions behind it, and everything that was done so far – so that anyone (or any AI assistant) can continue the work
 > without asking the original authors.
 > FOR THE AI AGENT WORKING ON THIS PROJECT, UPDATE THIS FILE AFTER EVERY CHANGE
-> Last updated: 30 November 2026 (bot levels rebuilt as `BotStrategy` – Strategy pattern; Hard bot = one-ply expectimax with exact dice probabilities) · Branch this file was written for: `main` · Repository: `Israaawad3/Elephant-Ludo-Project`
+> Last updated: 3 December 2026 (State pattern `TurnState` for the phases of a turn – approved by the TA; bots play through the states' entry actions; fixed a crash in "Move an opponent back") · previous: 30 November 2026 (bot levels rebuilt as `BotStrategy` – Strategy pattern; Hard bot = one-ply expectimax with exact dice probabilities) · Branch this file was written for: `main` · Repository: `Israaawad3/Elephant-Ludo-Project`
 
 ---
 
@@ -81,7 +81,7 @@ LudoElephant/
 │   ├── View/                   Swing screens, board drawing, dialogs, look and feel
 │   └── Controller/             Main, AppController (navigation), GameController (turn flow), GameUI
 └── test/
-    ├── EngineTest.java         79 automated checks of the rules, the Observer and Factory Method patterns, the bot levels and NFR-11 (no window)
+    ├── EngineTest.java         92 automated checks of the rules, the Observer, Factory Method and State patterns, the bot levels and NFR-11 (no window)
     ├── SetupHistoryTest.java   automated checks of setup validation and the history CSV (no window)
     ├── GuiPlayTest.java        plays full games through the real window
     └── run_tests.sh / .bat
@@ -134,6 +134,7 @@ Files created at run time in `data/` (git-ignored): `questions.dat` (encrypted q
 |---|---|
 | `Main` | Entry point. |
 | `AppController` | **Singleton**. Owns the models (question bank, history, admin), the setup state and **navigation** (`go("home" \| "setup" \| "game" \| "results" \| "history" \| "rules" \| "login" \| "questions" \| "qform")`). Leaving the admin screens ends the admin session. |
+| `TurnState` | **State pattern** – one class per phase of the turn: `RollState`, `MoveState`, `NoMoveState`, `ChooseState`, `BUSY`, `OVER`. `GameController` (Context) passes Roll / OK – continue / piece clicks to the current state; `setState(s)` copies `s.phase()` into `Game.phase` for the View and runs `s.enter()`. |
 | `GameController` | The **turn flow**: roll → legal moves → move → capture → question/surprise → extra roll / next player → end of game (sends `GAME_OVER`). Sends `DICE_ROLLED`, `PIECE_MOVED`, `TURN_CHANGED`. |
 | `HistorySaver` | **Concrete Observer** registered by `GameController`: on `GAME_OVER` appends the result to the history CSV (with *Try again*), passes the `GameResult` to the results screen, then **unregisters itself** (a game is saved exactly once; a left game never sends `GAME_OVER`, so it is never saved). |
 | `BotStrategy` | **Strategy pattern** – how a bot plays: `pickMove`, and for the *Move an opponent back* surprise `pickOpponent` / `pickPieceToPushBack`. Implementations `Easy`, `Medium`, `Hard` (+ `Eval`, the Hard bot's board evaluation); `BotStrategy.forLevel(player.botLevel)`. |
@@ -147,6 +148,7 @@ Files created at run time in `data/` (git-ignored): `questions.dat` (encrypted q
 | **Factory Method** | `BoardCreator` + 3 concrete creators → `Board` + 3 concrete boards; `Difficulty.boardCreator().create(random)` (iteration 2, replaced the static `BoardFactory`) | Samar |
 | **Strategy (interface)** | `GameUI` – same game-flow code runs with Swing dialogs or the test fake | Samar |
 | **Strategy** | `BotStrategy` – one strategy per bot level (`Easy`, `Medium`, `Hard`); `GameController.botPickMove()` and `SurpriseHandler.OpponentHandler` only call the interface | Habib |
+| **State** | `TurnState` – the phase of the turn decides what Roll, OK – continue and a piece click do; bots play from the entry actions (`enter()`) of `RollState`, `MoveState`, `NoMoveState` (pattern not taught – approved by TA Ali) | Samah |
 | **Template Method** | `SurpriseHandler` – `handle()` is the final skeleton; each of the 6 `Surprise` types overrides `applyEffect()` | Habib |
 
 **Template Method detail** (`src/Controller/SurpriseHandler.java`):
@@ -159,7 +161,8 @@ Every surprise type shares two invariant steps — showing the announcement dial
 * All Swing code runs on the **Event Dispatch Thread (EDT)**.
 * Long actions (piece animation, waiting for the player's answers) run on **one background thread** named `game-flow` (see `GameController.worker`). It never touches Swing directly: it changes the `Game` model and calls `game.notifyObservers(type)` (or `game.fire()`); the observers in the view repaint on the EDT. Observers are called synchronously on the notifying thread – `HistorySaver` therefore saves on the game thread, before the results screen opens.
 * Dialogs are called from the game thread through `SwingUtilities.invokeAndWait` (`GameDialogs.onEdt`). `Modal.open()` then pumps events with a `SecondaryLoop` until `dispose()` – the game thread stays blocked until the player answers, exactly like a modal dialog.
-* **Piece clicks during "move an opponent"**: `GameController` sets `Game.Phase.CHOOSE` and waits on a `CompletableFuture`; `pieceClicked` completes it.
+* **Piece clicks during "move an opponent"**: `SurpriseHandler.OpponentHandler` switches to `TurnState.ChooseState` (phase `CHOOSE`) and waits on its `CompletableFuture`; a click on an offered piece completes it.
+* **State pattern and threads**: the state is a `volatile` field changed by the EDT (clicks) and the game thread. Every accepted input first switches to `BUSY`, then hands the work to the game thread, so a double click can never roll or move twice.
 * Tests set `GameController.FAST = true` to remove animation delays.
 
 ---
@@ -233,10 +236,10 @@ Bot names follow the same validation rules as human names and can be customised 
 
 | Step | Delay | Behaviour |
 |---|---|---|
-| Start of turn | 600 ms | `GameController.checkInitialBot()` / `advance()` submits a roll task |
-| Roll → moves exist | 500 ms | `botPickMove()` dispatches to the right strategy for the bot's level |
-| Roll → no moves | 400 ms | `afterMove()` is called directly (equivalent to clicking "OK – continue") |
-| Extra roll (6, UltraBoost, pending six) | 400 ms | Submits another `roll(null)` task to the worker |
+| Start of turn | 600 ms | entry action of `RollState(600)` (`advance()`, `checkInitialBot()`) → `GameController.botStep` |
+| Roll → moves exist | 500 ms | entry action of `MoveState`: `botPickMove()` dispatches to the right strategy for the bot's level |
+| Roll → no moves | 400 ms | entry action of `NoMoveState`: `afterMove()` (the bot never waits for "OK – continue") |
+| Extra roll (6, UltraBoost, pending six) | 400 ms | entry action of `RollState(400)` |
 | Question square | — | Answers **randomly** (50 % chance); no dialog shown; outcome is logged |
 | Surprise square | — | Modal is **skipped** (outcome is logged). For the *Move opponent back* surprise the bot's `BotStrategy` picks the opponent and the piece (`pickOpponent`, `pickPieceToPushBack`), bypassing the CHOOSE phase |
 
@@ -317,7 +320,7 @@ Example rows (written with CRLF line endings):
 
 | Test | What it covers | How |
 |---|---|---|
-| `EngineTest` (79 checks) | NFR-11: every die face and surprise outcome within ±2 pp over 10,000 rolls/draws (fixed seed), board squares per level, the Factory Method (right creator and board class per level, same seed → same board, special squares only on shared tracks), castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, bots wait while the game is paused, bot levels (setup carries the level, capture preferred, Hard moves the threatened piece, Hard never pushes an opponent onto its own piece, win rates Hard > Easy 75 %, Medium > Easy 65 %, Hard > Medium 50 % over 300 games each, every chosen move legal), Observer pattern (event order, removed observer, `GAME_OVER` once and saved once, `HistorySaver` unregisters, Model has no View/Swing imports), full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
+| `EngineTest` (92 checks) | NFR-11: every die face and surprise outcome within ±2 pp over 10,000 rolls/draws (fixed seed), board squares per level, the Factory Method (right creator and board class per level, same seed → same board, special squares only on shared tracks), castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, bots wait while the game is paused, bot levels (setup carries the level, capture preferred, Hard moves the threatened piece, Hard never pushes an opponent onto its own piece, win rates Hard > Easy 75 %, Medium > Easy 65 %, Hard > Medium 50 % over 300 games each, every chosen move legal), Observer pattern (event order, removed observer, `GAME_OVER` once and saved once, `HistorySaver` unregisters, Model has no View/Swing imports), State pattern (`stateChecks`: each phase ignores the wrong inputs and accepts its own, Roll pressed three times rolls once, CHOOSE moves the clicked piece back, a bot never waits for OK – continue, a game ends once), full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
 | `SetupHistoryTest` (61 checks) | Setup validation (`GameSetup`: names, duplicate animals, bots), history CSV reading, invalid rows, game IDs, appending, write failures, export, and recreating a missing file at startup (NFR-12) | `sh test/run_tests.sh` – uses a temporary folder only |
 | `GuiPlayTest` | Plays complete Easy, Medium and Hard games through the real window (buttons, background thread, in-window dialogs, answers, surprises) | Needs a display (on Linux: `xvfb-run`); run from a folder that contains `LudoElephant.jar` and a `data/` copy, because it writes to history |
 
@@ -405,6 +408,9 @@ In multiplayer the wrong-person message was confusing (Bob watches Alice roll a 
 **History "no match" message (Samah – 27 November 2026)**
 When saved games exist but the difficulty / name filters hide all of them, the History screen said *"No games played yet"*. It now says **"No games match"** with a **Clear filters** button (`HistoryPanel.emptyMessage(missing, filtered)`). Checked on Windows 11 / JDK 25 together with the name filter (`sam` finds Samah and Samar – the search is "contains", case-insensitive) and name + difficulty combined.
 
+**State pattern (Samah – iteration 2, approved by the TA; finished 3 December 2026, PR #12)**
+The phase of a turn is a `TurnState` object (see §4.3, §4.4). Bots play from the states' entry actions, so the six copies of the bot code in `GameController` are gone. Two bugs were found by the new tests and fixed: `SurpriseHandler.OpponentHandler` crashed with a NullPointerException when a human had to click an opponent's piece (a `? :` unboxed the window's `null`), and `finish()` did not block input (now it switches to `OVER`).
+
 **Ideas for the bonus points**
 * Sound effects and piece animations; an "explanation" text after each question; player statistics from the history file; import / export of questions; save and resume; key derived from the admin password; localization (the course material is bilingual).
 
@@ -418,5 +424,5 @@ When saved games exist but the difficulty / name filters hide all of them, the H
 4. The game flow runs on a background thread; any new dialog must go through `GameDialogs.onEdt`.
 5. After changing source, rebuild the JAR (`build.sh`) – a stale JAR is a graded error.
 6. When unsure about a rule, the authority order is: course staff answers → project description V2 → SRS → this file.
-7. Bot-aware code: wherever `GameController` shows a dialog (`ui.askQuestion`, `ui.showSurprise`, `ui.chooseOpponent`, `ui.rollForOpponent`), check `p.isBot` first and bypass the dialog. New bot auto-play triggers go through `worker.submit(...)` to keep the call stack flat (see §5.7).
+7. Bot-aware code: wherever `GameController` shows a dialog (`ui.askQuestion`, `ui.showSurprise`, `ui.chooseOpponent`, `ui.rollForOpponent`), check `p.isBot` first and bypass the dialog. A bot plays from the entry actions of `TurnState` (`GameController.botStep` → worker thread, flat call stack, see §5.7) – do not add new `if (p.isBot) worker.submit(...)` blocks after a change of phase, use `setState(new TurnState.RollState(delay))`.
 8. Observer pattern (§4.4): to react to the game, implement `Model.GameObserver`, register with `game.addObserver(this)` and **always** `removeObserver` when done. `update()` may run on the `game-flow` thread – Swing work goes through `SwingUtilities.invokeLater`. Send a specific `GameEvent.Type` with `game.notifyObservers(type)` instead of `fire()` when the change has a name. Never import `View` in `Model`.

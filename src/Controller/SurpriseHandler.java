@@ -123,7 +123,8 @@ abstract class SurpriseHandler {
             int back = (d + 1) / 2;                                                     // half, rounded up
             List<Integer> ks = game.piecesMovableBack(opp);
             int kk = ks.get(0);
-            Integer direct = ks.size() > 1 ? (bot != null ? bot.pickPieceToPushBack(game, p, opp, ks, back) : ui.choosePieceDirectly(opp, ks)) : null;
+            // (Integer) cast: without it Java unboxes the null "click on the board" answer of the window and crashes
+            Integer direct = ks.size() > 1 ? (bot != null ? (Integer) bot.pickPieceToPushBack(game, p, opp, ks, back) : ui.choosePieceDirectly(opp, ks)) : null;
             if (direct != null) {
                 kk = direct;
             } else if (ks.size() > 1) {
