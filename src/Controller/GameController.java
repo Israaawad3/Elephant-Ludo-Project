@@ -17,7 +17,8 @@ public class GameController {
     /** Observer pattern – Concrete Observer that saves the game to the history CSV when GAME_OVER is sent */
     private final HistorySaver saver;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "game-flow"); t.setDaemon(true); return t; });
-    volatile CompletableFuture<Integer> chooser;
+    /** State pattern: the current phase of the turn (see {@link TurnState}). Written by both threads. */
+    private volatile TurnState state = new TurnState.RollState(600);
     /** forced outcomes for tests */
     public Surprise forceSurprise;
 
@@ -43,28 +44,39 @@ public class GameController {
     public Game game() { return game; }
     /** Stops the game-flow thread (when the game is left or closed). */
     public void shutdown() { worker.shutdownNow(); }
-    /** If the first player is a bot, submits the first roll to the game-flow thread. Call after the game screen is shown. */
-    public void checkInitialBot() { if (game.phase == Game.Phase.ROLL && game.current().isBot) worker.submit(() -> safe(() -> { botWait(600); roll(null); })); }
+    /** If the first player is a bot, it rolls by itself (the entry action of the Roll state). Call after the game screen is shown. */
+    public void checkInitialBot() { if (state instanceof TurnState.RollState) setState(state); }   // runs the entry action again: a bot rolls by itself
 
-    /* ---------- actions from the view (event thread) ---------- */
-    /** The player pressed Roll: the dice are rolled on the game-flow thread. */
-    public void rollClicked() { if (game.phase == Game.Phase.ROLL) { game.phase = Game.Phase.BUSY; worker.submit(() -> safe(() -> roll(null))); } }
-    /** The player confirmed that no move is possible: the turn continues on the game-flow thread. */
-    public void passClicked() { if (game.phase == Game.Phase.NO_MOVE) { game.phase = Game.Phase.BUSY; worker.submit(() -> safe(this::afterMove)); } }
+    /* ---------- State pattern: the context side ---------- */
+    /**
+     * Makes {@code s} the current state, copies its name to {@code Game.phase} for the View, and runs its entry action.
+     * @param s the new state
+     */
+    void setState(TurnState s) { state = s; game.phase = s.phase(); s.enter(this); }
+    /** @return the current state */
+    TurnState state() { return state; }
+    /** Runs {@code r} later on the game-flow thread. */
+    void runLater(Runnable r) { worker.submit(() -> safe(r)); }
+    /**
+     * A bot's next step, used by the entry actions of {@link TurnState}: input is blocked (BUSY), the view is
+     * refreshed, and after the bot's pause {@code r} runs on the game-flow thread.
+     * @param ms the bot's pause in milliseconds
+     * @param r what the bot does (roll, move or continue)
+     */
+    void botStep(long ms, Runnable r) { setState(TurnState.BUSY); game.fire(); runLater(() -> { botWait(ms); r.run(); }); }
+
+    /* ---------- actions from the view (event thread): what they do depends on the state ---------- */
+    /** The player pressed Roll: the dice are rolled on the game-flow thread (only in the Roll state). */
+    public void rollClicked() { state.roll(this); }
+    /** The player confirmed that no move is possible: the turn continues on the game-flow thread (only in the No-move state). */
+    public void passClicked() { state.pass(this); }
     /**
      * The player clicked a piece: either the opponent's piece chosen for the "move an opponent back"
      * surprise, or one of the current player's movable pieces.
      * @param owner the player who owns the clicked piece
      * @param k the index of the piece (0–3)
      */
-    public void pieceClicked(Player owner, int k) {
-        if (game.phase == Game.Phase.CHOOSE && chooser != null && owner == game.chooserPlayer && game.chooserPieces.contains(k)) {
-            CompletableFuture<Integer> c = chooser; chooser = null; game.phase = Game.Phase.BUSY; game.fire(); c.complete(k); return;
-        }
-        if (game.phase != Game.Phase.MOVE || owner != game.current() || !game.moves.containsKey(k)) return;
-        game.phase = Game.Phase.BUSY;
-        worker.submit(() -> safe(() -> move(k)));
-    }
+    public void pieceClicked(Player owner, int k) { state.pieceClicked(this, owner, k); }
     private void safe(Runnable r) { try { r.run(); } catch (Throwable t) { t.printStackTrace(); } }
 
     /* ---------- turn flow (game thread; also called directly by tests) ---------- */
@@ -89,21 +101,19 @@ public class GameController {
         Player cur = g.current();
         if (!ultra && g.roll == 6) {
             g.sixes++;
-            if (g.sixes == 3) { g.phase = Game.Phase.BUSY; g.say(cur.name + " rolled a third 6 in a row – the roll is cancelled and the turn passes."); advance(); return; }  // FR-DIC-04
+            if (g.sixes == 3) { setState(TurnState.BUSY); g.say(cur.name + " rolled a third 6 in a row – the roll is cancelled and the turn passes."); advance(); return; }  // FR-DIC-04
         }
         List<Move> mv = g.legalMoves(); g.moves = new LinkedHashMap<>(); for (Move m : mv) g.moves.put(m.piece, m);
         String rolled = cur.name + " rolled " + g.roll + (kind != null ? " and " + kind + " " + g.boost + " (steps: " + g.steps + ")" : "") + (ultra ? " – extra UltraBoost roll" : "") + ".";
         if (mv.isEmpty()) {
             boolean onBoard = false; for (int x : cur.pieces) if (x >= 0 && x < g.finish()) onBoard = true;
-            g.phase = Game.Phase.NO_MOVE;
+            setState(new TurnState.NoMoveState());
             g.say(rolled + " " + (g.roll == 6 ? "No legal move, but a 6 still gives another roll." : onBoard ? "No legal move." : "A 6 is needed to leave the castle."));
-            if (cur.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { botWait(400); afterMove(); })); }
             return;
         }
         boolean partial = mv.stream().anyMatch(m -> m.partial);
-        g.phase = Game.Phase.MOVE;
+        setState(new TurnState.MoveState());
         g.say(rolled + " " + (partial ? "A Double Block is in the way: the piece will stop in front of it." : cur.isBot ? "Bot is choosing a piece…" : "Select a pulsing piece to move it."));
-        if (cur.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { botWait(500); move(botPickMove()); })); }
     }
 
     /**
@@ -112,8 +122,8 @@ public class GameController {
      */
     public void move(int k) {
         Game g = game; Player p = g.current(); Move m = g.moves.get(k);
-        if (m == null) { g.phase = Game.Phase.MOVE; return; }
-        g.phase = Game.Phase.BUSY; g.moves = new LinkedHashMap<>();
+        if (m == null) { setState(new TurnState.MoveState()); return; }
+        setState(TurnState.BUSY); g.moves = new LinkedHashMap<>();
         if (m.enter) { p.pieces[k] = 0; g.say(p.name + " brought a piece out of the castle."); sleep(250); }
         else {
             for (int i = p.pieces[k] + 1; i <= m.target; i++) { p.pieces[k] = i; g.notifyObservers(GameEvent.Type.PIECE_MOVED); sleep(70); }
@@ -183,18 +193,15 @@ public class GameController {
         if (g.ranking.contains(p) || g.endTurn) { advance(); return; }
         if (g.extraUltra) {
             if (g.roll != null && g.roll == 6) g.pendingSixRolls++;                     // keep the roll earned by this 6 for after the UltraBoost roll
-            g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " " + p.name + " rolls again with the UltraBoost die!");
-            if (p.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { botWait(400); roll(null); })); }
+            g.rolled = false; setState(new TurnState.RollState(400)); g.say(g.message() + " " + p.name + " rolls again with the UltraBoost die!");    // a bot rolls by itself
             return;
         }
         if (g.roll != null && g.roll == 6) {
-            g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " " + p.name + " rolled a 6 – roll again!");
-            if (p.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { botWait(400); roll(null); })); }
+            g.rolled = false; setState(new TurnState.RollState(400)); g.say(g.message() + " " + p.name + " rolled a 6 – roll again!");    // a bot rolls by itself
             return;
         }
         if (g.pendingSixRolls > 0) {
-            g.pendingSixRolls--; g.phase = Game.Phase.ROLL; g.rolled = false; g.say(g.message() + " " + p.name + " still has the extra roll from the 6 – roll again!");
-            if (p.isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { botWait(400); roll(null); })); }
+            g.pendingSixRolls--; g.rolled = false; setState(new TurnState.RollState(400)); g.say(g.message() + " " + p.name + " still has the extra roll from the 6 – roll again!");
             return;
         }
         advance();
@@ -212,7 +219,7 @@ public class GameController {
         g.moves = new LinkedHashMap<>(); g.phase = Game.Phase.ROLL;
         g.notifyObservers(GameEvent.Type.TURN_CHANGED);
         g.say(g.message() + " Now it is " + g.current().name + "'s turn.");
-        if (g.current().isBot) { g.phase = Game.Phase.BUSY; g.fire(); worker.submit(() -> safe(() -> { botWait(600); roll(null); })); }
+        setState(new TurnState.RollState(600));                                      // a bot rolls by itself
     }
 
     /**
@@ -222,13 +229,13 @@ public class GameController {
      * @param real false only for a game ended without a real winner
      */
     public void finish(boolean real) {
-        Game g = game; if (g.phase == Game.Phase.OVER) return;
-        g.phase = Game.Phase.OVER; saver.real = real;
+        if (state == TurnState.OVER) return;                                         // State pattern: a game ends only once
+        Game g = game; saver.real = real; setState(TurnState.OVER);                 // every input is ignored from now on
         g.notifyObservers(GameEvent.Type.GAME_OVER);
     }
 
     /** Strategy pattern: the bot's level decides how it picks a piece (see {@link BotStrategy}). */
-    private int botPickMove() { return BotStrategy.forLevel(game.current().botLevel).pickMove(game); }
+    int botPickMove() { return BotStrategy.forLevel(game.current().botLevel).pickMove(game); }
 
     /**
      * @param ms a duration in milliseconds
