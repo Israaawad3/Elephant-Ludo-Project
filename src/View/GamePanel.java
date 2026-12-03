@@ -8,9 +8,15 @@ import javax.swing.border.*;
 import java.awt.*;
 import java.awt.geom.*;
 
-/** Game screen: the board on torn paper, and the side panel (timer, players, dice, roll, message, log, legend). */
+/**
+ * Game screen: the board on torn paper, and the side panel (timer, players, dice, roll, message, log, legend).
+ * <p>
+ * Observer pattern – Concrete Observer: the side panel registers with the {@link Game} (the Subject) and
+ * updates the player cards, dice, status message and move log when it is notified. The board itself is a
+ * separate observer ({@link BoardView}).
+ */
 public class GamePanel extends JPanel
-        implements MainFrame.Screen, MainFrame.FillHeight, MainFrame.Plain, GameListener {
+        implements MainFrame.Screen, MainFrame.FillHeight, MainFrame.Plain, GameObserver {
     private final AppController app;
     private final GameController ctl;
     private final Game game;
@@ -37,6 +43,8 @@ public class GamePanel extends JPanel
     private JPanel area;
     private java.awt.event.ComponentListener viewportWatcher;
     private JViewport watched;
+    /** true after the screen was left: late events from the game-flow thread are ignored */
+    private volatile boolean left;
 
     /**
      * Builds the game screen and starts listening to the game (Observer) and the clock.
@@ -198,7 +206,7 @@ public class GamePanel extends JPanel
         side.add(collapsible("Board legend", legend(), false));
         add(side, BorderLayout.EAST);
 
-        game.addListener(this);
+        game.addObserver(this); // Observer pattern: register with the Subject
         clock =
                 new Timer(
                         1000,
@@ -226,15 +234,22 @@ public class GamePanel extends JPanel
 
     @Override
     public void leaving() {
-        game.removeListener(this);
+        left = true;
+        game.removeObserver(this); // Observer pattern: unregister when the screen is left
         clock.stop();
-        board.stop();
+        board.stop(); // the board unregisters itself too
         if (watched != null && viewportWatcher != null)
             watched.removeComponentListener(viewportWatcher);
     }
 
+    /**
+     * Observer pattern – Concrete Observer: updates the side panel. A single step of a moving piece
+     * ({@link GameEvent.Type#PIECE_MOVED}) only changes the board, which repaints itself, so the side panel
+     * is not rebuilt for every step. Called on the game-flow thread, so the update runs on the Swing thread.
+     */
     @Override
-    public void gameChanged(Game g) {
+    public void update(GameEvent event) {
+        if (event.type == GameEvent.Type.PIECE_MOVED) return;
         SwingUtilities.invokeLater(this::refresh);
     }
 
@@ -447,6 +462,7 @@ public class GamePanel extends JPanel
     }
 
     private void refresh() {
+        if (left) return;
         Player cur = game.current();
         cards.removeAll();
         for (int i = 0; i < game.players.size(); i++) {
@@ -488,7 +504,6 @@ public class GamePanel extends JPanel
         cards.revalidate();
         revalidate();
         repaint();
-        board.repaint();
     }
 
     private void pauseMenu(boolean showRules) {

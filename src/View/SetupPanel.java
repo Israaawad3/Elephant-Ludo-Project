@@ -157,6 +157,19 @@ public class SetupPanel extends JPanel implements MainFrame.Screen {
         animals.setOpaque(false);
         // the Bot / Human toggle comes before the animal buttons so it sits on the left
         animals.add(botToggle(i));
+        if (st.bots[i]) {
+            animals.add(Box.createHorizontalStrut(2));
+            for (int lvl = 0; lvl < 3; lvl++) {
+                final int level = lvl;
+                String[] labels = {"E", "M", "H"};
+                String[] tips = {"Easy – random moves", "Medium – capture & safety aware", "Hard – strategic AI"};
+                Widgets.Ticket b = new Widgets.Ticket(labels[lvl], Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.SMALL);
+                b.setPressedState(st.botLevels[i] == level);
+                b.setToolTipText(tips[lvl]);
+                b.addActionListener(e -> { st.botLevels[i] = level; rebuild(); });
+                animals.add(b);
+            }
+        }
         animals.add(Box.createHorizontalStrut(4));
         for (Animal a : ANIMAL_BUTTONS) {
             animals.add(animalButton(i, a));
@@ -166,7 +179,8 @@ public class SetupPanel extends JPanel implements MainFrame.Screen {
         row.add(animals, BorderLayout.EAST);
         wrap.add(row);
 
-        JLabel who = Widgets.label(st.animals[i].displayName() + " · " + st.animals[i].colorName(), Theme.body(16), SOFT_TEXT);
+        JLabel who = Widgets.label(st.animals[i].displayName() + " · " + st.animals[i].colorName()
+                + (st.bots[i] ? " · " + Theme.botLevelName(st.botLevels[i]) + " bot" : ""), Theme.body(16), SOFT_TEXT);
         msgs[i] = Widgets.label("", Theme.body(16), SOFT_TEXT);
         msgs[i].setHorizontalAlignment(SwingConstants.RIGHT);   // an HTML label ("✓ OK") takes the spare width, so keep its text on the right
         JPanel line = Widgets.row(0, who, Widgets.glue(), msgs[i]);

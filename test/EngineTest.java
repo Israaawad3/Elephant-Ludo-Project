@@ -39,7 +39,7 @@ public class EngineTest {
         check(qb.check(null, Difficulty.EASY, "Q?", ok, -1).answers != null, "question check: no correct answer is rejected");
         boolean threw = false;
         try { qb.add(Difficulty.EASY, "T", "", ok, 0); } catch (IllegalArgumentException e) { threw = true; }
-        check(threw && qb.all().size() == 48, "question bank: add() refuses an invalid question");
+        check(threw && qb.all().size() == 50, "question bank: add() refuses an invalid question");
 
         while (qb.count(Difficulty.EASY) > QuestionBank.MIN_PER_LEVEL)                 // leave exactly 5 easy questions
             for (Question q : qb.all()) if (q.level == Difficulty.EASY) { qb.delete(q); break; }
@@ -59,7 +59,7 @@ public class EngineTest {
             && QuestionBank.parseLine("7\teasy\tT\tText?\tA\tB") == null, "question file: damaged lines are skipped, not fatal");
         Path broken = tmp.resolve("q-broken.dat"); Files.write(broken, new byte[]{1, 2, 3, 4, 5});
         QuestionBank fromBroken = new QuestionBank(broken);
-        check(fromBroken.all().size() == 48 && Files.exists(tmp.resolve("q-broken.dat.bad")), "question file: an unreadable file is kept as .bad and the defaults are loaded");
+        check(fromBroken.all().size() == 50 && Files.exists(tmp.resolve("q-broken.dat.bad")), "question file: an unreadable file is kept as .bad and the defaults are loaded");
     }
 
     /** A Medium game where player 0's piece 0 will land on a "Move an opponent back" surprise with the roll {3, 2}. */
@@ -82,6 +82,89 @@ public class EngineTest {
         check(last != null && last.real && last.ranked.size() == n && last.saveError == null,
             d.label + " full game, " + n + " players: rolls=" + rolls + " questions=" + ui.questions + " surprises=" + ui.surprises + " winner=" + (last == null ? "-" : last.ranked.get(0).name));
     }
+    /** Factory Method (Samar): each level has its own creator, which creates its own board class. */
+    static void factoryMethodChecks() {
+        BoardCreator ec = Difficulty.EASY.boardCreator(), mc = Difficulty.MEDIUM.boardCreator(), hc = Difficulty.HARD.boardCreator();
+        check(ec instanceof EasyBoardCreator && mc instanceof MediumBoardCreator && hc instanceof HardBoardCreator,
+            "factory method: each level returns its own concrete creator");
+        Board eb = ec.create(new Random(3)), mb = mc.create(new Random(3)), hb = hc.create(new Random(3));
+        check(eb instanceof EasyBoard && mb instanceof MediumBoard && hb instanceof HardBoard,
+            "factory method: each creator builds its own concrete board");
+        check(eb.difficulty == Difficulty.EASY && mb.difficulty == Difficulty.MEDIUM && hb.difficulty == Difficulty.HARD,
+            "factory method: each board belongs to the right level");
+        check(eb.routeLength() == 57 && mb.routeLength() == 116 && hb.routeLength() == 188,
+            "factory method: route lengths 57 / 116 / 188 (outer tracks of each board)");
+        check(Difficulty.MEDIUM.boardCreator() != mc, "factory method: a new creator for every request (no shared state between games)");
+        Board a = mc.create(new Random(42)), b = mc.create(new Random(42));
+        boolean same = true;
+        for (Cell c : a.cells()) {
+            Cell o = b.cell(Board.key(c.row, c.col));
+            if (o == null || o.special != c.special || o.questionLevel != c.questionLevel) same = false;
+        }
+        check(same, "factory method: the same random seed gives the same board");
+        for (Difficulty d : Difficulty.values()) {
+            Board bd = d.boardCreator().create(new Random(7));
+            boolean onShared = true;
+            for (Cell c : bd.cells()) {
+                if (c.special != Cell.Special.NONE && (c.kind != Cell.Kind.TRACK || c.startOwner != null || c.arrowOwner != null)) onShared = false;
+            }
+            check(onShared, "factory method: " + d.label + " special squares only on shared-track squares");
+        }
+    }
+    /**
+     * NFR-11 (Samar): over 10,000 rolls every die face and every surprise outcome must be within
+     * ±2 percentage points of its defined probability. The dice are rolled through the real
+     * GameController.roll() of a Medium game (regular + Boost) and with the extra UltraBoost roll;
+     * the surprises are drawn with Surprise.draw(), which the game uses. A fixed seed keeps the test repeatable.
+     */
+    static void nfr11Checks() {
+        final int N = 10_000;
+        List<Player> ps = new ArrayList<>();
+        ps.add(new Player("P0", Animal.CAT));
+        ps.add(new Player("P1", Animal.BIRD));
+        Game g = new Game(Difficulty.MEDIUM, ps, new Random(2026));
+        GameController c = new GameController(g, new FakeUI(), bank, repo, r -> last = r);
+        int[] regular = new int[7], boost = new int[4], ultra = new int[7];
+        for (int i = 0; i < N; i++) {
+            g.sixes = 0;                                   // so a third 6 never ends the test turn
+            c.roll(null);
+            regular[g.roll]++;
+            boost[g.boost]++;
+        }
+        for (int i = 0; i < N; i++) {
+            g.sixes = 0;
+            g.extraUltra = true;                           // the extra UltraBoost roll from a surprise
+            c.roll(null);
+            ultra[g.boost]++;
+        }
+        check(within(regular, 1, 6, N, 100.0 / 6), "NFR-11: regular die 1–6, each face 16.7 % ± 2 pp over 10,000 rolls " + pct(regular, 1, 6, N));
+        check(within(boost, 1, 3, N, 100.0 / 3), "NFR-11: Boost die 1–3, each face 33.3 % ± 2 pp over 10,000 rolls " + pct(boost, 1, 3, N));
+        check(within(ultra, 1, 6, N, 100.0 / 6), "NFR-11: UltraBoost die 1–6, each face 16.7 % ± 2 pp over 10,000 rolls " + pct(ultra, 1, 6, N));
+
+        int sum = 0;
+        for (Surprise s : Surprise.values()) sum += s.percent;
+        check(sum == 100, "NFR-11: surprise probabilities add up to 100 %");
+        Random rnd = new Random(2026);
+        Map<Surprise, Integer> count = new EnumMap<>(Surprise.class);
+        for (int i = 0; i < N; i++) count.merge(Surprise.draw(rnd), 1, Integer::sum);
+        boolean ok = true;
+        StringBuilder sb = new StringBuilder();
+        for (Surprise s : Surprise.values()) {
+            double p = 100.0 * count.getOrDefault(s, 0) / N;
+            if (Math.abs(p - s.percent) > 2) ok = false;
+            sb.append(String.format(Locale.ROOT, " %s %.1f", s.name(), p));
+        }
+        check(ok, "NFR-11: each surprise outcome within ± 2 pp of 10/10/10/30/30/10 % over 10,000 draws (" + sb.toString().trim() + ")");
+    }
+    static boolean within(int[] counts, int lo, int hi, int n, double expected) {
+        for (int v = lo; v <= hi; v++) if (Math.abs(100.0 * counts[v] / n - expected) > 2) return false;
+        return true;
+    }
+    static String pct(int[] counts, int lo, int hi, int n) {
+        StringBuilder sb = new StringBuilder("(");
+        for (int v = lo; v <= hi; v++) sb.append(v > lo ? " " : "").append(String.format(Locale.ROOT, "%d:%.1f", v, 100.0 * counts[v] / n));
+        return sb.append(")").toString();
+    }
     /** A bot must not play while the pause menu is open, and must go on after Resume. */
     static void botPauseChecks() throws Exception {
         List<Player> ps = new ArrayList<>();
@@ -102,6 +185,55 @@ public class EngineTest {
         check(botPlayed(g), "bot: plays again after Resume");
         c.shutdown();
     }
+
+    /** Bot levels (Strategy pattern): the setup carries the level, each level picks differently, and stronger levels win more. */
+    static void botStrategyChecks() {
+        GameSetup st = new GameSetup(); st.count = 2; st.names[0] = "Ann"; st.names[1] = "Robo"; st.bots[1] = true; st.botLevels[1] = 2; st.botLevels[0] = 2;
+        List<Player> made = st.players();
+        check(made.get(1).isBot && made.get(1).botLevel == 2 && made.get(0).botLevel == 0, "bot level: the setup gives the chosen level to the bot (a human has none)");
+        check(BotStrategy.forLevel(0) instanceof BotStrategy.Easy && BotStrategy.forLevel(1) instanceof BotStrategy.Medium && BotStrategy.forLevel(2) instanceof BotStrategy.Hard,
+            "bot level: each level has its own strategy");
+
+        GameController[] c = new GameController[1]; Game g; Player p0, p1;
+        g = easy(c); p0 = g.players.get(0); p1 = g.players.get(1);
+        int idx = g.board.route(p1.animal).indexOf(g.board.route(p0.animal).get(10));
+        p0.pieces[0] = 7; p0.pieces[1] = 30; p1.pieces[0] = idx; c[0].roll(new int[]{3});
+        check(BotStrategy.HARD.pickMove(g) == 0 && BotStrategy.MEDIUM.pickMove(g) == 0, "hard/medium bot: takes a capture instead of a plain move");
+
+        g = easy(c); p0 = g.players.get(0); p1 = g.players.get(1);
+        p0.pieces[0] = 40; p0.pieces[1] = 10; p1.pieces[0] = idx - 2; c[0].roll(new int[]{5});
+        check(idx >= 3 && BotStrategy.MEDIUM.pickMove(g) == 0 && BotStrategy.HARD.pickMove(g) == 1,
+            "hard bot: moves the piece an opponent is right behind (medium just moves the furthest piece)");
+
+        g = easy(c); p0 = g.players.get(0); p1 = g.players.get(1);
+        p0.pieces[0] = 10; p1.pieces[0] = idx + 2; p1.pieces[1] = idx - 10;
+        List<Integer> ks = g.piecesMovableBack(p1);
+        check(ks.equals(List.of(0, 1)) && BotStrategy.MEDIUM.pickPieceToPushBack(g, p0, p1, ks, 2) == 0 && BotStrategy.HARD.pickPieceToPushBack(g, p0, p1, ks, 2) == 1,
+            "hard bot: never pushes an opponent back onto its own lone piece (medium pushes the furthest)");
+
+        HistoryRepository botRepo = new HistoryRepository(tmp.resolve("bot-games.csv"));   // keep the shared history copy unchanged
+        int[][] matches = {{2, 0}, {1, 0}, {2, 1}}; double[] min = {0.75, 0.65, 0.5}; int games = 300; boolean legal = true;
+        for (int mi = 0; mi < matches.length; mi++) {
+            int strong = 0;
+            for (int gi = 0; gi < games; gi++) {
+                List<Player> ps = new ArrayList<>();
+                ps.add(new Player("A", Animal.CAT, false, matches[mi][gi % 2])); ps.add(new Player("B", Animal.BIRD, false, matches[mi][1 - gi % 2]));
+                g = new Game(Difficulty.EASY, ps, new Random()); GameController gc = new GameController(g, new FakeUI(), bank, botRepo, r -> {});
+                int steps = 0;
+                while (g.phase != Game.Phase.OVER && steps++ < 200000) {
+                    if (g.phase == Game.Phase.ROLL) gc.roll(null);
+                    else if (g.phase == Game.Phase.NO_MOVE) gc.afterMove();
+                    else { int k = BotStrategy.forLevel(g.current().botLevel).pickMove(g); legal &= g.moves.containsKey(k); gc.move(k); }
+                }
+                if (g.finalRanking().get(0).botLevel == matches[mi][0]) strong++;
+                gc.shutdown();
+            }
+            String[] nm = {"Easy", "Medium", "Hard"};
+            check(strong > min[mi] * games, String.format(Locale.ROOT, "bot strength: %s beats %s in %d of %d games (more than %.0f%%)",
+                nm[matches[mi][0]], nm[matches[mi][1]], strong, games, 100 * min[mi]));
+        }
+        check(legal, "bot strategies: every chosen piece has a legal move");
+    }
     /** @return the index of the bot (players are sorted by castle, so it is not always 0) */
     static int botIndex(Game g) {
         for (int i = 0; i < g.players.size(); i++) if (g.players.get(i).isBot) return i;
@@ -115,6 +247,46 @@ public class EngineTest {
         return false;
     }
 
+    /** Observer pattern: the Subject (Game) notifies its observers, observers can unregister, GAME_OVER saves the game once. */
+    static void observerChecks() throws Exception {
+        // 1. a normal move sends the expected events in order
+        GameController[] c = new GameController[1]; Game g = easy(c);
+        List<GameEvent.Type> seen = new ArrayList<>(); GameObserver rec = e -> seen.add(e.type);
+        g.addObserver(rec); g.current().pieces[0] = 5;
+        c[0].roll(new int[]{3}); c[0].move(0);                                          // 3 steps, no 6 → the turn passes
+        int dice = seen.indexOf(GameEvent.Type.DICE_ROLLED), firstStep = seen.indexOf(GameEvent.Type.PIECE_MOVED);
+        check(dice >= 0 && firstStep > dice && Collections.frequency(seen, GameEvent.Type.PIECE_MOVED) == 3
+            && seen.contains(GameEvent.Type.MESSAGE) && seen.indexOf(GameEvent.Type.TURN_CHANGED) > firstStep,
+            "observer: roll + move send DICE_ROLLED, 3× PIECE_MOVED, MESSAGE and TURN_CHANGED in order " + seen);
+
+        // 2. an observer that was removed is not notified any more
+        g.removeObserver(rec); seen.clear(); c[0].roll(new int[]{3});
+        check(seen.isEmpty(), "observer: a removed observer receives no more events");
+
+        // 3. the end of the game: GAME_OVER is sent once, and the history saver appends exactly one row
+        g = easy(c); Player p0 = g.players.get(0);
+        int[] over = {0}; GameObserver counter = e -> { if (e.type == GameEvent.Type.GAME_OVER) over[0]++; };
+        g.addObserver(counter);
+        int observersBefore = g.observerCount();                                         // history saver + counter
+        int rows = repo.load().records.size(); last = null;
+        p0.pieces[0] = g.finish() - 2; p0.pieces[1] = p0.pieces[2] = p0.pieces[3] = g.finish();
+        c[0].roll(new int[]{2}); c[0].move(0);                                           // last piece in → 2-player game over
+        c[0].finish(true);                                                                // a second call must do nothing
+        check(g.phase == Game.Phase.OVER && over[0] == 1 && last != null && last.ranked.get(0) == p0
+            && repo.load().records.size() == rows + 1, "observer: GAME_OVER is sent once and the game is saved to the history once");
+
+        // 4. the history saver unregisters itself after saving (observers must unregister)
+        check(observersBefore == 2 && g.observerCount() == 1, "observer: the history saver unregisters itself after GAME_OVER");
+
+        // 5. loose coupling: the Model (Subject) does not depend on the View or on Swing
+        boolean clean = true;
+        try (DirectoryStream<Path> ds = Files.newDirectoryStream(Paths.get("src/Model"), "*.java")) {
+            for (Path f : ds) { String s = new String(Files.readAllBytes(f), "UTF-8");
+                if (s.contains("import View") || s.contains("import javax.swing") || s.contains("import java.awt")) { clean = false; System.out.println("  View/Swing import in " + f); } }
+        }
+        check(clean, "observer: no class in Model imports View, Swing or AWT");
+    }
+
     static Game easy(GameController[] out) { FakeUI ui = new FakeUI(); out[0] = newGame(Difficulty.EASY, 2, ui); Game g = out[0].game(); g.turn = 0; for (Cell c : g.board.cells()) c.special = Cell.Special.NONE; return g; }
 
     public static void main(String[] a) throws Exception {
@@ -123,21 +295,24 @@ public class EngineTest {
         bank = new QuestionBank(tmp.resolve("questions.dat"));
         Files.copy(Paths.get("data/History-DataBase_Tempalte - Game.csv"), tmp.resolve("h.csv"));
         repo = new HistoryRepository(tmp.resolve("h.csv"));
-        check(bank.all().size() == 48, "default question bank loaded (" + bank.all().size() + ")");
+        check(bank.all().size() == 50, "default question bank loaded (" + bank.all().size() + ")");
         check(!new String(Files.readAllBytes(tmp.resolve("questions.dat"))).contains("Scrum"), "question bank file is encrypted");
         questionBankChecks();
         botPauseChecks();
+        botStrategyChecks();
         HistoryRepository.LoadResult lr = repo.load();
         check(lr.records.size() == 1 && lr.records.get(0).places[0].equals("Mor"), "template CSV row is read");
 
         // board geometry per level
         for (Difficulty d : Difficulty.values()) {
-            Board b = BoardFactory.create(d, new Random());
+            Board b = d.boardCreator().create(new Random());
             int q = (int) b.count(Cell.Special.QUESTION);
             check(b.size == d.gridSize && b.count(Cell.Special.SAFE) == d.safeSquares && q == 3 * d.questionsPerLevel
                 && b.count(Cell.Special.SURPRISE) == d.surpriseSquares && b.arrowCount() == (d == Difficulty.EASY ? 4 : d == Difficulty.MEDIUM ? 8 : 12),
                 d.label + " board: " + d.gridSize + "x" + d.gridSize + ", route length " + b.routeLength());
         }
+        factoryMethodChecks();
+        nfr11Checks();
         GameController[] c = new GameController[1]; Game g;
         g = easy(c); c[0].roll(new int[]{5}); check(g.phase == Game.Phase.NO_MOVE, "no entry without a 6");
         g = easy(c); c[0].roll(new int[]{6}); check(g.moves.size() == 4, "a 6 lets castle pieces enter");
@@ -219,6 +394,7 @@ public class EngineTest {
             p0.pieces[1] = k0; p0.pieces[2] = k0;                                    // p0's Double Block right behind p1's first piece
             check(g.piecesMovableBack(p1).equals(List.of(1)), "opponent surprise: a piece right behind a Double Block is not offered");
         }
+        observerChecks();
         int before = repo.load().records.size();
         play(Difficulty.EASY, 2); play(Difficulty.MEDIUM, 3); play(Difficulty.HARD, 4);
         HistoryRepository.LoadResult after = repo.load();

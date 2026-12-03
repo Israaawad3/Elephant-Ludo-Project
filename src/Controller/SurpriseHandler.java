@@ -105,7 +105,7 @@ abstract class SurpriseHandler {
 
     /**
      * Move-an-opponent-back handler (FR-SUR-03, FR-SUR-04).
-     * Bots pick a random opponent and piece; humans use the UI dialogs.
+     * Bots choose the opponent and the piece with their {@link BotStrategy}; humans use the UI dialogs.
      */
     private static class OpponentHandler extends SurpriseHandler {
         private final GameController ctrl;
@@ -117,12 +117,13 @@ abstract class SurpriseHandler {
                 game.say(game.message() + " No opponent has a piece that can move back, so the outcome is cancelled.");
                 return;
             }
-            Player opp = p.isBot ? opps.get(game.random.nextInt(opps.size())) : ui.chooseOpponent(opps);
+            BotStrategy bot = p.isBot ? BotStrategy.forLevel(p.botLevel) : null;
+            Player opp = bot != null ? bot.pickOpponent(game, p, opps) : ui.chooseOpponent(opps);
             int d = p.isBot ? (1 + game.random.nextInt(6)) : ui.rollForOpponent(opp);
             int back = (d + 1) / 2;                                                     // half, rounded up
             List<Integer> ks = game.piecesMovableBack(opp);
             int kk = ks.get(0);
-            Integer direct = ks.size() > 1 ? (p.isBot ? ks.get(0) : ui.choosePieceDirectly(opp, ks)) : null;
+            Integer direct = ks.size() > 1 ? (bot != null ? bot.pickPieceToPushBack(game, p, opp, ks, back) : ui.choosePieceDirectly(opp, ks)) : null;
             if (direct != null) {
                 kk = direct;
             } else if (ks.size() > 1) {

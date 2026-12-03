@@ -28,6 +28,8 @@ public class GameSetup {
     public final Animal[] animals = {Animal.CAT, Animal.BIRD, Animal.RABBIT, Animal.FROG};
     /** Whether each player slot is computer-controlled (bot). At least one must be false. */
     public final boolean[] bots = new boolean[MAX_PLAYERS];
+    /** AI difficulty for each bot slot: 0 = Easy, 1 = Medium (default), 2 = Hard. Unused for human slots. */
+    public final int[] botLevels = {1, 1, 1, 1};
 
     /**
      * Checks the name of one player. A duplicate is reported on the later of the two players.
@@ -92,7 +94,7 @@ public class GameSetup {
     public List<Player> players() {
         if (!valid()) throw new IllegalStateException("The game setup is not valid.");
         List<Player> players = new ArrayList<>();
-        for (int i = 0; i < count; i++) players.add(new Player(names[i].trim(), animals[i], bots[i]));
+        for (int i = 0; i < count; i++) players.add(new Player(names[i].trim(), animals[i], bots[i], bots[i] ? botLevels[i] : 0));
         return players;
     }
 
