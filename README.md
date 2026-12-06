@@ -55,7 +55,7 @@ LudoElephant/
 
 * **Model** – `Game` (state, legal moves, captures, Double Blocks), `Board` (abstract) + `EasyBoard` / `MediumBoard` / `HardBoard` (15×15, 17×17, 19×19), built by `BoardCreator` + `EasyBoardCreator` / `MediumBoardCreator` / `HardBoardCreator` (routes and random special squares), `Player`, `Move`, `Difficulty`, `Animal`, `Surprise`, `Question` + `QuestionBank`, `HistoryRecord` + `HistoryRepository`, `AdminAccount`.
 * **View** – `MainFrame` and one panel per screen (`HomePanel`, `SetupPanel`, `GamePanel`, `ResultsPanel`, `HistoryPanel`, `RulesPanel`, `LoginPanel`, `QuestionsPanel`, `QuestionFormPanel`), `BoardView`, `PlayerCard`, `DieView`, `GameDialogs`, `Theme`, `Widgets`, `Icons`, `Modal` (in-window cards), `Doodles` (background drawings).
-* **Controller** – `Main` (entry point), `AppController` (navigation, setup, admin session), `GameController` (rolling, moving, questions, surprises, extra turns, end of game), `BotStrategy` (how Easy / Medium / Hard bots choose their moves), `GameUI` (what the game flow asks from the view).
+* **Controller** – `Main` (entry point), `AppController` (navigation, setup, admin session), `GameController` (rolling, moving, questions, surprises, extra turns, end of game), `TurnState` (the phases of a turn – State pattern), `BotStrategy` (how Easy / Medium / Hard bots choose their moves), `GameUI` (what the game flow asks from the view).
 
 ### Design patterns
 * **Observer** – `Game` is the Subject (`addObserver` / `removeObserver` / `notifyObservers`); it sends a typed `GameEvent` (dice rolled, piece moved, message, turn changed, game over) to every `GameObserver`. Three concrete observers react: `BoardView` repaints the board, `GamePanel` updates the dice, player cards, message and move log, and `HistorySaver` appends the finished game to the history CSV. The Model never imports the View.
@@ -64,6 +64,7 @@ LudoElephant/
 * **Strategy (interface)** – `GameController` talks to the view only through `GameUI`, so the same game flow runs with the Swing dialogs or with the automated test player.
 * **Strategy** – `BotStrategy` decides how a bot plays; `Easy`, `Medium` and `Hard` are interchangeable strategies chosen by the bot's level (`BotStrategy.forLevel`). The game flow only calls the interface.
 * **Template Method** – `SurpriseHandler.handle()` defines the fixed skeleton for every surprise square (announce → log → apply); the six concrete inner classes (`FinishHandler`, `CastleHandler`, `Back3Handler`, `LoseHandler`, `UltraHandler`, `OpponentHandler`) each override `applyEffect()` with their specific board effect.
+* **State** – `TurnState`: each phase of a turn is its own class (`RollState`, `MoveState`, `NoMoveState`, `ChooseState`, `BUSY`, `OVER`). `GameController` is the Context: Roll, OK – continue and piece clicks are passed to the current state, which accepts only its own inputs (so a double click cannot roll or move twice), and bots play from the states' entry actions.
 
 ## Interface notes
 * Questions, surprises and confirmations open as **cards inside the window** (the game is dimmed behind them), so they are always centered and never hidden behind other windows.
@@ -79,7 +80,7 @@ steps = regular × (N − 1) for Boost (1–3) and UltraBoost (1–6), questions
 the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and end of game when all players but one have finished.
 
 ## Tests
-`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 140 automated checks — 79 engine/rules tests (`EngineTest`, including the Observer, Factory Method, bot-level and NFR-11 10,000-roll probability checks) and 61 setup and history tests (`SetupHistoryTest`) — all written to a temporary copy of the history file. `GuiPlayTest` plays full games through the real window.
+`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 153 automated checks — 92 engine/rules tests (`EngineTest`, including the Observer, Factory Method, State, bot-level and NFR-11 10,000-roll probability checks) and 61 setup and history tests (`SetupHistoryTest`) — all written to a temporary copy of the history file. `GuiPlayTest` plays full games through the real window.
 
 ## Notes
 * Built and tested with OpenJDK 17 (`javac --release 17`); runs on Java 17 and later.
