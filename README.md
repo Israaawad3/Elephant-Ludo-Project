@@ -109,6 +109,7 @@ the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and en
 * **Bonus – import / export questions:** the administrator can export the whole bank to a CSV file that opens in Excel, and import questions from such a file. Every row is checked with the rules of the question form; skipped rows are listed with the reason.
 * **Bonus – sound effects and animations:** sounds for dice, moves, captures, finished pieces, right and wrong answers, surprises and the end of the game (made in code, no audio files), a sound on / off button in the top-right corner of every screen, tumbling dice, and a flash on the board where a piece is captured or finishes. Every button in the program also plays a soft click (muted with the other sounds).
 * **Bonus – timers:** optional turn timer (15/30/60 s – the game plays for a human who does not act in time) and question timer (30/60 s – no answer in time counts as wrong), chosen on the setup screen; off by default.
+* **Rules screen:** rewritten to explain the whole game flow – setup, the boards, a turn step by step, moving, captures and blocks, questions, surprises, timers, bots and the end of the game (also opens from ? during a game).
 * **JUnit 4 tests** in `test/` with the suite `AllUnitTests`; the designed white-box and black-box tests are in `iteration3_tests_Elephant`.
 
 ## Team (Group Elephant)
