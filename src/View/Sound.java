@@ -7,14 +7,14 @@ import javax.sound.sampled.*;
 
 /**
  * Short sound effects, synthesized in code (no audio files): dice, a step, a capture, a finished piece, a right or
- * wrong answer, a surprise and the end of the game. They play on one background thread, so the game never waits
+ * wrong answer, a surprise, the end of the game and a soft click for every button. They play on one background thread, so the game never waits
  * for a sound. A computer without audio simply stays silent. Mute is remembered between runs.
  */
 public final class Sound {
     private Sound() {}
 
     /** The sound effects of the game. */
-    public enum Effect { DICE, STEP, CAPTURE, FINISH, RIGHT, WRONG, SURPRISE, FANFARE }
+    public enum Effect { DICE, STEP, CAPTURE, FINISH, RIGHT, WRONG, SURPRISE, FANFARE, CLICK }
 
     private static final float RATE = 22050f;
     private static final AudioFormat FORMAT = new AudioFormat(RATE, 16, 1, true, false);
@@ -38,10 +38,53 @@ public final class Sound {
     /** Plays an effect unless muted. Never blocks: if several sounds are waiting, a step tick is dropped. */
     public static void play(Effect e) {
         if (muted || broken) return;
-        if (e == Effect.STEP && !QUEUE.isEmpty()) return;                  // do not let steps pile up behind other sounds
+        if ((e == Effect.STEP || e == Effect.CLICK) && !QUEUE.isEmpty()) return;   // do not let steps or clicks pile up behind other sounds
         start();
         QUEUE.offer(clip(e));
     }
+
+    /**
+     * Whether a click on this component should play the button click: an enabled button, toggle, check box,
+     * radio button or drop-down list (and anything inside one, such as the arrow of a drop-down list).
+     *
+     * @param c the component under the mouse (may be null)
+     * @return true for a clickable control
+     */
+    public static boolean isClickTarget(java.awt.Component c) {
+        for (java.awt.Component x = c; x != null; x = x.getParent()) {
+            if (x instanceof javax.swing.AbstractButton || x instanceof javax.swing.JComboBox) return x.isEnabled() && isEnabledChain(x);
+            if (x instanceof java.awt.Window) return false;
+        }
+        return false;
+    }
+    private static boolean isEnabledChain(java.awt.Component c) {
+        for (java.awt.Component x = c; x != null && !(x instanceof java.awt.Window); x = x.getParent()) if (!x.isEnabled()) return false;
+        return true;
+    }
+
+    /**
+     * Plays the button click for every button in the program, with one listener for the whole application
+     * (mouse presses on buttons and drop-down lists, and Space / Enter on a focused button). Installed once by
+     * {@link MainFrame}; muted together with the other effects.
+     */
+    public static synchronized void installButtonClicks() {
+        if (clicksInstalled) return;
+        clicksInstalled = true;
+        try {
+            java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(ev -> {
+                if (ev.getID() == java.awt.event.MouseEvent.MOUSE_PRESSED) {
+                    java.awt.event.MouseEvent me = (java.awt.event.MouseEvent) ev;
+                    if (javax.swing.SwingUtilities.isLeftMouseButton(me) && isClickTarget(me.getComponent())) play(Effect.CLICK);
+                } else if (ev.getID() == java.awt.event.KeyEvent.KEY_PRESSED) {
+                    java.awt.event.KeyEvent ke = (java.awt.event.KeyEvent) ev;
+                    int k = ke.getKeyCode();
+                    if ((k == java.awt.event.KeyEvent.VK_SPACE || k == java.awt.event.KeyEvent.VK_ENTER) && !ke.isConsumed()
+                            && ke.getComponent() instanceof javax.swing.AbstractButton && isClickTarget(ke.getComponent())) play(Effect.CLICK);
+                }
+            }, java.awt.AWTEvent.MOUSE_EVENT_MASK | java.awt.AWTEvent.KEY_EVENT_MASK);
+        } catch (SecurityException | java.awt.HeadlessException ignored) { }
+    }
+    private static boolean clicksInstalled;
 
     private static synchronized void start() {
         if (player != null) return;
@@ -79,6 +122,7 @@ public final class Sound {
                 return out;
             }
             case STEP: return tone(1150, 18, 0.12, 'q');
+            case CLICK: { double[] out = tone(1800, 14, 0.10, 's'); add(out, noise(6, 0.10, new java.util.Random(3)), 0); return out; }
             case CAPTURE: return sweep(620, 170, 230, 0.32);
             case FINISH: return seq(new double[]{523, 659, 784, 1047}, 85, 0.28, 's');
             case RIGHT: return seq(new double[]{660, 880}, 120, 0.30, 's');

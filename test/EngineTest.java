@@ -149,6 +149,20 @@ public class EngineTest {
     }
 
     /** The events used by the sound effects and animations (iteration 3 bonus): capture, finish, answers, surprise. */
+    /** Bonus (iteration 3): every enabled button plays the click; disabled buttons and other components do not. */
+    static void clickChecks() {
+        javax.swing.JButton b = new javax.swing.JButton("OK");
+        check(View.Sound.isClickTarget(b), "click: an enabled button plays the click");
+        javax.swing.JLabel inner = new javax.swing.JLabel("x"); b.add(inner);
+        check(View.Sound.isClickTarget(inner), "click: a press on a label inside a button plays the click");
+        check(View.Sound.isClickTarget(new javax.swing.JToggleButton()) && View.Sound.isClickTarget(new javax.swing.JComboBox<String>()), "click: toggles and drop-down lists play the click");
+        b.setEnabled(false);
+        check(!View.Sound.isClickTarget(b), "click: a disabled button is silent");
+        javax.swing.JPanel off = new javax.swing.JPanel(); javax.swing.JButton in = new javax.swing.JButton(); off.add(in); off.setEnabled(false);
+        check(!View.Sound.isClickTarget(in), "click: a button in a disabled panel is silent");
+        check(!View.Sound.isClickTarget(new javax.swing.JLabel("text")) && !View.Sound.isClickTarget(null), "click: labels and empty space are silent");
+    }
+
     static void effectEventChecks() throws Exception {
         GameController[] c = new GameController[1];
         Game g = easy(c); Player p0 = g.players.get(0), p1 = g.players.get(1);
@@ -538,6 +552,7 @@ public class EngineTest {
         explanationChecks();
         csvChecks();
         effectEventChecks();
+        clickChecks();
         timerChecks();
         botPauseChecks();
         botStrategyChecks();

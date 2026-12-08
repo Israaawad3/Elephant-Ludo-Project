@@ -49,8 +49,8 @@ public class QuestionsPanel extends JPanel implements MainFrame.Screen, MainFram
             int r = table.rowAtPoint(e.getPoint()), c = table.columnAtPoint(e.getPoint()); if (r < 0) return;
             Question q = shown.get(table.convertRowIndexToModel(r));
             if (c == 5) { Rectangle cell = table.getCellRect(r, c, false); int x = e.getX() - cell.x;
-                if (x >= ActionsRenderer.EDIT_X && x <= ActionsRenderer.EDIT_X + ActionsRenderer.EDIT_W) app.editQuestion(q.id);
-                else if (x >= ActionsRenderer.DEL_X && x <= ActionsRenderer.DEL_X + ActionsRenderer.DEL_W) delete(q); }
+                if (x >= ActionsRenderer.EDIT_X && x <= ActionsRenderer.EDIT_X + ActionsRenderer.EDIT_W) { Sound.play(Sound.Effect.CLICK); app.editQuestion(q.id); }
+                else if (x >= ActionsRenderer.DEL_X && x <= ActionsRenderer.DEL_X + ActionsRenderer.DEL_W) { Sound.play(Sound.Effect.CLICK); delete(q); } }
             else if (e.getClickCount() == 2) app.editQuestion(q.id);
         } });
         table.addMouseMotionListener(new MouseMotionAdapter() { public void mouseMoved(MouseEvent e) {
