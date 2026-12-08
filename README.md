@@ -82,7 +82,7 @@ steps = regular × (N − 1) for Boost (1–3) and UltraBoost (1–6), questions
 the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and end of game when all players but one have finished.
 
 ## Tests
-`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 159 automated checks — 98 engine/rules tests (`EngineTest`, including the Observer, Factory Method, State, bot-level, question-database, explanation and NFR-11 10,000-roll probability checks) and 61 setup and history tests (`SetupHistoryTest`) — all written to a temporary copy of the history file, followed by the **JUnit 4** suite `AllUnitTests` (19 tests so far: `GameTest` and the designed white-box / black-box cases in `DesignedCasesTest`). In Eclipse: add JUnit 4 to the build path and run `test/AllUnitTests.java` as a JUnit test. `GuiPlayTest` plays full games through the real window.
+`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 166 automated checks — 105 engine/rules tests (`EngineTest`, including the Observer, Factory Method, State, bot-level, question-database, explanation, CSV import/export and NFR-11 10,000-roll probability checks) and 61 setup and history tests (`SetupHistoryTest`) — all written to a temporary copy of the history file, followed by the **JUnit 4** suite `AllUnitTests` (19 tests so far: `GameTest` and the designed white-box / black-box cases in `DesignedCasesTest`). In Eclipse: add JUnit 4 to the build path and run `test/AllUnitTests.java` as a JUnit test. `GuiPlayTest` plays full games through the real window.
 
 ## Notes
 * Built and tested with OpenJDK 17 (`javac --release 17`); runs on Java 17 and later.
@@ -106,6 +106,7 @@ the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and en
 * **Questions in a database** – the question bank is stored in the MS Access database `data/questions.accdb` (UCanAccess), and the question management screen adds, edits and deletes rows there.
 * **Exactly 40 questions** from the course material (development methods, requirements, reviews, architecture, testing, maintenance), 13 easy, 14 medium and 13 hard – the same as in `docs/questions_Elephant.xlsx`.
 * **Bonus – explanations:** after a question is answered, the card shows *why* the correct answer is right. The administrator edits the explanation in the question form; every default question has one.
+* **Bonus – import / export questions:** the administrator can export the whole bank to a CSV file that opens in Excel, and import questions from such a file. Every row is checked with the rules of the question form; skipped rows are listed with the reason.
 * **JUnit 4 tests** in `test/` with the suite `AllUnitTests`; the designed white-box and black-box tests are in `iteration3_tests_Elephant`.
 
 ## Team (Group Elephant)
