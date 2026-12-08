@@ -82,7 +82,7 @@ steps = regular × (N − 1) for Boost (1–3) and UltraBoost (1–6), questions
 the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and end of game when all players but one have finished.
 
 ## Tests
-`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 171 automated checks — 110 engine/rules tests (`EngineTest`, including the Observer, Factory Method, State, bot-level, question-database, explanation, CSV import/export, sound/animation event and NFR-11 10,000-roll probability checks) and 61 setup and history tests (`SetupHistoryTest`) — all written to a temporary copy of the history file, followed by the **JUnit 4** suite `AllUnitTests` (19 tests so far: `GameTest` and the designed white-box / black-box cases in `DesignedCasesTest`). In Eclipse: add JUnit 4 to the build path and run `test/AllUnitTests.java` as a JUnit test. `GuiPlayTest` plays full games through the real window.
+`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 178 automated checks — 117 engine/rules tests (`EngineTest`, including the Observer, Factory Method, State, bot-level, question-database, explanation, CSV import/export, sound/animation event and NFR-11 10,000-roll probability checks) and 61 setup and history tests (`SetupHistoryTest`) — all written to a temporary copy of the history file, followed by the **JUnit 4** suite `AllUnitTests` (19 tests so far: `GameTest` and the designed white-box / black-box cases in `DesignedCasesTest`). In Eclipse: add JUnit 4 to the build path and run `test/AllUnitTests.java` as a JUnit test. `GuiPlayTest` plays full games through the real window.
 
 ## Notes
 * Built and tested with OpenJDK 17 (`javac --release 17`); runs on Java 17 and later.
@@ -108,6 +108,7 @@ the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and en
 * **Bonus – explanations:** after a question is answered, the card shows *why* the correct answer is right. The administrator edits the explanation in the question form; every default question has one.
 * **Bonus – import / export questions:** the administrator can export the whole bank to a CSV file that opens in Excel, and import questions from such a file. Every row is checked with the rules of the question form; skipped rows are listed with the reason.
 * **Bonus – sound effects and animations:** sounds for dice, moves, captures, finished pieces, right and wrong answers, surprises and the end of the game (made in code, no audio files), a speaker button to mute them, tumbling dice, and a flash on the board where a piece is captured or finishes.
+* **Bonus – timers:** optional turn timer (15/30/60 s – the game plays for a human who does not act in time) and question timer (30/60 s – no answer in time counts as wrong), chosen on the setup screen; off by default.
 * **JUnit 4 tests** in `test/` with the suite `AllUnitTests`; the designed white-box and black-box tests are in `iteration3_tests_Elephant`.
 
 ## Team (Group Elephant)

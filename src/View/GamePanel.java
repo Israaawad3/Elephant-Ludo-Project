@@ -25,6 +25,8 @@ public class GamePanel extends JPanel
     private final DieView die1 = new DieView(), die2 = new DieView();
     /** Observer pattern – Concrete Observer that plays the sound effects of this game. */
     private final SoundEffects sounds = new SoundEffects();
+    /** The level, and the seconds left in the turn when the turn timer is on (bonus). */
+    private final JLabel levelHint;
     private final JLabel die2Label = Widgets.label("", Theme.body(16), new Color(0xE8D2E1)),
             stepsHint = Widgets.label(" ", Theme.body(16), new Color(0xE2C9DA));
     private final JPanel die2Box;
@@ -148,6 +150,7 @@ public class GamePanel extends JPanel
         pill.add(clockIcon);
         pill.add(timer);
         pill.setBorder(new EmptyBorder(0, 8, 0, 10));
+        levelHint = Widgets.hint(game.difficulty.label, true);
         JButton help = circle(Icons.Kind.HELP, "Game rules"),
                 pause = circle(Icons.Kind.PAUSE, "Pause"),
                 sound = circle(() -> Sound.isMuted() ? Icons.Kind.MUTE : Icons.Kind.SOUND, Sound.isMuted() ? "Sound off – click to turn it on" : "Sound on – click to mute");
@@ -163,7 +166,7 @@ public class GamePanel extends JPanel
                 Widgets.row(
                         8,
                         pill,
-                        Widgets.hint(game.difficulty.label, true),
+                        levelHint,
                         Widgets.glue(),
                         sound,
                         help,
@@ -221,7 +224,10 @@ public class GamePanel extends JPanel
         clock =
                 new Timer(
                         1000,
-                        e -> timer.setText(GameController.formatDuration(game.elapsedMillis())));
+                        e -> {
+                            timer.setText(GameController.formatDuration(game.elapsedMillis()));
+                            showTurnTimer();
+                        });
         clock.start();
         refresh();
     }
@@ -241,6 +247,13 @@ public class GamePanel extends JPanel
                     };
             watched.addComponentListener(viewportWatcher);
         }
+    }
+
+    /** Shows the seconds left in a human player's turn next to the level (red in the last 5 seconds). */
+    private void showTurnTimer() {
+        int left = game.turnSecondsLeft;
+        levelHint.setText(left >= 0 ? game.difficulty.label + " · turn " + left + " s" : game.difficulty.label);
+        levelHint.setForeground(left >= 0 && left <= 5 ? new Color(0xFF8A80) : new Color(0xE2C9DA));
     }
 
     @Override

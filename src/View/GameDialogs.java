@@ -34,7 +34,17 @@ public class GameDialogs implements GameUI {
 
     /* ---------- question ---------- */
     @Override
-    public boolean askQuestion(Question q) {
+    public boolean askQuestion(Question q) { return askQuestion(q, 0); }
+
+    /**
+     * Shows the question card. With a time limit (bonus) a countdown is shown; when it reaches 0 before Confirm,
+     * the answer counts as wrong: the correct answer is marked and the player presses Continue.
+     * @param q the question
+     * @param seconds the time limit, or 0 for none
+     * @return true if the answer was right
+     */
+    @Override
+    public boolean askQuestion(Question q, int seconds) {
         AtomicBoolean result = new AtomicBoolean();
         onEdt(
                 () -> {
@@ -86,7 +96,8 @@ public class GameDialogs implements GameUI {
                                             + st
                                             + " forward · Wrong: "
                                             + st
-                                            + " back · No time limit",
+                                            + " back · "
+                                            + (seconds > 0 ? "Time limit: " + seconds + " s" : "No time limit"),
                                     Theme.body(16),
                                     Theme.MUTED,
                                     540));
@@ -100,6 +111,7 @@ public class GameDialogs implements GameUI {
                                     Widgets.Ticket.Size.BIG);
                     confirm.setEnabled(false);
                     Widgets.Note fb = new Widgets.Note("", "info").width(540);
+                    javax.swing.Timer[] clock = new javax.swing.Timer[1];   // the question timer (bonus), started below if there is a limit
                     fb.setVisible(false);
                     fb.setAlignmentX(0);
                     for (int i = 0; i < 4; i++) {
@@ -114,6 +126,9 @@ public class GameDialogs implements GameUI {
                         m.body.add(opts[i]);
                         m.body.add(Box.createVerticalStrut(10));
                     }
+                    JLabel countdown = Widgets.label(seconds > 0 ? "Time left: " + seconds + " s" : "", Theme.bodyBold(18), Theme.INK);
+                    countdown.setAlignmentX(0);
+                    if (seconds > 0) { m.body.add(countdown); m.body.add(Box.createVerticalStrut(6)); }
                     m.body.add(fb);
                     m.body.add(Box.createVerticalStrut(14));
                     m.body.add(Widgets.row(0, Widgets.glue(), confirm, Widgets.glue()));
@@ -124,6 +139,7 @@ public class GameDialogs implements GameUI {
                                     return;
                                 }
                                 if (chosen.get() < 0) return;
+                                if (clock[0] != null) clock[0].stop();
                                 boolean ok = chosen.get() == q.correct;
                                 result.set(ok);
                                 for (int i = 0; i < 4; i++) {
@@ -156,7 +172,31 @@ public class GameDialogs implements GameUI {
                                 m.setLocationRelativeTo(frame);
                                 confirm.requestFocusInWindow();
                             });
+                    if (seconds > 0) {
+                        int[] left = {seconds};
+                        clock[0] = new javax.swing.Timer(1000, ev -> {
+                            left[0]--;
+                            countdown.setText("Time left: " + Math.max(0, left[0]) + " s");
+                            countdown.setForeground(left[0] <= 5 ? Theme.BAD : Theme.INK);
+                            if (left[0] > 0) return;
+                            clock[0].stop();                                   // time is up: the answer counts as wrong
+                            result.set(false);
+                            for (int i = 0; i < 4; i++) { opts[i].lock(); if (i == q.correct) opts[i].mark(true); }
+                            String check = Theme.symbolHtml("✓"), cross = Theme.symbolHtml("✗");
+                            fb.setKind("err");
+                            fb.setText("<b>" + cross + " Time is up – the answer counts as wrong. The correct answer is marked " + check + ". The piece moves " + st + " back.</b>"
+                                    + (q.explanation == null || q.explanation.isBlank() ? "" : "<br><b>Why:</b> " + esc(q.explanation)));
+                            fb.setVisible(true);
+                            confirm.setEnabled(true);
+                            confirm.setText("CONTINUE");
+                            m.pack();
+                            m.setLocationRelativeTo(frame);
+                            confirm.requestFocusInWindow();
+                        });
+                        clock[0].start();
+                    }
                     m.open(640);
+                    if (clock[0] != null) clock[0].stop();
                 });
         return result.get();
     }

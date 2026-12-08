@@ -28,6 +28,12 @@ public class GameSetup {
     public final Animal[] animals = {Animal.CAT, Animal.BIRD, Animal.RABBIT, Animal.FROG};
     /** Whether each player slot is computer-controlled (bot). At least one must be false. */
     public final boolean[] bots = new boolean[MAX_PLAYERS];
+    /** Turn timer choices in seconds (0 = off) and the chosen one: a human player who does not act in time is played for. */
+    public static final int[] TURN_TIMER_OPTIONS = {0, 15, 30, 60};
+    public int turnSeconds = 0;
+    /** Question timer choices in seconds (0 = off, the default rule) and the chosen one: a question not answered in time counts as wrong. */
+    public static final int[] QUESTION_TIMER_OPTIONS = {0, 30, 60};
+    public int questionSeconds = 0;
     /** AI difficulty for each bot slot: 0 = Easy, 1 = Medium (default), 2 = Hard. Unused for human slots. */
     public final int[] botLevels = {1, 1, 1, 1};
 

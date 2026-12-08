@@ -54,6 +54,8 @@ public class SetupPanel extends JPanel implements MainFrame.Screen {
         col.add(Box.createVerticalStrut(8));
         // number of players and difficulty share one line, so the whole screen fits a 1280×720 window without scrolling
         col.add(choicesRow());
+        col.add(Box.createVerticalStrut(6));
+        col.add(timersRow());
 
         String levelInfo = st.difficulty.info();
         if (st.difficulty == Difficulty.EASY) {
@@ -119,6 +121,26 @@ public class SetupPanel extends JPanel implements MainFrame.Screen {
         }
         choices.add(Widgets.glue());
         return choices;
+    }
+
+    /** @return the line with the optional turn timer and question timer (bonus); "Off" is the normal rule */
+    private JPanel timersRow() {
+        JPanel row = Widgets.row(6, Widgets.label("Turn timer:", Theme.bodyBold(17), SOFT_TEXT));
+        for (int sec : GameSetup.TURN_TIMER_OPTIONS) row.add(timerButton(sec, st.turnSeconds == sec, () -> st.turnSeconds = sec,
+                sec == 0 ? "No time limit for a turn" : "A human player who does not act within " + sec + " s is played for (roll, move or continue)"));
+        row.add(Box.createHorizontalStrut(22));
+        row.add(Widgets.label("Question timer:", Theme.bodyBold(17), SOFT_TEXT));
+        for (int sec : GameSetup.QUESTION_TIMER_OPTIONS) row.add(timerButton(sec, st.questionSeconds == sec, () -> st.questionSeconds = sec,
+                sec == 0 ? "No time limit for a question" : "A question not answered within " + sec + " s counts as wrong"));
+        row.add(Widgets.glue());
+        return row;
+    }
+    private Widgets.Ticket timerButton(int sec, boolean on, Runnable choose, String tip) {
+        Widgets.Ticket b = new Widgets.Ticket(sec == 0 ? "Off" : sec + " s", Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.SMALL);
+        b.setPressedState(on);
+        b.setToolTipText(tip);
+        b.addActionListener(e -> { choose.run(); rebuild(); });
+        return b;
     }
 
     /**
