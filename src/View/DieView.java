@@ -16,6 +16,11 @@ public class DieView extends JComponent {
         {{28, 24}, {72, 24}, {28, 50}, {72, 50}, {28, 76}, {72, 76}}
     };
     private Integer value;
+    /** While the die is tumbling: the face shown for the moment, its tilt, and the value to show at the end. */
+    private Integer shown, target;
+    private double tilt;
+    private javax.swing.Timer tumble;
+    private static final java.util.Random RND = new java.util.Random();
 
     /** A die of the side-panel size (62 px). */
     public DieView() {
@@ -32,8 +37,23 @@ public class DieView extends JComponent {
 
     /** Shows a value 1–6, or {@code null} for an empty (not yet rolled) die. */
     public void setValue(Integer v) {
+        target = v;
+        if (tumble != null && tumble.isRunning()) return;                // the final value appears when the tumble ends
         value = v;
         repaint();
+    }
+
+    /** Animation: the die tumbles through random faces for about 0.4 s, then shows the value set with {@link #setValue}. */
+    public void roll() {
+        if (tumble != null) tumble.stop();
+        int[] ticks = {0};
+        tumble = new javax.swing.Timer(55, e -> {
+            if (++ticks[0] >= 8) { ((javax.swing.Timer) e.getSource()).stop(); shown = null; tilt = 0; value = target; repaint(); return; }
+            shown = 1 + RND.nextInt(6); tilt = (RND.nextDouble() - 0.5) * 0.45; repaint();
+        });
+        target = value;
+        shown = 1 + RND.nextInt(6);
+        tumble.start();
     }
 
     @Override
@@ -42,6 +62,8 @@ public class DieView extends JComponent {
         Theme.quality(g);
         double s = Math.min(getWidth(), getHeight()) / 100.0;
         g.scale(s, s);
+        Integer value = shown != null ? shown : this.value;
+        if (shown != null) g.rotate(tilt, 50, 50);
         if (value == null)
             g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.45f));
         g.setColor(Theme.INK);

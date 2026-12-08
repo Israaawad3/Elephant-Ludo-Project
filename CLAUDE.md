@@ -88,7 +88,7 @@ LudoElephant/
     ├── AllUnitTests.java       JUnit 4 suite (@RunWith(Suite.class)) with the unit-test classes below
     ├── Model/GameTest.java     JUnit: 15 unit tests of the game rules in Game (Habib)
     ├── Controller/DesignedCasesTest.java  JUnit: the designed white-box / black-box cases of iteration3_tests_Elephant (Habib: WB-01, WB-02, BB-01, BB-02)
-    ├── EngineTest.java         105 automated checks of the rules, the Observer, Factory Method and State patterns, the bot levels and NFR-11 (no window)
+    ├── EngineTest.java         110 automated checks of the rules, the Observer, Factory Method and State patterns, the bot levels and NFR-11 (no window)
     ├── SetupHistoryTest.java   automated checks of setup validation and the history CSV (no window)
     ├── GuiPlayTest.java        plays full games through the real window
     └── run_tests.sh / .bat
@@ -124,7 +124,7 @@ LudoElephant/
 | `HistoryRecord`, `HistoryRepository` | One CSV row; read (skipping invalid rows), append and export in the course template format. |
 | `AdminAccount` | Admin login: salted SHA-256, lockout after 3 failures, password rule. |
 | `DataPaths` | Finds the `data/` folder next to the JAR. |
-| `GameObserver`, `GameEvent` | **Observer** interface (`update(GameEvent)`) and the event the Subject sends: `DICE_ROLLED`, `PIECE_MOVED`, `MESSAGE`, `TURN_CHANGED`, `STATE_CHANGED`, `GAME_OVER`. |
+| `GameObserver`, `GameEvent` | **Observer** interface (`update(GameEvent)`) and the event the Subject sends: `DICE_ROLLED`, `PIECE_MOVED`, `MESSAGE`, `TURN_CHANGED`, `STATE_CHANGED`, `GAME_OVER`, and (iteration 3, for sounds and animations) `CAPTURE`, `PIECE_FINISHED` (both with `GameEvent.key` = the square), `ANSWER_RIGHT`, `ANSWER_WRONG`, `SURPRISE`. `Game.notifyObservers(type, key)` sends an event about a square. |
 
 ### 4.2 View (`src/View`) – Swing
 | Class | Role |
@@ -132,7 +132,8 @@ LudoElephant/
 | `MainFrame` | The window: top bar with breadcrumbs, background doodles, toast messages, **centered stage layout**. Marker interfaces `TopAligned`, `FillHeight`, `Plain` control how a screen is placed. |
 | `HomePanel`, `SetupPanel`, `GamePanel`, `ResultsPanel`, `HistoryPanel`, `RulesPanel`, `LoginPanel`, `QuestionsPanel`, `QuestionFormPanel` | One class per screen. |
 | `BoardView` | Draws the board and the pieces; handles clicks on movable pieces (pulsing ring). **Concrete Observer**: repaints on every event except `DICE_ROLLED`; unregisters in `stop()`. |
-| `PlayerCard`, `DieView` | Player card in the side panel; a die face. |
+| `PlayerCard`, `DieView` | Player card in the side panel; a die face (`roll()` = tumble animation, ~0.4 s, then the value). |
+| `Sound`, `SoundEffects` | **Sound effects (bonus)**: `Sound` synthesizes short PCM effects in code (dice, step, capture, finish, right, wrong, surprise, fanfare – no audio files) and plays them on one daemon thread; silent if there is no audio device; mute is stored with `java.util.prefs`. `SoundEffects` is a **Concrete Observer** registered by `GamePanel` (with the board) that maps each `GameEvent` type to a sound. |
 | `Modal` | **In-window dialog card** (dimmed background, centered, animals peeking in). `open()` blocks like a modal dialog using `SecondaryLoop`. |
 | `GameDialogs` | Implements `GameUI`: question, surprise, opponent choice, die roll for the surprise; plus `confirm()` / `info()`. |
 | `Theme`, `Widgets`, `Icons`, `Doodles` | Palette, fonts, images; ticket buttons, torn paper, scrap titles, badges, tables, combos; vector icons; background drawings. |
@@ -151,7 +152,7 @@ LudoElephant/
 ### 4.4 Design patterns used
 | Pattern | Where | Who |
 |---|---|---|
-| **Observer** | Subject `Game` (`addObserver/removeObserver/notifyObservers`), interface `GameObserver.update(GameEvent)`; concrete observers `BoardView`, `GamePanel`, `HistorySaver` (iteration 2 refactor, see below) | Isra'a |
+| **Observer** | Subject `Game` (`addObserver/removeObserver/notifyObservers`), interface `GameObserver.update(GameEvent)`; concrete observers `BoardView`, `GamePanel`, `HistorySaver`, `SoundEffects` (iteration 3) (iteration 2 refactor, see below) | Isra'a |
 | **Singleton** | `AppController.get()` – single application controller | Isra'a |
 | **Factory Method** | `BoardCreator` + 3 concrete creators → `Board` + 3 concrete boards; `Difficulty.boardCreator().create(random)` (iteration 2, replaced the static `BoardFactory`) | Samar |
 | **Strategy (interface)** | `GameUI` – same game-flow code runs with Swing dialogs or the test fake | Samar |
@@ -330,7 +331,7 @@ Example rows (written with CRLF line endings):
 
 | Test | What it covers | How |
 |---|---|---|
-| `EngineTest` (105 checks) | NFR-11: every die face and surprise outcome within ±2 pp over 10,000 rolls/draws (fixed seed), board squares per level, the Factory Method (right creator and board class per level, same seed → same board, special squares only on shared tracks), castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, bots wait while the game is paused, bot levels (setup carries the level, capture preferred, Hard moves the threatened piece, Hard never pushes an opponent onto its own piece, win rates Hard > Easy 75 %, Medium > Easy 65 %, Hard > Medium 50 % over 300 games each, every chosen move legal), Observer pattern (event order, removed observer, `GAME_OVER` once and saved once, `HistorySaver` unregisters, Model has no View/Swing imports), State pattern (`stateChecks`: each phase ignores the wrong inputs and accepts its own, Roll pressed three times rolls once, CHOOSE moves the clicked piece back, a bot never waits for OK – continue, a game ends once), full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
+| `EngineTest` (110 checks) | NFR-11: every die face and surprise outcome within ±2 pp over 10,000 rolls/draws (fixed seed), board squares per level, the Factory Method (right creator and board class per level, same seed → same board, special squares only on shared tracks), castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, bots wait while the game is paused, bot levels (setup carries the level, capture preferred, Hard moves the threatened piece, Hard never pushes an opponent onto its own piece, win rates Hard > Easy 75 %, Medium > Easy 65 %, Hard > Medium 50 % over 300 games each, every chosen move legal), Observer pattern (event order, removed observer, `GAME_OVER` once and saved once, `HistorySaver` unregisters, Model has no View/Swing imports), State pattern (`stateChecks`: each phase ignores the wrong inputs and accepts its own, Roll pressed three times rolls once, CHOOSE moves the clicked piece back, a bot never waits for OK – continue, a game ends once), full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
 | `AllUnitTests` (JUnit 4 suite) | **Habib:** `Model.GameTest` – 15 unit tests of `Game` (legal moves, exact finish, home path, capture, Double Block, safe squares, ranking, `expected` exception, `timeout`); `Controller.DesignedCasesTest` – the designed cases WB-01, WB-02, BB-01, BB-02 of `iteration3_tests_Elephant`. The other members add their own classes to the suite. | `sh test/run_tests.sh`, or Eclipse → Run As → JUnit Test |
 | `SetupHistoryTest` (61 checks) | Setup validation (`GameSetup`: names, duplicate animals, bots), history CSV reading, invalid rows, game IDs, appending, write failures, export, and recreating a missing file at startup (NFR-12) | `sh test/run_tests.sh` – uses a temporary folder only |
 | `GuiPlayTest` | Plays complete Easy, Medium and Hard games through the real window (buttons, background thread, in-window dialogs, answers, surprises) | Needs a display (on Linux: `xvfb-run`); run from a folder that contains `LudoElephant.jar` and a `data/` copy, because it writes to history |
@@ -429,6 +430,7 @@ The phase of a turn is a `TurnState` object (see §4.3, §4.4). Bots play from t
 * **JUnit 4 tests** (part 2c): `test/AllUnitTests.java` (suite), `test/Model/GameTest.java` (15 tests), `test/Controller/DesignedCasesTest.java` (Habib's white-box and black-box cases). The test document `iteration3_tests_Elephant` has the control-flow graphs, equivalence classes and the results table.
 * **Bonus – explanations (8 December 2026):** after answering, the question card explains why the correct answer is right (see §6).
 * **Bonus – import / export of questions as CSV (8 December 2026)** for the administrator (see §6).
+* **Bonus – sound effects and animations (8 December 2026):** synthesized sounds for the game events, a speaker button (mute, remembered between runs) next to ? and pause, the dice tumble for ~0.4 s, and the board shows a fading ring where a piece was captured (red) or reached the finish (gold) – `BoardView.flash`. The round buttons of the side panel are 40 px so three fit at 1100 px.
 * **Fix:** leaving a game while a bot step was pending printed a `RejectedExecutionException` (the bot tried to schedule work on the stopped game thread); `GameController.runLater` now ignores work after the game was left.
 
 **Ideas for the bonus points**

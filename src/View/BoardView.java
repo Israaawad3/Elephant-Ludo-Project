@@ -21,6 +21,10 @@ public class BoardView extends JComponent implements GameObserver {
     private final GameController ctl;
     private final List<Object[]> hits = new ArrayList<>(); // {Rectangle2D, Player, Integer}
     private final Timer pulse;
+    /** Animation: a ring that grows and fades where a piece was captured (red) or reached the finish (gold). {row, col, start ms, rgb} */
+    private final List<double[]> flashes = new ArrayList<>();
+    private final Timer flashTimer = new Timer(30, e -> repaint());
+    private static final int FLASH_MS = 650;
     private static final double[][]
             SPOTS = {{1.98, 1.98}, {1.98, 4.02}, {4.02, 1.98}, {4.02, 4.02}},
             PAIR = {{0.27, 0.03}, {0.27, 0.51}};
@@ -72,6 +76,7 @@ public class BoardView extends JComponent implements GameObserver {
      */
     public void stop() {
         pulse.stop();
+        flashTimer.stop();
         game.removeObserver(this); // Observer pattern: unregister, so the old board is not kept alive
     }
 
@@ -82,6 +87,10 @@ public class BoardView extends JComponent implements GameObserver {
     @Override
     public void update(GameEvent event) {
         if (event.type == GameEvent.Type.DICE_ROLLED) return;
+        if ((event.type == GameEvent.Type.CAPTURE || event.type == GameEvent.Type.PIECE_FINISHED) && event.key != null) {
+            Animal who = game.current().animal; String key = event.key; boolean capture = event.type == GameEvent.Type.CAPTURE;
+            SwingUtilities.invokeLater(() -> flash(key, who, capture));
+        }
         SwingUtilities.invokeLater(this::repaint);
     }
 
@@ -195,7 +204,30 @@ public class BoardView extends JComponent implements GameObserver {
         g.setStroke(new BasicStroke(2f));
         g.draw(new RoundRectangle2D.Double(x0 - 2, y0 - 2, size - 1, size - 1, 10, 10));
         pieces(g, x0, y0, u, o);
+        paintFlashes(g, x0, y0, u);
         g.dispose();
+    }
+
+    /** Starts the ring animation on a square (EDT). */
+    private void flash(String key, Animal who, boolean capture) {
+        int[] rc;
+        if (Board.isFinishKey(key)) rc = finishCell(who, game.board.offset);
+        else { Cell c = game.board.cell(key); if (c == null) return; rc = new int[]{c.row, c.col}; }
+        flashes.add(new double[]{rc[0], rc[1], System.currentTimeMillis(), capture ? 0xD32F2F : 0xE0A800});
+        flashTimer.start();
+    }
+
+    private void paintFlashes(Graphics2D g, double x0, double y0, double u) {
+        long now = System.currentTimeMillis();
+        flashes.removeIf(f -> now - f[2] > FLASH_MS);
+        if (flashes.isEmpty()) { flashTimer.stop(); return; }
+        for (double[] f : flashes) {
+            double t = (now - f[2]) / (double) FLASH_MS, cx = x0 + (f[1] + 0.5) * u, cy = y0 + (f[0] + 0.5) * u, r = u * (0.45 + 1.4 * t);
+            Color c = new Color((int) f[3]);
+            g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), (int) (230 * (1 - t))));
+            g.setStroke(new BasicStroke((float) (u * 0.16 * (1 - t) + 1.5)));
+            g.draw(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
+        }
     }
 
     static int[] castle(Animal a, int o) {
