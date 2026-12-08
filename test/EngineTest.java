@@ -109,6 +109,45 @@ public class EngineTest {
         check(new QuestionBank(old).all().get(0).explanation.equals("Added later."), "explanation: saving adds the column to the older database");
     }
 
+    /** Import / export of the question bank as CSV (iteration 3 bonus). */
+    static void csvChecks() throws Exception {
+        QuestionBank qb = new QuestionBank(tmp.resolve("q-csv.accdb"));
+        Path out = tmp.resolve("export.csv");
+        QuestionCsv.export(qb.all(), out);
+        QuestionCsv.ParseResult pr = QuestionCsv.parse(out);
+        boolean same = pr.errors.isEmpty() && pr.rows.size() == qb.all().size();
+        for (int i = 0; same && i < pr.rows.size(); i++) { QuestionCsv.Row r = pr.rows.get(i); Question q = qb.all().get(i);
+            same = r.text.equals(q.text) && r.level == q.level && r.correct == q.correct && Arrays.equals(r.options, q.options) && r.explanation.equals(q.explanation); }
+        check(same, "csv: all questions are exported and read back unchanged (" + pr.rows.size() + ")");
+        QuestionBank.ImportResult again = qb.importQuestions(pr.rows);
+        check(again.added == 0 && again.skipped.size() == qb.all().size() && again.skipped.get(0).contains("same text"), "csv: importing the same questions again skips every duplicate");
+
+        String tricky = "Is \"A, B\" one field?\nYes – \u05db\u05df";
+        qb.add(Difficulty.EASY, "CSV", tricky, new String[]{"Yes, with a comma", "No", "Maybe \"quoted\"", "Line\nbreak"}, 2, "Quotes, commas; and line breaks survive.");
+        QuestionCsv.export(qb.all(), out);
+        QuestionCsv.Row back = null; for (QuestionCsv.Row r : QuestionCsv.parse(out).rows) if (r.text.equals(tricky)) back = r;
+        check(back != null && back.options[2].equals("Maybe \"quoted\"") && back.options[3].equals("Line\nbreak") && back.correct == 2,
+              "csv: commas, quotes, line breaks and Hebrew survive the round trip");
+
+        Path in = tmp.resolve("import.csv");
+        Files.writeString(in, "\uFEFFID;Level;Topic;Question;Answer A;Answer B;Answer C;Answer D;Correct answer;Explanation\r\n"
+            + ";Hard;Testing;What does a driver do in bottom-up testing?;Calls the tested unit;Replaces a called unit;Deletes data;Draws the GUI;A;Drivers call, stubs are called.\r\n"
+            + ";Expert;Testing;Bad level?;A;B;C;D;A;\r\n"
+            + ";Easy;Testing;Bad letter?;A;B;C;D;E;\r\n"
+            + ";Easy;Testing;Too few columns?;A;B\r\n"
+            + ";Easy;Testing;Same answers?;A;a;B;C;B;\r\n");
+        QuestionCsv.ParseResult ip = QuestionCsv.parse(in);
+        check(ip.rows.size() == 2 && ip.errors.size() == 3 && ip.errors.get(0).startsWith("Line 3:") && ip.errors.get(1).startsWith("Line 4:") && ip.errors.get(2).startsWith("Line 5:"),
+              "csv: a semicolon file is read; wrong level, wrong correct letter and wrong column count are reported with their line");
+        int before = qb.all().size();
+        QuestionBank.ImportResult ir = qb.importQuestions(ip.rows);
+        check(ir.added == 1 && ir.skipped.size() == 1 && ir.skipped.get(0).startsWith("Line 6:") && ir.skipped.get(0).contains("different"),
+              "csv: valid rows are added, rows breaking the question rules are skipped with the reason");
+        check(new QuestionBank(tmp.resolve("q-csv.accdb")).all().size() == before + 1, "csv: the imported question is saved in the database");
+        Files.writeString(in, "Hard,Testing,No header row?,A,B,C,D,A\r\n");
+        check(QuestionCsv.parse(in).rows.isEmpty() && QuestionCsv.parse(in).errors.get(0).contains("header"), "csv: a file without the header row is refused");
+    }
+
     /** A Medium game where player 0's piece 0 will land on a "Move an opponent back" surprise with the roll {3, 2}. */
     static GameController opponentSurprise(FakeUI ui, int n) {
         GameController c = newGame(Difficulty.MEDIUM, n, ui); Game g = c.game(); g.turn = 0;
@@ -422,6 +461,7 @@ public class EngineTest {
         check(correctAnswersEncrypted(tmp.resolve("questions.accdb")), "question database: one row per default question in the Questions table, the correct answers are stored encrypted");
         questionBankChecks();
         explanationChecks();
+        csvChecks();
         botPauseChecks();
         botStrategyChecks();
         HistoryRepository.LoadResult lr = repo.load();

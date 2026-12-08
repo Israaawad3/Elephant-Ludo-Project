@@ -33,7 +33,12 @@ public class QuestionsPanel extends JPanel implements MainFrame.Screen, MainFram
         search.setToolTipText("Search question text…"); search.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46)); level.setMaximumSize(new Dimension(170, 44));
         Widgets.Ticket add = new Widgets.Ticket("+ Add question", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.NORMAL);
         add.addActionListener(e -> app.editQuestion(null));
-        top.add(Widgets.row(10, Widgets.label("Search:", Theme.bodyBold(17), Theme.INK), search, level, add));
+        Widgets.Ticket imp = new Widgets.Ticket("Import CSV", Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.SMALL).onPaper();
+        Widgets.Ticket exp = new Widgets.Ticket("Export CSV", Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.SMALL).onPaper();
+        imp.setToolTipText("Add questions from a CSV file (the format of Export CSV; it opens in Excel)");
+        exp.setToolTipText("Save all questions to a CSV file that opens in Excel");
+        imp.addActionListener(e -> importCsv()); exp.addActionListener(e -> exportCsv());
+        top.add(Widgets.row(10, Widgets.label("Search:", Theme.bodyBold(17), Theme.INK), search, level, add, imp, exp));
         paper.add(top, BorderLayout.NORTH);
         JScrollPane sp = Widgets.paperTable(table, 56, 400);
         int[] wd = {60, 470, 150, 140, 220, 210}; for (int i = 0; i < wd.length; i++) table.getColumnModel().getColumn(i).setPreferredWidth(wd[i]);
@@ -67,6 +72,46 @@ public class QuestionsPanel extends JPanel implements MainFrame.Screen, MainFram
             shown.add(q); model.addRow(new Object[]{q.id, q.text, q.topic, q.level.letter + " · " + q.level.label, q.options[q.correct], ""}); }
         counts.setText("<html>" + bank.all().size() + " questions: " + bank.count(Difficulty.EASY) + " easy, " + bank.count(Difficulty.MEDIUM) + " medium, " + bank.count(Difficulty.HARD)
             + " hard. A deletion is blocked if fewer than 30 questions in total, or fewer than 5 in a level, would remain." + (shown.isEmpty() ? "<br><i>No questions match your search.</i>" : "") + "</html>");
+    }
+    /** Saves all questions to a CSV file chosen by the administrator (opens in Excel). */
+    private void exportCsv() {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setSelectedFile(new java.io.File("ludo_questions.csv"));
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        try {
+            QuestionCsv.export(bank.all(), chooser.getSelectedFile().toPath());
+            app.frame().toast(bank.all().size() + " questions exported", false);
+        } catch (Exception ex) {
+            app.frame().toast("Export failed: " + ex.getMessage(), true);
+        }
+    }
+    /**
+     * Reads a CSV file, shows how many rows are valid and which ones will be skipped (with the reason), and adds
+     * the valid questions after the administrator confirms. The rules are the same as in the question form.
+     */
+    private void importCsv() {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("CSV files", "csv"));
+        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        QuestionCsv.ParseResult pr;
+        try { pr = QuestionCsv.parse(chooser.getSelectedFile().toPath()); }
+        catch (Exception ex) { app.dialogs().info("Import failed", "The file could not be read: " + GameDialogs.esc(String.valueOf(ex.getMessage()))); return; }
+        if (pr.rows.isEmpty()) { app.dialogs().info("Nothing to import", "No question could be read from this file." + problems(pr.errors)); return; }
+        if (!app.dialogs().confirm("Import questions?", pr.rows.size() + " question" + (pr.rows.size() == 1 ? "" : "s") + " can be read from the file. Each one is checked with the rules of the question form."
+                + problems(pr.errors), "Cancel", "Import", false)) return;
+        QuestionBank.ImportResult r = bank.importQuestions(pr.rows);
+        fill();
+        List<String> skipped = new ArrayList<>(pr.errors); skipped.addAll(r.skipped);
+        if (skipped.isEmpty()) app.frame().toast(r.added + " questions imported", false);
+        else app.dialogs().info("Import finished", r.added + " question" + (r.added == 1 ? "" : "s") + " imported, " + skipped.size() + " skipped." + problems(skipped));
+    }
+    /** @return the first problems as an HTML list for a dialog (at most 6, then "and N more") */
+    private static String problems(List<String> list) {
+        if (list.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder("<br><br><b>Skipped rows:</b><br>");
+        for (int i = 0; i < Math.min(6, list.size()); i++) sb.append("• ").append(GameDialogs.esc(list.get(i))).append("<br>");
+        if (list.size() > 6) sb.append("… and ").append(list.size() - 6).append(" more");
+        return sb.toString();
     }
     private void delete(Question q) {
         String reason = bank.deletionBlockedReason(q);

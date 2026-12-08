@@ -153,6 +153,29 @@ public class QuestionBank {
         q.level = level; q.topic = topic; q.text = text.trim(); q.options = trimAll(opts); q.correct = correct;
         q.explanation = explanation == null ? "" : explanation.trim(); save();
     }
+    /** The outcome of {@link #importQuestions}: how many questions were added and why the other rows were skipped. */
+    public static final class ImportResult {
+        public int added;
+        public final List<String> skipped = new ArrayList<>();
+    }
+    /**
+     * Imports questions read from a CSV file (see {@link QuestionCsv}). Every row is checked with the same rules as
+     * the question form ({@link #check}); a row with the same text as an existing question – or as an earlier row of
+     * the file – is skipped. All valid rows are added and the bank is saved once.
+     * @param rows the rows read by {@link QuestionCsv#parse}
+     * @return how many questions were added and, for each skipped row, the reason
+     */
+    public ImportResult importQuestions(List<QuestionCsv.Row> rows) {
+        ImportResult res = new ImportResult();
+        for (QuestionCsv.Row r : rows) {
+            Problems p = check(null, r.level, r.text, r.options, r.correct, r.explanation);
+            if (!p.ok()) { res.skipped.add("Line " + r.line + ": " + p); continue; }
+            questions.add(new Question(nextId++, r.level, r.topic, r.text.trim(), trimAll(r.options), r.correct, r.explanation));
+            res.added++;
+        }
+        if (res.added > 0) save();
+        return res;
+    }
     private static String[] trimAll(String[] a) { String[] r = new String[a.length]; for (int i = 0; i < a.length; i++) r[i] = a[i].trim(); return r; }
     /**
      * Deletes a question and saves the bank. The caller checks {@link #deletionBlockedReason} first (FR-QM-06).
