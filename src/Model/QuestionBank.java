@@ -6,11 +6,14 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.security.*;
+import java.sql.*;
 import java.util.*;
 
 /**
- * The question bank. It is stored encrypted (AES-GCM) in data/questions.dat so that the answers
- * cannot be read by opening the file (NFR-13). On first start it is created from the default questions.
+ * The question bank, stored in an MS Access database (data/questions.accdb, table {@value #TABLE}) through the
+ * UCanAccess JDBC driver. The correct answer of every question is stored encrypted (AES-GCM), so opening the
+ * database does not reveal the answers to players (NFR-13). On first start the database is created from the
+ * default questions.
  */
 public class QuestionBank {
     public static final int MIN_TOTAL = 30, MIN_PER_LEVEL = 5;
@@ -20,8 +23,8 @@ public class QuestionBank {
     private static final byte[] KEY = sha256("Elephant-Ludo-2026-question-bank".getBytes(StandardCharsets.UTF_8), 16);
 
     /**
-     * Loads the question bank from {@code file}, or creates it from the default questions.
-     * @param file the encrypted bank file (data/questions.dat)
+     * Loads the question bank from the database {@code file}, or creates it from the default questions.
+     * @param file the question database (data/questions.accdb)
      */
     public QuestionBank(Path file) { this.file = file; load(); }
 
@@ -141,31 +144,37 @@ public class QuestionBank {
         Question q = pool.get(rnd.nextInt(pool.size())); used.add(q.id); return q;
     }
 
-    /* ---------- storage ---------- */
-    /** Number of damaged lines that were skipped the last time the bank was loaded. */
+    /* ---------- storage: MS Access database (UCanAccess) ---------- */
+    /** Name of the database table that holds the questions. */
+    public static final String TABLE = "Questions";
+    /** Number of damaged rows that were skipped the last time the bank was loaded. */
     private int skippedLines;
-    /** @return how many damaged lines were skipped when the bank was loaded (0 when the file was fine) */
+    /** @return how many damaged rows (or lines) were skipped when the bank was loaded (0 when the data was fine) */
     public int skippedLines() { return skippedLines; }
 
     /**
-     * Loads the bank. A damaged line is skipped instead of discarding the whole bank. If the file cannot be
-     * decrypted at all, it is kept as {@code questions.dat.bad} (so the admin's questions are not silently lost)
-     * and the bank starts again from the default questions.
+     * Loads the bank from the database. A damaged row is skipped instead of discarding the whole bank. If the
+     * database cannot be opened at all, it is kept as {@code questions.accdb.bad} (so the admin's questions are not
+     * silently lost) and a new database is created from the default questions. A missing database is created from
+     * an older encrypted {@code questions.dat} in the same folder if there is one, otherwise from the defaults.
      */
     private void load() {
-        questions.clear(); skippedLines = 0;
-        boolean exists = Files.exists(file);
-        String text;
-        try { text = exists ? decrypt(Files.readAllBytes(file)) : defaults(); }
-        catch (Exception e) {
-            try { if (exists) Files.copy(file, file.resolveSibling(file.getFileName() + ".bad"), StandardCopyOption.REPLACE_EXISTING); } catch (IOException ignored) {}
-            exists = false;
-            try { text = defaults(); } catch (IOException e2) { throw new IllegalStateException("The default questions are missing from the program.", e2); }
+        questions.clear(); skippedLines = 0; nextId = 1;
+        if (Files.exists(file)) {
+            try { readDatabase(); return; }
+            catch (Exception e) {
+                questions.clear(); skippedLines = 0; nextId = 1;
+                try { Files.move(file, file.resolveSibling(file.getFileName() + ".bad"), StandardCopyOption.REPLACE_EXISTING); } catch (IOException ignored) {}
+            }
         }
+        String text = null;
+        Path legacy = file.resolveSibling("questions.dat");
+        if (Files.exists(legacy)) { try { text = decrypt(Files.readAllBytes(legacy)); } catch (Exception ignored) { } }
+        if (text == null) { try { text = defaults(); } catch (IOException e) { throw new IllegalStateException("The default questions are missing from the program.", e); } }
         parse(text);
-        if (!exists) { try { save(); } catch (RuntimeException ignored) {} }   // the game still works if the folder is read-only
+        try { save(); } catch (RuntimeException ignored) { }                         // the game still works if the folder is read-only
     }
-    /** Reads the tab-separated lines; lines with a wrong format or invalid values are skipped and counted. */
+    /** Reads the tab-separated default lines; lines with a wrong format or invalid values are skipped and counted. */
     private void parse(String text) {
         Set<Integer> ids = new HashSet<>();
         for (String line : text.split("\n")) {
@@ -189,27 +198,87 @@ public class QuestionBank {
             return new Question(id, level, f[2], f[3], opts, correct);
         } catch (IllegalArgumentException e) { return null; }                     // NumberFormatException or unknown level
     }
-    private String serialize() {
-        StringBuilder sb = new StringBuilder();
-        for (Question q : questions) sb.append(q.id).append('\t').append(q.level.csv).append('\t').append(clean(q.topic)).append('\t').append(clean(q.text))
-            .append('\t').append(clean(q.options[0])).append('\t').append(clean(q.options[1])).append('\t').append(clean(q.options[2])).append('\t').append(clean(q.options[3]))
-            .append('\t').append(q.correct).append('\n');
-        return sb.toString();
+
+    /** @return a connection to the question database; a missing file is created as an Access 2010 database */
+    private Connection connect() throws SQLException {
+        try { Class.forName("net.ucanaccess.jdbc.UcanaccessDriver"); } catch (ClassNotFoundException e) { throw new SQLException("The UCanAccess driver is missing.", e); }
+        return DriverManager.getConnection("jdbc:ucanaccess://" + file.toAbsolutePath() + ";newdatabaseversion=V2010;immediatelyReleaseResources=true");
     }
-    private static String clean(String s) { return s.replace('\t', ' ').replace('\n', ' ').replace('\r', ' '); }
+    /** Reads every row of the Questions table into the bank; damaged rows are skipped and counted. */
+    private void readDatabase() throws SQLException {
+        try (Connection c = connect(); Statement s = c.createStatement();
+             ResultSet r = s.executeQuery("SELECT ID, QuestionLevel, Topic, QuestionText, Answer1, Answer2, Answer3, Answer4, CorrectAnswer FROM " + TABLE + " ORDER BY ID")) {
+            Set<Integer> ids = new HashSet<>();
+            while (r.next()) {
+                Question q = fromRow(r);
+                if (q == null || !ids.add(q.id)) { skippedLines++; continue; }
+                questions.add(q);
+                nextId = Math.max(nextId, q.id + 1);
+            }
+        }
+    }
+    /** @return the question in the current row, or null if the row is damaged (unknown level, empty field, unreadable correct answer) */
+    private static Question fromRow(ResultSet r) {
+        try {
+            int id = r.getInt("ID");
+            String text = r.getString("QuestionText"), topic = r.getString("Topic");
+            String[] opts = {r.getString("Answer1"), r.getString("Answer2"), r.getString("Answer3"), r.getString("Answer4")};
+            if (id < 1 || text == null || text.isBlank()) return null;
+            for (String o : opts) if (o == null || o.isBlank()) return null;
+            int correct = decryptCorrect(id, r.getString("CorrectAnswer"));
+            return new Question(id, Difficulty.fromCsv(r.getString("QuestionLevel")), topic == null ? "" : topic, text, opts, correct);
+        } catch (Exception e) { return null; }
+    }
     /**
-     * Saves the bank, encrypted, to its file (NFR-13).
-     * @throws RuntimeException if the file cannot be written
+     * Saves the whole bank to the database in one transaction: the Questions table is created if needed and
+     * its rows are replaced by the questions in memory. The correct answer is stored encrypted (NFR-13).
+     * @throws RuntimeException if the database cannot be written
      */
     public void save() {
-        try { Files.createDirectories(file.getParent()); Files.write(file, encrypt(serialize())); }
-        catch (Exception e) { throw new RuntimeException("Could not save the question bank: " + e.getMessage(), e); }
+        try {
+            Files.createDirectories(file.toAbsolutePath().getParent());
+            try (Connection c = connect()) {
+                c.setAutoCommit(false);
+                try (Statement s = c.createStatement()) {
+                    if (!tableExists(c)) s.execute("CREATE TABLE " + TABLE + " (ID INTEGER PRIMARY KEY, QuestionLevel VARCHAR(10) NOT NULL, Topic VARCHAR(100), "
+                        + "QuestionText MEMO NOT NULL, Answer1 VARCHAR(150) NOT NULL, Answer2 VARCHAR(150) NOT NULL, Answer3 VARCHAR(150) NOT NULL, "
+                        + "Answer4 VARCHAR(150) NOT NULL, CorrectAnswer VARCHAR(100) NOT NULL)");
+                    s.executeUpdate("DELETE FROM " + TABLE);
+                }
+                try (PreparedStatement p = c.prepareStatement("INSERT INTO " + TABLE + " (ID, QuestionLevel, Topic, QuestionText, Answer1, Answer2, Answer3, Answer4, CorrectAnswer) VALUES (?,?,?,?,?,?,?,?,?)")) {
+                    for (Question q : questions) {
+                        p.setInt(1, q.id); p.setString(2, q.level.csv); p.setString(3, q.topic); p.setString(4, q.text);
+                        for (int i = 0; i < 4; i++) p.setString(5 + i, q.options[i]);
+                        p.setString(9, encryptCorrect(q.id, q.correct));
+                        p.addBatch();
+                    }
+                    p.executeBatch();
+                }
+                c.commit();
+            }
+        } catch (Exception e) { throw new RuntimeException("Could not save the question bank: " + e.getMessage(), e); }
+    }
+    private static boolean tableExists(Connection c) throws SQLException {
+        try (ResultSet r = c.getMetaData().getTables(null, null, null, new String[]{"TABLE"})) {
+            while (r.next()) if (TABLE.equalsIgnoreCase(r.getString("TABLE_NAME"))) return true;
+        }
+        return false;
     }
     private static String defaults() throws IOException {
         try (InputStream in = QuestionBank.class.getResourceAsStream("/data/questions_default.tsv")) {
             if (in == null) throw new IOException("Default questions are missing.");
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
+    }
+    /** The correct answer is stored as AES-GCM of "id:index" in Base64, so it cannot be read or copied to another row. */
+    static String encryptCorrect(int id, int correct) throws GeneralSecurityException {
+        return Base64.getEncoder().encodeToString(encrypt(id + ":" + correct));
+    }
+    static int decryptCorrect(int id, String stored) throws GeneralSecurityException {
+        String[] f = decrypt(Base64.getDecoder().decode(stored)).split(":");
+        int correct = Integer.parseInt(f[1]);
+        if (Integer.parseInt(f[0]) != id || correct < 0 || correct > 3) throw new GeneralSecurityException("Wrong correct-answer value");
+        return correct;
     }
     private static byte[] encrypt(String plain) throws GeneralSecurityException {
         byte[] iv = new byte[12]; new SecureRandom().nextBytes(iv);

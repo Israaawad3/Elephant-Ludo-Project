@@ -56,7 +56,7 @@ public class GameController {
     /** @return the current state */
     TurnState state() { return state; }
     /** Runs {@code r} later on the game-flow thread. */
-    void runLater(Runnable r) { worker.submit(() -> safe(r)); }
+    void runLater(Runnable r) { if (!worker.isShutdown()) { try { worker.submit(() -> safe(r)); } catch (RejectedExecutionException ignored) { } } }   // the game was left meanwhile
     /**
      * A bot's next step, used by the entry actions of {@link TurnState}: input is blocked (BUSY), the view is
      * refreshed, and after the bot's pause {@code r} runs on the game-flow thread.

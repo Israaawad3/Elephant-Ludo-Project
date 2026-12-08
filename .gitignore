@@ -2,3 +2,5 @@ bin/
 test-bin/
 data/admin.dat
 data/questions.dat
+data/*.laccdb
+data/*.bad

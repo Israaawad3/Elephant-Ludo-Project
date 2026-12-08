@@ -28,7 +28,7 @@ public class EngineTest {
     }
     /** Question validation (FR-QM-05, FR-QM-06) and safe loading of the question file, on a separate temporary bank. */
     static void questionBankChecks() throws Exception {
-        QuestionBank qb = new QuestionBank(tmp.resolve("q-checks.dat"));
+        QuestionBank qb = new QuestionBank(tmp.resolve("q-checks.accdb"));
         String[] ok = {"A", "B", "C", "D"};
         check(qb.check(null, Difficulty.EASY, "A brand-new question?", ok, 2).ok(), "question check: a valid question is accepted");
         check(qb.check(null, Difficulty.EASY, "  ", ok, 2).text != null, "question check: empty text is rejected");
@@ -39,7 +39,7 @@ public class EngineTest {
         check(qb.check(null, Difficulty.EASY, "Q?", ok, -1).answers != null, "question check: no correct answer is rejected");
         boolean threw = false;
         try { qb.add(Difficulty.EASY, "T", "", ok, 0); } catch (IllegalArgumentException e) { threw = true; }
-        check(threw && qb.all().size() == 50, "question bank: add() refuses an invalid question");
+        check(threw && qb.all().size() == defaultCount(), "question bank: add() refuses an invalid question");
 
         while (qb.count(Difficulty.EASY) > QuestionBank.MIN_PER_LEVEL)                 // leave exactly 5 easy questions
             for (Question q : qb.all()) if (q.level == Difficulty.EASY) { qb.delete(q); break; }
@@ -57,11 +57,28 @@ public class EngineTest {
             && QuestionBank.parseLine("x\teasy\tT\tText?\tA\tB\tC\tD\t1") == null
             && QuestionBank.parseLine("7\teasy\tT\tText?\tA\tB\tC\tD\t9") == null
             && QuestionBank.parseLine("7\teasy\tT\tText?\tA\tB") == null, "question file: damaged lines are skipped, not fatal");
-        Path broken = tmp.resolve("q-broken.dat"); Files.write(broken, new byte[]{1, 2, 3, 4, 5});
+        Path broken = tmp.resolve("q-broken.accdb"); Files.write(broken, new byte[]{1, 2, 3, 4, 5});
         QuestionBank fromBroken = new QuestionBank(broken);
-        check(fromBroken.all().size() == 50 && Files.exists(tmp.resolve("q-broken.dat.bad")), "question file: an unreadable file is kept as .bad and the defaults are loaded");
+        check(fromBroken.all().size() == defaultCount() && Files.exists(tmp.resolve("q-broken.accdb.bad")), "question database: an unreadable database is kept as .bad and the defaults are loaded");
     }
 
+
+
+    /** @return the number of default questions in resources/data/questions_default.tsv (the bank a new database starts with) */
+    static int defaultCount() throws java.io.IOException {
+        try (java.io.InputStream in = EngineTest.class.getResourceAsStream("/data/questions_default.tsv")) {
+            return (int) new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).lines().filter(l -> !l.isBlank()).count();
+        }
+    }
+    /** @return true if the Questions table has one row per default question with readable texts and no correct answer stored as a plain 0–3 */
+    static boolean correctAnswersEncrypted(Path db) throws Exception {
+        int rows = 0; boolean plain = false, texts = true;
+        try (java.sql.Connection c = java.sql.DriverManager.getConnection("jdbc:ucanaccess://" + db.toAbsolutePath() + ";immediatelyReleaseResources=true");
+             java.sql.ResultSet r = c.createStatement().executeQuery("SELECT QuestionText, CorrectAnswer FROM Questions")) {
+            while (r.next()) { rows++; texts &= !r.getString(1).isBlank(); plain |= r.getString(2).trim().matches("[0-3]"); }
+        }
+        return rows == defaultCount() && texts && !plain;
+    }
     /** A Medium game where player 0's piece 0 will land on a "Move an opponent back" surprise with the roll {3, 2}. */
     static GameController opponentSurprise(FakeUI ui, int n) {
         GameController c = newGame(Difficulty.MEDIUM, n, ui); Game g = c.game(); g.turn = 0;
@@ -368,11 +385,11 @@ public class EngineTest {
     public static void main(String[] a) throws Exception {
         GameController.FAST = true;
         tmp = Files.createTempDirectory("ludo");
-        bank = new QuestionBank(tmp.resolve("questions.dat"));
+        bank = new QuestionBank(tmp.resolve("questions.accdb"));
         Files.copy(Paths.get("data/History-DataBase_Tempalte - Game.csv"), tmp.resolve("h.csv"));
         repo = new HistoryRepository(tmp.resolve("h.csv"));
-        check(bank.all().size() == 50, "default question bank loaded (" + bank.all().size() + ")");
-        check(!new String(Files.readAllBytes(tmp.resolve("questions.dat"))).contains("Scrum"), "question bank file is encrypted");
+        check(bank.all().size() == defaultCount(), "default question bank loaded (" + bank.all().size() + ")");
+        check(correctAnswersEncrypted(tmp.resolve("questions.accdb")), "question database: one row per default question in the Questions table, the correct answers are stored encrypted");
         questionBankChecks();
         botPauseChecks();
         botStrategyChecks();

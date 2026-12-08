@@ -4,7 +4,7 @@
 > the design decisions behind it, and everything that was done so far – so that anyone (or any AI assistant) can continue the work
 > without asking the original authors.
 > FOR THE AI AGENT WORKING ON THIS PROJECT, UPDATE THIS FILE AFTER EVERY CHANGE
-> Last updated: 3 December 2026 (State pattern `TurnState` for the phases of a turn – approved by the TA; bots play through the states' entry actions; fixed a crash in "Move an opponent back") · previous: 30 November 2026 (bot levels rebuilt as `BotStrategy` – Strategy pattern; Hard bot = one-ply expectimax with exact dice probabilities) · Branch this file was written for: `main` · Repository: `Israaawad3/Elephant-Ludo-Project`
+> Last updated: 8 December 2026 (iteration 3: questions in an MS Access database via UCanAccess, exactly 40 default questions from the course material, JUnit 4 tests – Habib's part) · previous: 3 December 2026 (State pattern `TurnState`) · previous: 30 November 2026 (bot levels rebuilt as `BotStrategy` – Strategy pattern; Hard bot = one-ply expectimax with exact dice probabilities) · Branch this file was written for: `main` · Repository: `Israaawad3/Elephant-Ludo-Project`
 
 ---
 
@@ -24,6 +24,7 @@ It is classic Ludo for **2–4 players on one computer**, extended with the cour
 | Double Block | Two pieces of one player on a square block opponents in both directions |
 | Game history | Every finished game is appended to the **course CSV template** |
 | Admin area | Password-protected wizard to view / add / edit / delete questions |
+| Question database | The questions are stored in an **MS Access database** (`data/questions.accdb`, read through UCanAccess); 40 default questions from the course material |
 
 Group: **Elephant** – GitHub accounts: `Israaawad3`, `samahhammoud37`, `samar1611`, `HabibNajjar11`.
 
@@ -46,10 +47,11 @@ Requirement: **Java 17 or later** (use Eclipse Temurin from adoptium.net or Orac
 |---|---|
 | Run the game | `java -jar LudoElephant.jar` (or double-click the JAR, `run.bat`, or `./run.sh`) |
 | Build the JAR | `./build.sh` (macOS/Linux) or `build.bat` (Windows) |
-| Run engine tests (no window) | `sh test/run_tests.sh` (or `test\run_tests.bat`) – build first |
+| Run all automated tests (no window) | `sh test/run_tests.sh` (or `test\run_tests.bat`) – build first; runs EngineTest, SetupHistoryTest and the JUnit 4 suite `AllUnitTests` |
+| Run the JUnit tests in Eclipse | Add JUnit 4 to the build path (or the jars in `lib/test`), right-click `test/AllUnitTests.java` → Run As → JUnit Test |
 | Run in VS Code | Open the folder → install *Extension Pack for Java* → *Run and Debug* → **Run Ludo (Controller.Main)** |
 
-* `build.sh` compiles `src/` with `javac --release 17`, copies `resources/` into `bin/`, and creates `LudoElephant.jar` using `MANIFEST.MF` (`Main-Class: Controller.Main`).
+* `build.sh` compiles `src/` with `javac --release 17` against the jars in `lib/`, unpacks those jars into `bin/` (merging the two `META-INF/services/java.sql.Driver` files of UCanAccess and HSQLDB), copies `resources/` into `bin/`, and creates `LudoElephant.jar` using `MANIFEST.MF` (`Main-Class: Controller.Main`). So the JAR still runs alone with a double-click – no classpath, no installation.
 * **Keep `LudoElephant.jar` and the `data/` folder together.** The game finds `data/` next to the JAR (or in the project folder when started from an IDE). If you move only the JAR, a new empty `data/` is created.
 * **macOS warning "Apple could not verify LudoElephant.jar":** click *Done*, then *System Settings → Privacy & Security → Open Anyway*, or run from Terminal with `java -jar LudoElephant.jar`, or remove the flag: `xattr -dr com.apple.quarantine .`
 * **Default administrator login:** user `admin`, password `ludo2026`.
@@ -66,7 +68,9 @@ LudoElephant/
 ├── build.sh / build.bat        build the JAR           run.sh / run.bat   start the game
 ├── README.md                   short user-facing readme
 ├── CLAUDE.md                   this file
-├── .gitignore                  bin/, test-bin/, data/admin.dat, data/questions.dat
+├── .gitignore                  bin/, test-bin/, data/admin.dat, data/questions.dat (old format), data/*.laccdb, data/*.bad
+├── lib/                        UCanAccess 5.0.1, Jackcess 3.0.1, HSQLDB 2.5.0, Commons Lang 3.8.1, Commons Logging 1.2 – packed into the JAR
+│   └── test/                   JUnit 4.13.2 + Hamcrest 3.0 – only for compiling and running the tests (not in the JAR)
 ├── .vscode/                    run configuration + build tasks for VS Code
 ├── data/
 │   └── History-DataBase_Tempalte - Game.csv   the course CSV (header + sample row), used UNCHANGED
@@ -75,19 +79,22 @@ LudoElephant/
 ├── resources/                  packed into the JAR (loaded from the class path)
 │   ├── art/                    animal artwork, gift icon, "peek_*" feathered pictures for dialogs
 │   ├── fonts/                  Karantina (titles) + Poppins Bold (board symbols), SIL OFL licences
-│   └── data/questions_default.tsv   the 50 default questions (tab separated)
+│   └── data/questions_default.tsv   the 40 default questions (tab separated) – the same as docs/questions_Elephant.xlsx
 ├── src/
 │   ├── Model/                  game state and rules – no Swing code
 │   ├── View/                   Swing screens, board drawing, dialogs, look and feel
 │   └── Controller/             Main, AppController (navigation), GameController (turn flow), GameUI
 └── test/
+    ├── AllUnitTests.java       JUnit 4 suite (@RunWith(Suite.class)) with the unit-test classes below
+    ├── Model/GameTest.java     JUnit: 15 unit tests of the game rules in Game (Habib)
+    ├── Controller/DesignedCasesTest.java  JUnit: the designed white-box / black-box cases of iteration3_tests_Elephant (Habib: WB-01, WB-02, BB-01, BB-02)
     ├── EngineTest.java         92 automated checks of the rules, the Observer, Factory Method and State patterns, the bot levels and NFR-11 (no window)
     ├── SetupHistoryTest.java   automated checks of setup validation and the history CSV (no window)
     ├── GuiPlayTest.java        plays full games through the real window
     └── run_tests.sh / .bat
 ```
 
-Files created at run time in `data/` (git-ignored): `questions.dat` (encrypted question bank) and `admin.dat` (password hash).
+`data/questions.accdb` – the question database (MS Access 2010) – is in the repository with the 40 default questions; the game creates it again from the defaults if it is missing. Created at run time (git-ignored): `admin.dat` (password hash) and the lock file `questions.laccdb` while Access has the database open. An older `questions.dat` (encrypted file of iterations 1–2) is imported once if `questions.accdb` is missing.
 
 ---
 
@@ -111,7 +118,7 @@ Files created at run time in `data/` (git-ignored): `questions.dat` (encrypted q
 | `Animal` | The four characters: Cat (red, crown), Bird (green, star), Rabbit (yellow, crescent), Frog (blue, clover). `BOARD_ORDER` = clockwise from top-left: **Bird, Rabbit, Frog, Cat**. |
 | `Player`, `Move` | A player (name, animal, 4 pieces, skip flag); a legal move. |
 | `Surprise` | The 6 surprise outcomes and `draw(Random)` with their probabilities. |
-| `Question`, `QuestionBank` | Questions + encrypted persistence + validation rules + no-repeat picking. |
+| `Question`, `QuestionBank` | Questions, validation rules, no-repeat picking, and persistence in the MS Access database `data/questions.accdb` (table `Questions`: ID, QuestionLevel, Topic, QuestionText, Answer1–4, CorrectAnswer) through the UCanAccess JDBC driver. The whole bank is kept in memory; every add / edit / delete rewrites the table in one transaction. `CorrectAnswer` is AES-GCM of "id:index" in Base64. |
 | `GameSetup` | The choices made before a game and their validation rules; creates the players. |
 | `HistoryRecord`, `HistoryRepository` | One CSV row; read (skipping invalid rows), append and export in the course template format. |
 | `AdminAccount` | Admin login: salted SHA-256, lockout after 3 failures, password rule. |
@@ -275,10 +282,10 @@ The setup line under a bot and its player card show the level (*"Bird · green �
 * Change password: needs the current password; the new one needs **8+ characters with a letter and a digit**.
 * Question rules (`QuestionFormPanel`, `QuestionBank`): text 1–300 characters, four **different** answers of 1–150 characters, exactly one correct answer, no duplicate question text, topic optional (stored as "General").
 * **Deletion rules**: blocked if fewer than **30 questions in total** or fewer than **5 in a level** would remain. Changing a question's level is blocked by the same rule when the old level would drop below 5 (`QuestionBank.levelChangeBlockedReason`). All question checks are in `QuestionBank.check()` (Model); the form only shows the messages. A damaged line in `questions.dat` is skipped; an unreadable file is kept as `questions.dat.bad` and the defaults are loaded.
-* The bank starts with **50 default questions** (16 easy, 17 medium, 17 hard) from `resources/data/questions_default.tsv` and is then persisted in `data/questions.dat`.
+* The bank starts with **exactly 40 default questions** (13 easy, 14 medium, 13 hard) from `resources/data/questions_default.tsv`, all from the course material (development methods, requirements, reviews, architecture and design, testing, maintenance – Exercise 6 part 5); `docs/questions_Elephant.xlsx` has the same 40 with their sources. The bank is stored in `data/questions.accdb`. A database that cannot be opened is kept as `questions.accdb.bad` and a new one is created from the defaults; a damaged row is skipped and counted.
 
 ### Security notes (be honest in the documentation / presentation)
-* `questions.dat` is encrypted with **AES-GCM**, but the key is derived from a constant in the source code (`QuestionBank.KEY`). It stops casual reading of the answers by opening the file; it is **not** protection against someone who has the source. A stronger design would derive the key from the admin password.
+* In `questions.accdb` the questions and answers are readable (e.g. in MS Access), but the **correct answer** of every row is encrypted with **AES-GCM** (bound to the question ID, so it cannot be copied to another row). The key is derived from a constant in the source code (`QuestionBank.KEY`): it stops players from finding the answers by opening the database; it is **not** protection against someone who has the source. A stronger design would derive the key from the admin password.
 * The admin password is stored only as a **salted SHA-256 hash** in `data/admin.dat`.
 * During a game only the asked question is held in the dialog; the correct answer is revealed only after answering.
 
@@ -321,6 +328,7 @@ Example rows (written with CRLF line endings):
 | Test | What it covers | How |
 |---|---|---|
 | `EngineTest` (92 checks) | NFR-11: every die face and surprise outcome within ±2 pp over 10,000 rolls/draws (fixed seed), board squares per level, the Factory Method (right creator and board class per level, same seed → same board, special squares only on shared tracks), castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, bots wait while the game is paused, bot levels (setup carries the level, capture preferred, Hard moves the threatened piece, Hard never pushes an opponent onto its own piece, win rates Hard > Easy 75 %, Medium > Easy 65 %, Hard > Medium 50 % over 300 games each, every chosen move legal), Observer pattern (event order, removed observer, `GAME_OVER` once and saved once, `HistorySaver` unregisters, Model has no View/Swing imports), State pattern (`stateChecks`: each phase ignores the wrong inputs and accepts its own, Roll pressed three times rolls once, CHOOSE moves the clicked piece back, a bot never waits for OK – continue, a game ends once), full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
+| `AllUnitTests` (JUnit 4 suite) | **Habib:** `Model.GameTest` – 15 unit tests of `Game` (legal moves, exact finish, home path, capture, Double Block, safe squares, ranking, `expected` exception, `timeout`); `Controller.DesignedCasesTest` – the designed cases WB-01, WB-02, BB-01, BB-02 of `iteration3_tests_Elephant`. The other members add their own classes to the suite. | `sh test/run_tests.sh`, or Eclipse → Run As → JUnit Test |
 | `SetupHistoryTest` (61 checks) | Setup validation (`GameSetup`: names, duplicate animals, bots), history CSV reading, invalid rows, game IDs, appending, write failures, export, and recreating a missing file at startup (NFR-12) | `sh test/run_tests.sh` – uses a temporary folder only |
 | `GuiPlayTest` | Plays complete Easy, Medium and Hard games through the real window (buttons, background thread, in-window dialogs, answers, surprises) | Needs a display (on Linux: `xvfb-run`); run from a folder that contains `LudoElephant.jar` and a `data/` copy, because it writes to history |
 
@@ -368,7 +376,8 @@ Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**, and on **Windows 10 
 | Add a screen | New `JPanel implements MainFrame.Screen` in `View/`, add a `case` in `AppController.go` and a breadcrumb in `CRUMBS` |
 | Add a dialog | Use `Modal` + `GameDialogs` patterns; widths via `Theme.css` |
 | Change colors / fonts | `View/Theme.java` |
-| Add default questions | `resources/data/questions_default.tsv` (id, level, topic, text, 4 answers, correct index 0–3). Existing installs keep their own `data/questions.dat` – delete it to reload defaults |
+| Add default questions | `resources/data/questions_default.tsv` (id, level, topic, text, 4 answers, correct index 0–3) and `docs/questions_Elephant.xlsx`. Then rebuild `data/questions.accdb`: delete it, start the game (or `new QuestionBank(path)`), and commit the new file. Keep the bank at 40 questions (Exercise 6) unless the staff say otherwise |
+| Change the question database | `QuestionBank` storage section (`connect`, `readDatabase`, `save`); the driver jars are in `lib/` and are packed into the JAR by `build.sh` / `build.bat` |
 | Change the history format | **Do not** – the template is fixed by the course (if the staff change it: `HistoryRepository`, `HistoryPanel`, README, SRS §3.6.1) |
 | Change bot behaviour | `Controller/BotStrategy.java` (one class per level; Hard: weights in `Eval`), add a level = new `BotStrategy` class + a case in `forLevel` and a button in `SetupPanel`; `GameController.land()` (question answer logic), `GameController.surprise()` (surprise handling), sleep delays throughout |
 
@@ -379,7 +388,7 @@ Verified so far on **OpenJDK 17, Linux (headless / Xvfb)**, and on **Windows 10 
 * **Branches**: one branch per member (`habib`, …) merged into `main` by pull request; commit at least weekly (graded per member).
 * **Commit messages**: short imperative summary; mention the SRS ID when relevant (for example `FR-MOV-09: stop in front of an opponent Double Block`).
 * **Before every push / submission**: build (`./build.sh`), run `sh test/run_tests.sh`, start the JAR and play a short Easy game and a few Medium turns, make sure `LudoElephant.jar` is rebuilt and committed.
-* **Never commit** `bin/`, `test-bin/`, `data/admin.dat`, `data/questions.dat` (already in `.gitignore`).
+* **Never commit** `bin/`, `test-bin/`, `data/admin.dat`, `data/questions.dat` (already in `.gitignore`). `data/questions.accdb` **is** committed (the 40 default questions); do not commit it after testing admin edits on it.
 * **Code style**: Javadoc on public classes/methods; the existing code uses compact one-line statements – keep it consistent or reformat a whole file at once, not half of it.
 * **Do not**: rename the `Model` / `View` / `Controller` packages; touch the CSV schema; put Swing code in `Model`; block the EDT with the game flow.
 
@@ -410,6 +419,12 @@ When saved games exist but the difficulty / name filters hide all of them, the H
 
 **State pattern (Samah – iteration 2, approved by the TA; finished 3 December 2026, PR #12)**
 The phase of a turn is a `TurnState` object (see §4.3, §4.4). Bots play from the states' entry actions, so the six copies of the bot code in `GameController` are gone. Two bugs were found by the new tests and fixed: `SurpriseHandler.OpponentHandler` crashed with a NullPointerException when a human had to click an opponent's piece (a `? :` unboxed the window's `null`), and `finish()` did not block input (now it switches to `OVER`).
+
+**Iteration 3 (Habib – 8 December 2026, Exercise 6)**
+* **Questions in a database** (the exercise requires it): `QuestionBank` now stores the bank in the MS Access database `data/questions.accdb` through UCanAccess (the same driver the course's other projects use). The libraries are in `lib/` and packed into the JAR, so the double-click still works. The correct answers stay encrypted.
+* **Exactly 40 questions** (part 5), all from the lectures and practices up to Exercise 6; the Excel `docs/questions_Elephant.xlsx` and the database hold the same questions.
+* **JUnit 4 tests** (part 2c): `test/AllUnitTests.java` (suite), `test/Model/GameTest.java` (15 tests), `test/Controller/DesignedCasesTest.java` (Habib's white-box and black-box cases). The test document `iteration3_tests_Elephant` has the control-flow graphs, equivalence classes and the results table.
+* **Fix:** leaving a game while a bot step was pending printed a `RejectedExecutionException` (the bot tried to schedule work on the stopped game thread); `GameController.runLater` now ignores work after the game was left.
 
 **Ideas for the bonus points**
 * Sound effects and piece animations; an "explanation" text after each question; player statistics from the history file; import / export of questions; save and resume; key derived from the admin password; localization (the course material is bilingual).
