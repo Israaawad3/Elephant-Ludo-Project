@@ -129,6 +129,7 @@ public class MainFrame extends JFrame {
                     }
                 });
         setIconImage(Theme.image("cat_die.png"));
+        Sound.installButtonClicks();                                       // a click sound for every button of the program
         JPanel root =
                 new JPanel(new BorderLayout()) {
                     @Override
