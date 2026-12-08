@@ -69,6 +69,7 @@ LudoElephant/
 * **State** – `TurnState`: each phase of a turn is its own class (`RollState`, `MoveState`, `NoMoveState`, `ChooseState`, `BUSY`, `OVER`). `GameController` is the Context: Roll, OK – continue and piece clicks are passed to the current state, which accepts only its own inputs (so a double click cannot roll or move twice), and bots play from the states' entry actions.
 
 ## Interface notes
+* Every part of the window uses the game's own look – no default Java widgets: slim themed scroll bars, cream tooltips, themed drop-down lists, a pink frame on the field being typed in, a highlight on the table row under the mouse, and the system's own file window for import / export.
 * Questions, surprises and confirmations open as **cards inside the window** (the game is dimmed behind them), so they are always centered and never hidden behind other windows.
 * Screens are centered in the window and adapt to its size. The board scales to the free space and always fits the visible area; the minimum window size is 1100 × 700 (on smaller screens the window shrinks to fit).
 * Text widths are corrected at start-up for the screen's resolution, so the layout looks the same on Windows, macOS and Linux.

@@ -118,6 +118,7 @@ public class MainFrame extends JFrame {
      */
     public MainFrame(AppController app) {
         super("Ludo – Educational Edition · Group Elephant");
+        ThemedScrollBarUI.install();                                       // themed scroll bars everywhere, before any screen is built
         this.app = app;
         this.dialogs = new GameDialogs(this);
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
