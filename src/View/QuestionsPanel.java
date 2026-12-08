@@ -43,7 +43,7 @@ public class QuestionsPanel extends JPanel implements MainFrame.Screen, MainFram
         JScrollPane sp = Widgets.paperTable(table, 56, 400);
         int[] wd = {60, 470, 150, 140, 220, 210}; for (int i = 0; i < wd.length; i++) table.getColumnModel().getColumn(i).setPreferredWidth(wd[i]);
         table.getColumnModel().getColumn(0).setMaxWidth(70); table.getColumnModel().getColumn(5).setMinWidth(200); table.getColumnModel().getColumn(5).setMaxWidth(220);
-        table.getColumnModel().getColumn(3).setCellRenderer(new Widgets.LevelPill());
+        table.getColumnModel().getColumn(3).setMinWidth(158); table.getColumnModel().getColumn(3).setCellRenderer(new Widgets.LevelPill());
         table.getColumnModel().getColumn(5).setCellRenderer(new ActionsRenderer());
         table.addMouseListener(new MouseAdapter() { public void mouseClicked(MouseEvent e) {
             int r = table.rowAtPoint(e.getPoint()), c = table.columnAtPoint(e.getPoint()); if (r < 0) return;
@@ -75,11 +75,10 @@ public class QuestionsPanel extends JPanel implements MainFrame.Screen, MainFram
     }
     /** Saves all questions to a CSV file chosen by the administrator (opens in Excel). */
     private void exportCsv() {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setSelectedFile(new java.io.File("ludo_questions.csv"));
-        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        java.io.File file = Widgets.chooseFile(this, "Export questions", true, "ludo_questions.csv", "csv");
+        if (file == null) return;
         try {
-            QuestionCsv.export(bank.all(), chooser.getSelectedFile().toPath());
+            QuestionCsv.export(bank.all(), file.toPath());
             app.frame().toast(bank.all().size() + " questions exported", false);
         } catch (Exception ex) {
             app.frame().toast("Export failed: " + ex.getMessage(), true);
@@ -90,11 +89,10 @@ public class QuestionsPanel extends JPanel implements MainFrame.Screen, MainFram
      * the valid questions after the administrator confirms. The rules are the same as in the question form.
      */
     private void importCsv() {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("CSV files", "csv"));
-        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        java.io.File file = Widgets.chooseFile(this, "Import questions (CSV)", false, null, "csv");
+        if (file == null) return;
         QuestionCsv.ParseResult pr;
-        try { pr = QuestionCsv.parse(chooser.getSelectedFile().toPath()); }
+        try { pr = QuestionCsv.parse(file.toPath()); }
         catch (Exception ex) { app.dialogs().info("Import failed", "The file could not be read: " + GameDialogs.esc(String.valueOf(ex.getMessage()))); return; }
         if (pr.rows.isEmpty()) { app.dialogs().info("Nothing to import", "No question could be read from this file." + problems(pr.errors)); return; }
         if (!app.dialogs().confirm("Import questions?", pr.rows.size() + " question" + (pr.rows.size() == 1 ? "" : "s") + " can be read from the file. Each one is checked with the rules of the question form."

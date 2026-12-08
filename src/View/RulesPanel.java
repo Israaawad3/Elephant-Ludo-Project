@@ -100,9 +100,10 @@ public class RulesPanel extends JPanel implements MainFrame.Screen, MainFrame.To
         setLayout(new BorderLayout(0, 10));
         Widgets.Ticket back = Widgets.back("Back");
         back.addActionListener(e -> app.rulesBack());
-        add(
-                Widgets.row(10, new Widgets.Scrap("Game rules"), Widgets.glue(), back),
-                BorderLayout.NORTH);
+        JPanel head = new JPanel(new MaxWidth(1000));                         // title and Back line up with the text column below
+        head.setOpaque(false);
+        head.add(Widgets.row(10, new Widgets.Scrap("Game rules"), Widgets.glue(), back));
+        add(head, BorderLayout.NORTH);
         Widgets.Paper paper = new Widgets.Paper();
         paper.setLayout(new BorderLayout());
         paper.add(rulesPane());

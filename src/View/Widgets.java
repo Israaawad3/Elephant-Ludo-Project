@@ -465,7 +465,13 @@ public final class Widgets {
         }
     }
 
-    /** The rounded dark frame of input fields and dropdowns. */
+    /** Repaints a field when it gains or loses the keyboard focus, so its frame color follows the focus. */
+    static final java.awt.event.FocusListener REPAINT_ON_FOCUS = new java.awt.event.FocusAdapter() {
+        @Override public void focusGained(java.awt.event.FocusEvent e) { e.getComponent().repaint(); }
+        @Override public void focusLost(java.awt.event.FocusEvent e) { e.getComponent().repaint(); }
+    };
+
+    /** The rounded dark frame of input fields and dropdowns (pink while the field has the keyboard focus). */
     public static Border fieldBorder() {
         return new CompoundBorder(
                 new AbstractBorder() {
@@ -473,8 +479,9 @@ public final class Widgets {
                     public void paintBorder(Component c, Graphics g0, int x, int y, int w, int h) {
                         Graphics2D g = (Graphics2D) g0.create();
                         Theme.quality(g);
-                        g.setColor(Theme.INK);
-                        g.setStroke(new BasicStroke(2f));
+                        boolean focus = c.isFocusOwner() || (c instanceof JComboBox && ((JComboBox<?>) c).isPopupVisible());
+                        g.setColor(focus ? Theme.PINK.darker() : Theme.INK);       // the field being typed in is outlined in pink
+                        g.setStroke(new BasicStroke(focus ? 2.6f : 2f));
                         g.draw(new RoundRectangle2D.Double(x + 1, y + 1, w - 3, h - 3, 16, 16));
                         g.dispose();
                     }
@@ -499,6 +506,7 @@ public final class Widgets {
         f.setBorder(fieldBorder());
         f.setOpaque(true);
         if (f instanceof JTextField) ((JTextField) f).setCaretColor(Theme.INK);
+        f.addFocusListener(REPAINT_ON_FOCUS);
         return f;
     }
 
@@ -555,6 +563,20 @@ public final class Widgets {
         c.setOpaque(false);
         c.setPreferredSize(new Dimension(170, 46));
         c.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        c.addFocusListener(REPAINT_ON_FOCUS);
+        c.setRenderer(new DefaultListCellRenderer() {                         // roomy rows in the open list; the closed box keeps its look
+            @Override
+            public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean sel, boolean f) {
+                super.getListCellRendererComponent(l, v, i, sel, false);
+                if (i >= 0) {
+                    setBorder(new EmptyBorder(8, 12, 8, 12));
+                    setFont(sel ? Theme.bodyBold(17) : Theme.body(17));
+                    setBackground(sel ? Theme.PINK : Theme.FIELD);
+                    setForeground(Theme.INK);
+                }
+                return this;
+            }
+        });
         return c;
     }
 
@@ -668,6 +690,9 @@ public final class Widgets {
         }
     }
 
+    /** Client property of a paper table: the row under the mouse, highlighted by the viewport. */
+    private static final String HOVER_ROW = "ludo.hoverRow";
+
     /** Applies the prototype table look and returns a transparent scroll pane sized to its rows. */
     public static JScrollPane paperTable(JTable t, int rowHeight, int maxHeight) {
         t.setShowGrid(false);
@@ -706,6 +731,42 @@ public final class Widgets {
                         return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
                     }
                 };
+        JViewport vp =                                                             // paints a soft highlight behind the row under the mouse
+                new JViewport() {
+                    @Override
+                    protected void paintComponent(Graphics g0) {
+                        super.paintComponent(g0);
+                        Object h = t.getClientProperty(HOVER_ROW);
+                        int r = h instanceof Integer ? (Integer) h : -1;
+                        if (r < 0 || r >= t.getRowCount()) return;
+                        Rectangle rr = t.getCellRect(r, 0, true);
+                        Point p = SwingUtilities.convertPoint(t, 0, rr.y, this);
+                        Graphics2D g = (Graphics2D) g0.create();
+                        Theme.quality(g);
+                        g.setColor(new Color(255, 252, 244, 190));
+                        g.fill(new RoundRectangle2D.Double(p.x + 2, p.y + 3, t.getWidth() - 4, rr.height - 6, 14, 14));
+                        g.dispose();
+                    }
+                };
+        vp.setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
+        vp.setView(t);
+        sp.setViewport(vp);
+        MouseAdapter hover =
+                new MouseAdapter() {
+                    @Override
+                    public void mouseMoved(MouseEvent e) {
+                        int r = t.rowAtPoint(e.getPoint());
+                        if (!Integer.valueOf(r).equals(t.getClientProperty(HOVER_ROW))) { t.putClientProperty(HOVER_ROW, r); vp.repaint(); }
+                    }
+
+                    @Override
+                    public void mouseExited(MouseEvent e) {
+                        t.putClientProperty(HOVER_ROW, -1);
+                        vp.repaint();
+                    }
+                };
+        t.addMouseMotionListener(hover);
+        t.addMouseListener(hover);
         sp.setOpaque(false);
         sp.getViewport().setOpaque(false);
         sp.setBorder(BorderFactory.createEmptyBorder());
@@ -746,6 +807,20 @@ public final class Widgets {
             b.setOpaque(false);
             b.setPreferredSize(new Dimension(30, 30));
             return b;
+        }
+
+        /** The open list: cream rows with padding, the hovered row in pink, a dark rounded frame. */
+        @Override
+        protected javax.swing.plaf.basic.ComboPopup createPopup() {
+            javax.swing.plaf.basic.BasicComboPopup p = new javax.swing.plaf.basic.BasicComboPopup(comboBox);
+            p.setBorder(new CompoundBorder(BorderFactory.createLineBorder(Theme.INK, 2), new EmptyBorder(4, 0, 4, 0)));
+            JList<Object> list = p.getList();
+            list.setBackground(Theme.FIELD);
+            list.setForeground(Theme.INK);
+            list.setSelectionBackground(Theme.PINK);
+            list.setSelectionForeground(Theme.INK);
+            list.setFont(Theme.body(17));
+            return p;
         }
 
         @Override
@@ -882,5 +957,29 @@ public final class Widgets {
             g.drawImage(img, (getWidth() - w) / 2, (getHeight() - h) / 2, w, h, null);
             g.dispose();
         }
+    }
+
+    /**
+     * Asks for a file with the operating system's own file window (Finder on macOS, Explorer on Windows) instead of
+     * the plain Swing file chooser.
+     *
+     * @param owner a component of the window
+     * @param title title of the file window
+     * @param save true to save a file, false to open one
+     * @param name suggested file name when saving (may be null)
+     * @param ext the file extension to show when opening, for example "csv" (may be null)
+     * @return the chosen file, or null if the user cancelled
+     */
+    public static java.io.File chooseFile(Component owner, String title, boolean save, String name, String ext) {
+        Window w = SwingUtilities.getWindowAncestor(owner);
+        FileDialog d = w instanceof Frame ? new FileDialog((Frame) w, title, save ? FileDialog.SAVE : FileDialog.LOAD)
+                : new FileDialog((Frame) null, title, save ? FileDialog.SAVE : FileDialog.LOAD);
+        if (name != null) d.setFile(name);
+        if (!save && ext != null) d.setFilenameFilter((dir, n) -> n.toLowerCase().endsWith("." + ext));
+        d.setVisible(true);
+        if (d.getFile() == null) return null;
+        java.io.File f = new java.io.File(d.getDirectory(), d.getFile());
+        if (save && ext != null && !f.getName().toLowerCase().endsWith("." + ext)) f = new java.io.File(f.getParentFile(), f.getName() + "." + ext);
+        return f;
     }
 }

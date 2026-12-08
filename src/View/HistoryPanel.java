@@ -33,7 +33,7 @@ public class HistoryPanel extends JPanel implements MainFrame.Screen, MainFrame.
     private final AppController app;
     private final JPanel content = Widgets.column();
     private final JComboBox<String> filter = Widgets.combo(new String[]{ALL, "Easy", "Medium", "Hard"});
-    private final JTextField nameSearch = new JTextField(14);
+    private final JTextField nameSearch = Widgets.textField(15);
 
     /**
      * Creates the history screen and loads the history file. The last chosen difficulty filter is
@@ -63,8 +63,10 @@ public class HistoryPanel extends JPanel implements MainFrame.Screen, MainFrame.
         JLabel filterLabel = Widgets.label("Filter by difficulty:", Theme.bodyBold(17), Theme.INK);
         JLabel nameLabel = Widgets.label("Search by name:", Theme.bodyBold(17), Theme.INK);
         nameSearch.setText(app.historyNameFilter());
-        nameSearch.setFont(Theme.body(15));
-        nameSearch.setMaximumSize(new Dimension(200, 36));
+        nameSearch.setToolTipText("Part of a name – any place, any case");
+        Dimension ns = new Dimension(220, filter.getPreferredSize().height);    // same height as the difficulty filter next to it
+        nameSearch.setPreferredSize(ns);
+        nameSearch.setMaximumSize(ns);
         nameSearch.getDocument().addDocumentListener(new DocumentListener() {
             private void onChange() { app.setHistoryNameFilter(nameSearch.getText().trim()); fill(); }
             public void insertUpdate(DocumentEvent e) { onChange(); }
@@ -238,11 +240,10 @@ public class HistoryPanel extends JPanel implements MainFrame.Screen, MainFrame.
 
     /** Saves a copy of the history file where the user chooses, and reports the result. */
     private void exportCsv() {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setSelectedFile(new java.io.File("ludo_history.csv"));
-        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        java.io.File file = Widgets.chooseFile(this, "Export game history", true, "ludo_history.csv", "csv");
+        if (file == null) return;
         try {
-            app.history().exportTo(chooser.getSelectedFile().toPath());
+            app.history().exportTo(file.toPath());
             app.frame().toast("History exported", false);
         } catch (Exception ex) {
             app.frame().toast("Export failed: " + ex.getMessage(), true);
