@@ -152,14 +152,7 @@ public class GamePanel extends JPanel
         pill.setBorder(new EmptyBorder(0, 8, 0, 10));
         levelHint = Widgets.hint(game.difficulty.label, true);
         JButton help = circle(Icons.Kind.HELP, "Game rules"),
-                pause = circle(Icons.Kind.PAUSE, "Pause"),
-                sound = circle(() -> Sound.isMuted() ? Icons.Kind.MUTE : Icons.Kind.SOUND, Sound.isMuted() ? "Sound off – click to turn it on" : "Sound on – click to mute");
-        sound.addActionListener(e -> {
-            Sound.setMuted(!Sound.isMuted());
-            sound.setToolTipText(Sound.isMuted() ? "Sound off – click to turn it on" : "Sound on – click to mute");
-            sound.repaint();
-            app.frame().toast(Sound.isMuted() ? "Sound off" : "Sound on", false);
-        });
+                pause = circle(Icons.Kind.PAUSE, "Pause");
         help.addActionListener(e -> pauseMenu(true));
         pause.addActionListener(e -> pauseMenu(false));
         side.add(
@@ -168,7 +161,6 @@ public class GamePanel extends JPanel
                         pill,
                         levelHint,
                         Widgets.glue(),
-                        sound,
                         help,
                         pause));
         side.add(Box.createVerticalStrut(8));
@@ -302,7 +294,7 @@ public class GamePanel extends JPanel
 
     private JButton circle(Icons.Kind k, String tip) { return circle(() -> k, tip); }
 
-    /** A round button whose icon is chosen when it is painted (used by the sound on / off button). */
+    /** A round button whose icon is chosen when it is painted. */
     private JButton circle(java.util.function.Supplier<Icons.Kind> k, String tip) {
         JButton b =
                 new JButton() {

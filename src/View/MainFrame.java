@@ -140,7 +140,10 @@ public class MainFrame extends JFrame {
                     }
                 };
         JLabel mini = Widgets.label("LUDO", Theme.title(30), Theme.PINK);
-        JPanel top = Widgets.row(12, mini, crumbs);
+        JPanel top = new JPanel(new BorderLayout());
+        top.setOpaque(false);
+        top.add(Widgets.row(12, mini, crumbs), BorderLayout.CENTER);
+        top.add(muteButton(), BorderLayout.EAST);                            // sound on / off, in the corner of every screen
         top.setBorder(new EmptyBorder(8, 24, 4, 24));
         root.add(top, BorderLayout.NORTH);
         JScrollPane sp = new JScrollPane(holder);
@@ -162,6 +165,49 @@ public class MainFrame extends JFrame {
         setMinimumSize(new Dimension(Math.min(1100, w), Math.min(700, h)));
         setSize(w, h);
         setLocationRelativeTo(null);
+    }
+
+    /**
+     * The sound on / off button in the top-right corner of the window, shown on every screen (also during a
+     * game, away from the board and the game buttons). It switches all sounds – game effects and button clicks –
+     * and the choice is remembered for the next start ({@link Sound#setMuted}).
+     */
+    private JButton muteButton() {
+        JButton b =
+                new JButton() {
+                    @Override
+                    protected void paintComponent(Graphics g0) {
+                        Graphics2D g = (Graphics2D) g0.create();
+                        Theme.quality(g);
+                        boolean hot = getModel().isRollover();
+                        Color c = hot ? Theme.PAPER : Theme.LIGHT_TEXT;
+                        double d = Math.min(getWidth(), getHeight()) - 3, ox = (getWidth() - d) / 2, oy = (getHeight() - d) / 2;
+                        g.setColor(c);
+                        g.setStroke(new BasicStroke(1.6f));
+                        g.draw(new java.awt.geom.Ellipse2D.Double(ox, oy, d, d));
+                        Icons.draw(g, Sound.isMuted() ? Icons.Kind.MUTE : Icons.Kind.SOUND, ox + d / 2 - 9, oy + d / 2 - 9, 18, c);
+                        g.dispose();
+                    }
+                };
+        Dimension size = new Dimension(34, 34);
+        b.setPreferredSize(size);
+        b.setMinimumSize(size);
+        b.setMaximumSize(size);
+        b.setContentAreaFilled(false);
+        b.setBorderPainted(false);
+        b.setFocusPainted(false);
+        b.setRolloverEnabled(true);
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        Runnable tip = () -> b.setToolTipText(Sound.isMuted() ? "Sound off – click to turn it on" : "Sound on – click to mute");
+        tip.run();
+        b.addActionListener(
+                e -> {
+                    Sound.setMuted(!Sound.isMuted());
+                    tip.run();
+                    b.repaint();
+                    toast(Sound.isMuted() ? "Sound off" : "Sound on", false);
+                });
+        return b;
     }
 
     /** The dialogs (question, surprise, confirm, info) shown as cards inside this window. */
