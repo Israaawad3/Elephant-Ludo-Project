@@ -99,7 +99,7 @@ public class GameDialogs implements GameUI {
                                     Widgets.Ticket.Variant.LIME,
                                     Widgets.Ticket.Size.BIG);
                     confirm.setEnabled(false);
-                    Widgets.Note fb = new Widgets.Note("", "info");
+                    Widgets.Note fb = new Widgets.Note("", "info").width(540);
                     fb.setVisible(false);
                     fb.setAlignmentX(0);
                     for (int i = 0; i < 4; i++) {
@@ -134,7 +134,7 @@ public class GameDialogs implements GameUI {
                                 fb.setKind(ok ? "info" : "err");
                                 String check = Theme.symbolHtml("✓"), cross = Theme.symbolHtml("✗");
                                 fb.setText(
-                                        ok
+                                        (ok
                                                 ? "<b>"
                                                         + check
                                                         + " Correct! The piece moves "
@@ -146,7 +146,10 @@ public class GameDialogs implements GameUI {
                                                         + check
                                                         + ". The piece moves "
                                                         + st
-                                                        + " back.</b>");
+                                                        + " back.</b>")
+                                        + (q.explanation == null || q.explanation.isBlank()
+                                                ? ""
+                                                : "<br><b>Why:</b> " + esc(q.explanation)));   // the educational part: why the answer is right
                                 fb.setVisible(true);
                                 confirm.setText("CONTINUE");
                                 m.pack();

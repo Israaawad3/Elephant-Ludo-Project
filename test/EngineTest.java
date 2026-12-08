@@ -79,6 +79,36 @@ public class EngineTest {
         }
         return rows == defaultCount() && texts && !plain;
     }
+    /** Explanations (iteration 3): defaults, database round trip, length rule, old files and old databases without the column. */
+    static void explanationChecks() throws Exception {
+        QuestionBank qb = new QuestionBank(tmp.resolve("q-expl.accdb"));
+        check(qb.all().stream().allMatch(q -> !q.explanation.isBlank()), "explanation: every default question has an explanation");
+        String[] ok = {"Stub", "Driver", "Mock", "Spy"};
+        qb.add(Difficulty.HARD, "Testing", "Which helper calls the unit under test?", ok, 1, "A driver calls the unit; a stub is called by it.");
+        Question back = null; for (Question q : new QuestionBank(tmp.resolve("q-expl.accdb")).all()) if (q.text.startsWith("Which helper calls")) back = q;
+        check(back != null && back.explanation.equals("A driver calls the unit; a stub is called by it."), "explanation: saved in the database and read back");
+        check(qb.check(null, Difficulty.EASY, "Another question?", ok, 0, "x".repeat(301)).explanation != null
+            && qb.check(null, Difficulty.EASY, "Another question?", ok, 0, "x".repeat(300)).ok(), "explanation: at most 300 characters (300 accepted, 301 refused)");
+        Question nine = QuestionBank.parseLine("7\teasy\tT\tText?\tA\tB\tC\tD\t1");
+        check(nine != null && nine.explanation.isEmpty(), "explanation: a line without the 10th field is still read (no explanation)");
+        // an older database (iteration 3, first version) has no Explanation column
+        Path old = tmp.resolve("q-old.accdb");
+        try (java.sql.Connection c = java.sql.DriverManager.getConnection("jdbc:ucanaccess://" + old.toAbsolutePath() + ";newdatabaseversion=V2010;immediatelyReleaseResources=true");
+             java.sql.Statement st = c.createStatement()) {
+            st.execute("CREATE TABLE Questions (ID INTEGER PRIMARY KEY, QuestionLevel VARCHAR(10), Topic VARCHAR(100), QuestionText MEMO, Answer1 VARCHAR(150), Answer2 VARCHAR(150), Answer3 VARCHAR(150), Answer4 VARCHAR(150), CorrectAnswer VARCHAR(100))");
+            QuestionBank src = new QuestionBank(tmp.resolve("q-src.accdb"));
+            try (java.sql.ResultSet r = java.sql.DriverManager.getConnection("jdbc:ucanaccess://" + tmp.resolve("q-src.accdb").toAbsolutePath() + ";immediatelyReleaseResources=true")
+                     .createStatement().executeQuery("SELECT ID, QuestionLevel, Topic, QuestionText, Answer1, Answer2, Answer3, Answer4, CorrectAnswer FROM Questions")) {
+                java.sql.PreparedStatement ins = c.prepareStatement("INSERT INTO Questions VALUES (?,?,?,?,?,?,?,?,?)");
+                while (r.next()) { for (int i = 1; i <= 9; i++) ins.setObject(i, r.getObject(i)); ins.executeUpdate(); }
+            }
+        }
+        QuestionBank oldBank = new QuestionBank(old);
+        check(oldBank.all().size() == defaultCount() && oldBank.skippedLines() == 0, "explanation: an older database without the Explanation column still opens");
+        oldBank.update(oldBank.all().get(0), oldBank.all().get(0).level, "Agile", oldBank.all().get(0).text, oldBank.all().get(0).options, oldBank.all().get(0).correct, "Added later.");
+        check(new QuestionBank(old).all().get(0).explanation.equals("Added later."), "explanation: saving adds the column to the older database");
+    }
+
     /** A Medium game where player 0's piece 0 will land on a "Move an opponent back" surprise with the roll {3, 2}. */
     static GameController opponentSurprise(FakeUI ui, int n) {
         GameController c = newGame(Difficulty.MEDIUM, n, ui); Game g = c.game(); g.turn = 0;
@@ -391,6 +421,7 @@ public class EngineTest {
         check(bank.all().size() == defaultCount(), "default question bank loaded (" + bank.all().size() + ")");
         check(correctAnswersEncrypted(tmp.resolve("questions.accdb")), "question database: one row per default question in the Questions table, the correct answers are stored encrypted");
         questionBankChecks();
+        explanationChecks();
         botPauseChecks();
         botStrategyChecks();
         HistoryRepository.LoadResult lr = repo.load();

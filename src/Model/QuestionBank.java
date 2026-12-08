@@ -17,6 +17,8 @@ import java.util.*;
  */
 public class QuestionBank {
     public static final int MIN_TOTAL = 30, MIN_PER_LEVEL = 5;
+    /** Maximum length of the explanation shown after a question is answered. */
+    public static final int MAX_EXPLANATION = 300;
     private final List<Question> questions = new ArrayList<>();
     private final Path file;
     private int nextId = 1;
@@ -72,11 +74,11 @@ public class QuestionBank {
 
     /** The problems found when checking a question before it is saved; each field is null when that part is valid. */
     public static final class Problems {
-        /** Problem with the question text, the four answers / correct answer, or the level. */
-        public String text, answers, level;
+        /** Problem with the question text, the four answers / correct answer, the level, or the explanation. */
+        public String text, answers, level, explanation;
         /** @return true if nothing is wrong and the question may be saved */
-        public boolean ok() { return text == null && answers == null && level == null; }
-        @Override public String toString() { return String.join(" ", Objects.toString(text, ""), Objects.toString(answers, ""), Objects.toString(level, "")).trim(); }
+        public boolean ok() { return text == null && answers == null && level == null && explanation == null; }
+        @Override public String toString() { return String.join(" ", Objects.toString(text, ""), Objects.toString(answers, ""), Objects.toString(level, ""), Objects.toString(explanation, "")).trim(); }
     }
 
     /**
@@ -91,7 +93,17 @@ public class QuestionBank {
      * @return the problems found (see {@link Problems#ok()})
      */
     public Problems check(Question editing, Difficulty level, String text, String[] opts, int correct) {
+        return check(editing, level, text, opts, correct, "");
+    }
+    /**
+     * Same as {@link #check(Question, Difficulty, String, String[], int)}, and the optional explanation may have at
+     * most {@link #MAX_EXPLANATION} characters.
+     * @param explanation why the correct answer is right (may be empty)
+     * @return the problems found (see {@link Problems#ok()})
+     */
+    public Problems check(Question editing, Difficulty level, String text, String[] opts, int correct, String explanation) {
         Problems p = new Problems();
+        if (explanation != null && explanation.trim().length() > MAX_EXPLANATION) p.explanation = "The explanation can have at most " + MAX_EXPLANATION + " characters.";
         String t = text == null ? "" : text.trim();
         if (t.isEmpty()) p.text = "Enter the question text.";
         else if (t.length() > 300) p.text = "The question text can have at most 300 characters.";
@@ -114,19 +126,32 @@ public class QuestionBank {
      * Adds a new question and saves the bank.
      * @throws IllegalArgumentException if the question is not valid (see {@link #check})
      */
-    public void add(Difficulty level, String topic, String text, String[] opts, int correct) {
-        Problems p = check(null, level, text, opts, correct);
+    public void add(Difficulty level, String topic, String text, String[] opts, int correct) { add(level, topic, text, opts, correct, ""); }
+    /**
+     * Adds a new question with an explanation and saves the bank.
+     * @param explanation why the correct answer is right (may be empty)
+     * @throws IllegalArgumentException if the question is not valid (see {@link #check})
+     */
+    public void add(Difficulty level, String topic, String text, String[] opts, int correct, String explanation) {
+        Problems p = check(null, level, text, opts, correct, explanation);
         if (!p.ok()) throw new IllegalArgumentException(p.toString());
-        questions.add(new Question(nextId++, level, topic, text.trim(), trimAll(opts), correct)); save();
+        questions.add(new Question(nextId++, level, topic, text.trim(), trimAll(opts), correct, explanation)); save();
     }
     /**
      * Changes an existing question and saves the bank.
      * @throws IllegalArgumentException if the new values are not valid (see {@link #check})
      */
-    public void update(Question q, Difficulty level, String topic, String text, String[] opts, int correct) {
-        Problems p = check(q, level, text, opts, correct);
+    public void update(Question q, Difficulty level, String topic, String text, String[] opts, int correct) { update(q, level, topic, text, opts, correct, q.explanation); }
+    /**
+     * Changes an existing question, including its explanation, and saves the bank.
+     * @param explanation why the correct answer is right (may be empty)
+     * @throws IllegalArgumentException if the new values are not valid (see {@link #check})
+     */
+    public void update(Question q, Difficulty level, String topic, String text, String[] opts, int correct, String explanation) {
+        Problems p = check(q, level, text, opts, correct, explanation);
         if (!p.ok()) throw new IllegalArgumentException(p.toString());
-        q.level = level; q.topic = topic; q.text = text.trim(); q.options = trimAll(opts); q.correct = correct; save();
+        q.level = level; q.topic = topic; q.text = text.trim(); q.options = trimAll(opts); q.correct = correct;
+        q.explanation = explanation == null ? "" : explanation.trim(); save();
     }
     private static String[] trimAll(String[] a) { String[] r = new String[a.length]; for (int i = 0; i < a.length; i++) r[i] = a[i].trim(); return r; }
     /**
@@ -195,7 +220,7 @@ public class QuestionBank {
             String[] opts = {f[4], f[5], f[6], f[7]};
             if (id < 1 || correct < 0 || correct > 3 || f[3].isBlank()) return null;
             for (String o : opts) if (o.isBlank()) return null;
-            return new Question(id, level, f[2], f[3], opts, correct);
+            return new Question(id, level, f[2], f[3], opts, correct, f.length > 9 ? f[9] : "");   // 10th field: the optional explanation
         } catch (IllegalArgumentException e) { return null; }                     // NumberFormatException or unknown level
     }
 
@@ -207,7 +232,7 @@ public class QuestionBank {
     /** Reads every row of the Questions table into the bank; damaged rows are skipped and counted. */
     private void readDatabase() throws SQLException {
         try (Connection c = connect(); Statement s = c.createStatement();
-             ResultSet r = s.executeQuery("SELECT ID, QuestionLevel, Topic, QuestionText, Answer1, Answer2, Answer3, Answer4, CorrectAnswer FROM " + TABLE + " ORDER BY ID")) {
+             ResultSet r = s.executeQuery("SELECT * FROM " + TABLE + " ORDER BY ID")) {
             Set<Integer> ids = new HashSet<>();
             while (r.next()) {
                 Question q = fromRow(r);
@@ -226,7 +251,8 @@ public class QuestionBank {
             if (id < 1 || text == null || text.isBlank()) return null;
             for (String o : opts) if (o == null || o.isBlank()) return null;
             int correct = decryptCorrect(id, r.getString("CorrectAnswer"));
-            return new Question(id, Difficulty.fromCsv(r.getString("QuestionLevel")), topic == null ? "" : topic, text, opts, correct);
+            String explanation = hasColumn(r.getMetaData(), "Explanation") ? r.getString("Explanation") : "";   // databases of iteration 3 v1 have no such column
+            return new Question(id, Difficulty.fromCsv(r.getString("QuestionLevel")), topic == null ? "" : topic, text, opts, correct, explanation);
         } catch (Exception e) { return null; }
     }
     /**
@@ -242,14 +268,16 @@ public class QuestionBank {
                 try (Statement s = c.createStatement()) {
                     if (!tableExists(c)) s.execute("CREATE TABLE " + TABLE + " (ID INTEGER PRIMARY KEY, QuestionLevel VARCHAR(10) NOT NULL, Topic VARCHAR(100), "
                         + "QuestionText MEMO NOT NULL, Answer1 VARCHAR(150) NOT NULL, Answer2 VARCHAR(150) NOT NULL, Answer3 VARCHAR(150) NOT NULL, "
-                        + "Answer4 VARCHAR(150) NOT NULL, CorrectAnswer VARCHAR(100) NOT NULL)");
+                        + "Answer4 VARCHAR(150) NOT NULL, CorrectAnswer VARCHAR(100) NOT NULL, Explanation MEMO)");
+                    else if (!columnExists(c, "Explanation")) s.execute("ALTER TABLE " + TABLE + " ADD COLUMN Explanation MEMO");   // older database
                     s.executeUpdate("DELETE FROM " + TABLE);
                 }
-                try (PreparedStatement p = c.prepareStatement("INSERT INTO " + TABLE + " (ID, QuestionLevel, Topic, QuestionText, Answer1, Answer2, Answer3, Answer4, CorrectAnswer) VALUES (?,?,?,?,?,?,?,?,?)")) {
+                try (PreparedStatement p = c.prepareStatement("INSERT INTO " + TABLE + " (ID, QuestionLevel, Topic, QuestionText, Answer1, Answer2, Answer3, Answer4, CorrectAnswer, Explanation) VALUES (?,?,?,?,?,?,?,?,?,?)")) {
                     for (Question q : questions) {
                         p.setInt(1, q.id); p.setString(2, q.level.csv); p.setString(3, q.topic); p.setString(4, q.text);
                         for (int i = 0; i < 4; i++) p.setString(5 + i, q.options[i]);
                         p.setString(9, encryptCorrect(q.id, q.correct));
+                        p.setString(10, q.explanation == null ? "" : q.explanation);
                         p.addBatch();
                     }
                     p.executeBatch();
@@ -257,6 +285,13 @@ public class QuestionBank {
                 c.commit();
             }
         } catch (Exception e) { throw new RuntimeException("Could not save the question bank: " + e.getMessage(), e); }
+    }
+    private static boolean columnExists(Connection c, String column) throws SQLException {
+        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("SELECT * FROM " + TABLE + " WHERE 1 = 0")) { return hasColumn(r.getMetaData(), column); }
+    }
+    private static boolean hasColumn(ResultSetMetaData m, String column) throws SQLException {
+        for (int i = 1; i <= m.getColumnCount(); i++) if (column.equalsIgnoreCase(m.getColumnName(i))) return true;
+        return false;
     }
     private static boolean tableExists(Connection c) throws SQLException {
         try (ResultSet r = c.getMetaData().getTables(null, null, null, new String[]{"TABLE"})) {

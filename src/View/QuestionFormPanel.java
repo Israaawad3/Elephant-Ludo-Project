@@ -11,7 +11,7 @@ public class QuestionFormPanel extends JPanel implements MainFrame.Screen, MainF
     public QuestionFormPanel(AppController app, Integer editingId) {
         setOpaque(false); setLayout(new FlowLayout(FlowLayout.CENTER));
         QuestionBank bank = app.bank(); Question q = editingId == null ? null : bank.byId(editingId);
-        JPanel col = Widgets.column(); col.setPreferredSize(new Dimension(780, 760));
+        JPanel col = Widgets.column(); col.setPreferredSize(new Dimension(780, 860));
         col.add(Widgets.left(new Widgets.Scrap(q == null ? "Add question" : "Edit question #" + q.id)));
         Widgets.Paper paper = new Widgets.Paper(); JPanel f = Widgets.column(); paper.setLayout(new BorderLayout()); paper.add(f); paper.setAlignmentX(0);
         JTextArea text = Widgets.styleField(new JTextArea(3, 40)); text.setLineWrap(true); text.setWrapStyleWord(true);
@@ -35,8 +35,13 @@ public class QuestionFormPanel extends JPanel implements MainFrame.Screen, MainF
             JLabel l = Widgets.label(String.valueOf("ABCD".charAt(i)), Theme.bodyBold(17), Theme.INK);
             f.add(Widgets.row(8, corr[i], l, opts[i])); f.add(Box.createVerticalStrut(8));
         }
-        JLabel eOpts = Widgets.label(" ", Theme.bodyBold(16), Theme.BAD); f.add(Widgets.left(eOpts)); f.add(Box.createVerticalStrut(10));
-        if (q != null) { text.setText(q.text); topic.setText(q.topic); level.setSelectedItem(q.level.label); for (int i = 0; i < 4; i++) opts[i].setText(q.options[i]); corr[q.correct].setSelected(true); }
+        JLabel eOpts = Widgets.label(" ", Theme.bodyBold(16), Theme.BAD); f.add(Widgets.left(eOpts)); f.add(Box.createVerticalStrut(4));
+        JTextArea expl = Widgets.styleField(new JTextArea(2, 40)); expl.setLineWrap(true); expl.setWrapStyleWord(true);
+        ((javax.swing.text.AbstractDocument) expl.getDocument()).setDocumentFilter(new Widgets.MaxLen(QuestionBank.MAX_EXPLANATION));
+        f.add(Widgets.left(Widgets.label("<html><b>Explanation</b> <span style='color:#5d4058'>– optional, shown after the question is answered (up to " + QuestionBank.MAX_EXPLANATION + " characters)</span></html>", Theme.body(17), Theme.INK)));
+        JScrollPane es = new JScrollPane(expl); es.setBorder(null); es.setAlignmentX(0); es.setPreferredSize(new Dimension(700, 62)); f.add(es);
+        JLabel eExpl = Widgets.label(" ", Theme.bodyBold(16), Theme.BAD); f.add(Widgets.left(eExpl)); f.add(Box.createVerticalStrut(6));
+        if (q != null) { text.setText(q.text); topic.setText(q.topic); level.setSelectedItem(q.level.label); for (int i = 0; i < 4; i++) opts[i].setText(q.options[i]); corr[q.correct].setSelected(true); expl.setText(q.explanation); }
         else corr[0].setSelected(true);
         Widgets.Ticket cancel = new Widgets.Ticket("Cancel", Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.NORMAL).onPaper(), save = new Widgets.Ticket("Save", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.NORMAL);
         cancel.addActionListener(e -> app.go("questions"));
@@ -45,13 +50,15 @@ public class QuestionFormPanel extends JPanel implements MainFrame.Screen, MainF
             Difficulty lv = Difficulty.fromCsv(((String) level.getSelectedItem()).toLowerCase());
             String[] o = new String[4]; for (int i = 0; i < 4; i++) o[i] = opts[i].getText().trim();
             int sel = -1; for (int i = 0; i < 4; i++) if (corr[i].isSelected()) sel = i;
-            QuestionBank.Problems pr = bank.check(q, lv, t, o, sel);                       // the rules are in the Model (FR-QM-05, FR-QM-06)
+            String ex = expl.getText().trim();
+            QuestionBank.Problems pr = bank.check(q, lv, t, o, sel, ex);                   // the rules are in the Model (FR-QM-05, FR-QM-06)
             eText.setText(pr.text == null ? " " : pr.text);
             eOpts.setText(pr.answers == null ? " " : pr.answers);
             eLevel.setText(pr.level == null ? " " : pr.level);
+            eExpl.setText(pr.explanation == null ? " " : pr.explanation);
             if (!pr.ok()) { app.frame().toast("Not saved – fix the highlighted fields", true); return; }
-            if (q != null) { bank.update(q, lv, tp, t, o, sel); app.go("questions"); app.frame().toast("Question updated", false); }
-            else { bank.add(lv, tp, t, o, sel); app.go("questions"); app.frame().toast("Question added", false); }
+            if (q != null) { bank.update(q, lv, tp, t, o, sel, ex); app.go("questions"); app.frame().toast("Question updated", false); }
+            else { bank.add(lv, tp, t, o, sel, ex); app.go("questions"); app.frame().toast("Question added", false); }
         });
         f.add(Widgets.row(10, cancel, Widgets.glue(), save));
         col.add(paper); add(col);
