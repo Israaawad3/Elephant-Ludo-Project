@@ -249,10 +249,11 @@ public class GamePanel extends JPanel
         }
     }
 
-    /** Shows the seconds left in a human player's turn next to the level (red in the last 5 seconds). */
+    /** While the turn timer counts, shows the seconds left in a human player's turn instead of the level (red in the last 5 seconds). */
     private void showTurnTimer() {
         int left = game.turnSecondsLeft;
-        levelHint.setText(left >= 0 ? game.difficulty.label + " · turn " + left + " s" : game.difficulty.label);
+        levelHint.setText(left >= 0 ? left + " s" : game.difficulty.label);   // short, so the clock and the 3 round buttons still fit at 1100 px
+        levelHint.setToolTipText(left >= 0 ? "Seconds left in this turn (turn timer)" : null);
         levelHint.setForeground(left >= 0 && left <= 5 ? new Color(0xFF8A80) : new Color(0xE2C9DA));
     }
 
