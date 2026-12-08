@@ -1,50 +1,40 @@
-1	easy	Agile	In Agile development, working software is delivered in…	Short iterations	One final release only	Yearly phases	No fixed cycle	0
-2	easy	Scrum	Who removes impediments for the Scrum team?	Product Owner	Scrum Master	The customer	The tester	1
-3	easy	Scrum	What is a typical Sprint length?	6 months	1 day	1–4 weeks	Unlimited	2
-4	easy	MVC	Which MVC part displays information to the user?	Model	View	Controller	None of these	1
-5	easy	MVC	Which MVC part stores the game state?	Model	View	Controller	None of these	0
-6	easy	SRS	What does SRS stand for?	System Release Schedule	Software Review Summary	Source Repository Setup	Software Requirements Specification	3
-7	easy	QA	What does a unit test check?	A single unit of code in isolation	The whole system with real users	Network speed	Screen colors	0
-8	easy	Design Patterns	Which pattern ensures that a class has only one instance?	Observer	Factory Method	Singleton	Adapter	2
-9	easy	Agile	A user story describes a requirement from the point of view of…	The compiler	The user	The database	The server	1
-10	easy	QA	A defect found before release is usually…	Cheaper to fix than after release	More expensive to fix	Impossible to fix	Not worth fixing	0
-11	easy	Scrum	What is the Product Backlog?	A list of bugs only	The team vacation plan	An ordered list of everything the product needs	The final test report	2
-12	medium	Scrum	Who orders (prioritizes) the Product Backlog?	Scrum Master	Product Owner	Developers	Stakeholders	1
-13	medium	Scrum	Which event inspects the Increment with stakeholders at the end of a Sprint?	Sprint Review	Sprint Retrospective	Daily Scrum	Sprint Planning	0
-14	medium	SRS	Which IEEE standard is the recommended practice for an SRS?	IEEE 1058	IEEE 754	IEEE 830	ISO 9001	2
-15	medium	SRS	"The system shall display the main menu within 5 seconds" is a…	Functional requirement	Non-functional requirement	Design pattern	Test case	1
-16	medium	MVC	Which MVC part receives user input and updates the Model?	View	Model	Controller	Database	2
-17	medium	Design Patterns	Which pattern creates objects without naming their exact class?	Factory Method	Observer	Adapter	Singleton	0
-18	medium	Design Patterns	Which pattern lets two incompatible interfaces work together?	Strategy	Adapter	Builder	Observer	1
-19	medium	QA	Verification answers the question…	"Are we building the right product?"	"How much will it cost?"	"Are we building the product right?"	"Who wrote the code?"	2
-20	medium	QA	Black-box testing is based on…	The specification of the behavior	The internal code structure	The compiler settings	The database indexes	0
-21	medium	Agile	Which statement comes from the Agile Manifesto?	Processes over individuals	Responding to change over following a plan	Documentation over working software	Contracts over collaboration	1
-22	medium	Scrum	What is the main purpose of the Daily Scrum?	Approve the budget	Release the product	Write the SRS	Plan the next 24 hours toward the Sprint Goal	3
-23	hard	Design Patterns	In which pattern does an object automatically notify all of its dependents when its state changes?	Strategy	Observer	Builder	Facade	1
-24	hard	Design Patterns	Which pattern lets you swap an algorithm at run time?	Strategy	Singleton	Composite	Proxy	0
-25	hard	Design Patterns	Which pattern adds responsibilities to an object dynamically, without subclassing?	Facade	Singleton	Decorator	Factory Method	2
-26	hard	Design Patterns	Which pattern offers one simple interface to a complex subsystem?	Proxy	Facade	Composite	Observer	1
-27	hard	QA	What is the purpose of regression testing?	To measure response time	To check that a change did not break existing behavior	To validate the requirements with the customer	To find spelling mistakes	1
-28	hard	QA	Boundary value analysis concentrates on…	Values at the edges of input ranges	Random input values	Valid values only	Code comments	0
-29	hard	SRS	According to IEEE 830, a good SRS should NOT contain…	Verifiable requirements	Unique requirement IDs	Design and project-management details	Priorities	2
-30	hard	MVC	Why should the Model not depend on the View?	To make the GUI slower	So the rules can be tested and reused without the GUI	Because Java forbids it	To save disk space	1
-31	hard	Agile	Team velocity is used to…	Estimate how much work fits in an iteration	Measure CPU speed	Count defects	Decide salaries	0
-32	hard	Scrum	What happens in a Sprint Retrospective?	The customer accepts the product	The team inspects its own process and plans improvements	The backlog is deleted	The code is deployed	1
-33	hard	QA	Validation answers the question…	"Are we building the product right?"	"Is the code formatted?"	"Are we building the right product?"	"Is the server online?"	2
-34	easy	Architecture	Which architectural pattern organizes a system into levels, where each level uses only the services of the level below it?	Layered architecture	Pipe and filter	Peer-to-peer	Blackboard	0
-35	easy	Architecture	In a client–server architecture, which part provides shared services, such as data storage, to many users?	The client	The server	The compiler	The keyboard	1
-36	easy	Reviews	In which type of review does the author lead the team through the code or document step by step?	Inspection	Walkthrough	Unit test	Load test	1
-37	easy	Requirements	"The system shall allow 2 to 4 players" is an example of…	A non-functional requirement	A design pattern	A functional requirement	A test report	2
-38	easy	Git	In GitHub, what is a pull request used for?	Deleting a branch	Asking the team to review changes and merge them into another branch	Installing Java	Encrypting the repository	1
-39	medium	Architecture	In the pipe-and-filter pattern, how does data move through the system?	Through a chain of processing steps, each passing its output to the next	Through one shared central database only	By clients sending requests to one server	By plug-ins loaded into a small core	0
-40	medium	Architecture	What is a typical disadvantage of a layered architecture?	It cannot be tested	Passing each request through several layers can slow the system down	It does not allow a database	It can only be used for games	1
-41	medium	Architecture	In a microservices architecture, the system is built as…	One large program deployed as a single unit	Small independent services, each deployed separately and talking over the network	A chain of filters inside one process	Components that all write to one blackboard	1
-42	medium	Reviews	Which review is the most formal, uses checklists and a moderator, and records every defect found?	Walkthrough	Peer review	Inspection	Daily Scrum	2
-43	medium	Risk management	A risk strategy that reduces the impact of a risk if it happens is called…	An avoidance strategy	A minimization strategy	Risk identification	Prototyping	1
-44	hard	Architecture	What is the main idea of Hexagonal architecture (Ports and Adapters)?	The core logic is isolated and reaches the UI, database and other systems only through ports, with an adapter for each technology	Every class must be a Singleton	The user interface holds the business rules	The system must run on six servers	0
-45	hard	Architecture	What is a typical disadvantage of microservices compared with one monolithic program?	Services cannot be scaled	More complexity: network calls, distributed data, and harder testing and deployment	All services must use the same language	Services cannot be deployed independently	1
-46	hard	Architecture	In Event Sourcing, how is the state of the system stored?	Only the current values, overwritten after each change	As an append-only list of events from which the state can be rebuilt	Inside the user interface	As a chain of filters	1
-47	hard	Architecture	Why can a repository architecture (one shared central data store) be risky?	Components cannot share any data	The central store is a single point of failure, and every component depends on its data model	It is always too fast for the users	It cannot be used together with a GUI	1
-48	hard	MVC	In our Ludo game the Model informs the View through a listener when the game changes. What does this achieve?	The Model does not depend on the View classes	The View does not need the Model	The Controller is no longer needed	The Model can draw the board itself	0
-49	medium	Architecture	What is a main advantage of a layered architecture?	A layer can be changed or replaced without affecting the others, as long as its interface stays the same	It is always the fastest possible design	It does not need any testing	It removes the need for a database	0
-50	hard	Architecture	What is a main advantage of a microservices architecture?	There are no network calls between parts of the system	Each service can be developed, deployed and scaled independently	All services share one database table	It is simpler to test than a single program	1
+1	easy	Agile	In Agile development, how is working software delivered?	Incrementally, in short iterations	Once, at the end of the project	Only after all the documentation is approved	In one large yearly release	0
+2	easy	Scrum	Who is responsible for removing impediments that block the Scrum team?	The Product Owner	The stakeholders	The Scrum Master	The customer	2
+3	easy	Agile	A user story describes a requirement from whose point of view?	The database designer	The compiler	The user	The tester	2
+4	medium	Scrum	Who orders (prioritizes) the Product Backlog?	The Product Owner	The Scrum Master	The developers, each for their own tasks	The stakeholders by voting	0
+5	medium	Agile	According to the Agile practice lesson, what is a main problem of the Waterfall model?	It delivers working software every two weeks	It has no planning at all	It cannot be used with version control	Testing comes last, so it is often cut short and quality suffers	3
+6	hard	Scrum	What happens in a Sprint Retrospective?	The customer formally accepts the increment	The Product Owner reorders the backlog for the next release	The team inspects its own way of working and plans improvements	The developers demonstrate the increment to the stakeholders	2
+7	easy	Requirements	"The system shall allow 2 to 4 players" is an example of…	A functional requirement	A non-functional requirement	A domain requirement	A design decision	0
+8	medium	Requirements	The Ludo project text says a captured piece "returns to its starting point". Some read it as the castle, others as the start square (#). This shows…	A non-functional requirement	Requirements imprecision (an ambiguous requirement)	Requirements completeness	A domain requirement	1
+9	medium	Requirements	Which sentence should NOT appear in a specification document, because it cannot be tested?	The system shall allow 2 to 4 players	The board shall be displayed in an optimal way	A wrong hard answer moves the piece back 3 squares	Every finished game is saved to the history CSV file	1
+10	hard	Requirements	Who usually reads the detailed system requirements, but not the user requirements?	Client managers	Software developers	Contractor managers	Nobody – both are read by the same people	1
+11	hard	Requirements	According to IEEE 830, what should a good SRS NOT contain?	Design and project-management details	Verifiable requirements	A unique ID for each requirement	Priorities of the requirements	0
+12	easy	Reviews	In which kind of review does the author lead the team step by step through the design or code?	Inspection	Unit test	Walkthrough	Acceptance test	2
+13	easy	Reviews	In a formal design review (DR) session, what should the review team focus on?	Fixing every defect during the meeting	Detecting defects and deciding whether to approve the product	Evaluating the developer who wrote the design	Planning the budget of the next project	1
+14	medium	Reviews	Which review is the most formal: a specialist checks the document against standards with checklists, and every defect is recorded?	Walkthrough	Inspection	Informal desk check	Daily Scrum	1
+15	medium	QA	About how much more does it cost to remove a defect found by the customer during operation than one found in the requirements phase?	About the same	About 2.5 times more	It is cheaper, because users report it	About 110 times more	3
+16	hard	Reviews	Which pair of rules matches Pressman's guidelines for a successful design review?	Solve each defect at once and let the session run as long as needed	Invite as many people as possible and skip the agenda	Let the author decide alone which comments are recorded	Review the product, not the producer, and keep the team to about 3–5 members	3
+17	hard	Reviews	Inspections and testing complement each other. What can a code inspection NOT check?	Whether the program's performance is good enough	Whether the code follows the coding standard	Whether variables are initialized before use	Whether every loop is certain to terminate	0
+18	easy	Architecture	Which architectural pattern organizes a system into levels, where each level provides services to the level above it?	Layered architecture	Pipe and filter	Client–server	Repository	0
+19	easy	MVC	In the MVC pattern, which component defines how the data is presented to the user?	Model	Controller	Repository	View	3
+20	medium	Architecture	What is a disadvantage of the client–server architecture?	Clients cannot share any service	Data cannot be kept in a shared database	Each server is a single point of failure, and performance depends on the network	Every client must implement every service itself	2
+21	medium	Architecture	What is a typical disadvantage of a layered architecture?	A layer can never be replaced	It cannot work with a database	It can be used only for small systems	Passing a request through several layers can hurt performance	3
+22	medium	Design Patterns	Our SurpriseHandler has a final handle() that announces and logs every surprise and then calls an abstract applyEffect() of each subclass. Which pattern is this?	Observer	Template Method	Factory Method	Singleton	1
+23	medium	Design Patterns	Which pattern lets subclasses decide which class of object is created?	Observer	Factory Method	Template Method	Singleton	1
+24	hard	Architecture	According to the course, which architecture choice supports a security requirement?	Fine-grained components that are easy to change	Redundant components that can be replaced while the system runs	A layered structure with the critical assets in the inner layers	Critical operations localized in a few large components	2
+25	hard	MVC	In our Ludo game the Model informs the View through observers when the game changes. What does this achieve?	The View no longer needs the Model	The Model does not depend on the View classes	The Controller is no longer needed	The Model can draw the board itself	1
+26	easy	Testing	What does a unit test check?	The whole system with real users	One unit (a method or a class) in isolation	The interaction between all components	The installation on the customer's computer	1
+27	easy	Testing	In JUnit 4, which annotation marks a method that runs before every test to prepare the fixture?	@Test	@After	@Ignore	@Before	3
+28	easy	Testing	Black-box tests are designed from…	The control-flow graph of the code	The compiler warnings	The requirements (the specification of the behaviour)	The database tables	2
+29	medium	Testing	A method's control-flow graph has 12 nodes and 15 edges. What is its cyclomatic complexity?	3	5	12	27	1
+30	medium	Testing	In our Ludo game a player name must have 1–15 characters. Which name lengths test the boundaries of this rule?	0, 1, 15 and 16	5, 10, 20 and 30	1, 2, 3 and 4	15 only	0
+31	hard	Testing	The team tests the Ludo Model classes bottom-up, before the screens that call them exist. What do the testers need?	Stubs that simulate the missing lower-level classes	No helper modules at all	A separate release testing team	Drivers that call the tested classes and feed them input data	3
+32	hard	Testing	In test-driven development (TDD), what is the order of work for each small increment?	Write a test, see it fail, write the code, then run all the tests again	Write the code, then a test, then refactor	Write all the tests at the end of the project	Run release tests, then write unit tests	0
+33	hard	Testing	Which statement about statement coverage and branch coverage is correct?	Statement coverage is stronger, because it runs every path	Both mean that every possible path is executed	Branch coverage is used only in black-box testing	Branch coverage takes every edge of the control-flow graph, so it is stronger than statement coverage	3
+34	hard	Testing	A black-box test enters the name 'Ann,B' (with a comma) while every other input is valid. Why should a test case use only one invalid value?	Because JUnit allows only one assertion per test	Because invalid values never cause errors	So that the rejection can be traced to that one invalid equivalence class	To raise the statement coverage	2
+35	easy	Maintenance	In which phase of the software life cycle is most of the money usually spent?	Requirements	Design	Maintenance	Retirement	2
+36	easy	Maintenance	After release, the team moves the Ludo game to a new Java version without adding features. Which type of maintenance is this?	Corrective	Perfective	Adaptive	Preventive	2
+37	medium	Maintenance	Players ask for a 'save and resume' option, and the team adds it after release. Which type of maintenance is this?	Corrective	Perfective	Adaptive	Preventive	1
+38	medium	Maintenance	A static analysis tool finds a hidden fault, and the team fixes it before any user meets it. Which type of maintenance is this?	Preventive	Adaptive	Corrective	Perfective	0
+39	hard	Maintenance	Which of Lehman's laws says that the structure of an evolving program becomes more complex unless work is done to simplify it?	Increasing complexity	Continuing change	Self regulation	Conservation of familiarity	0
+40	hard	Maintenance	A legacy system has high business value but low technical quality. Which strategy does the course suggest?	Scrap it completely	Keep it without any changes	Stop using it until it fails	Re-engineer it (or replace it) to improve its maintainability	3

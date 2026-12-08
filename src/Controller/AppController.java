@@ -23,7 +23,7 @@ public final class AppController {
 
     private AppController() {
         java.nio.file.Path data = DataPaths.dataDir();
-        bank = new QuestionBank(data.resolve("questions.dat"));
+        bank = new QuestionBank(data.resolve("questions.accdb"));
         history = new HistoryRepository(data.resolve(DataPaths.HISTORY_FILE));
         try {
             history.createIfMissing();   // NFR-12: recreate a missing history file with the template header

@@ -22,7 +22,7 @@ Keep `LudoElephant.jar` and the `data` folder together. The game reads and write
 | File in `data/` | Content |
 |---|---|
 | `History-DataBase_Tempalte - Game.csv` | The game history: the CSV file published on the course website, used **unchanged** (same 8 columns). Every finished game appends one row. |
-| `questions.dat` | The question bank, **encrypted** (AES-GCM) so the answers cannot be read from the file. Created on the first run from the 50 default questions. |
+| `questions.accdb` | The question bank as an **MS Access database** (table `Questions`), read and written through UCanAccess. It holds the 40 default questions from the course material; the correct answers are stored **encrypted** (AES-GCM), so opening the database does not reveal them. Recreated from the defaults if it is missing. |
 | `admin.dat` | Only a **salted SHA-256 hash** of the administrator password. Created on the first run. |
 
 Administrator login: **admin / ludo2026** (can be changed in Question management → Change password).
@@ -41,13 +41,15 @@ After 3 wrong logins, login is blocked for 60 seconds.
 ```
 LudoElephant/
 ├── LudoElephant.jar          runnable JAR (java -jar LudoElephant.jar)
-├── data/                     history CSV (course template), questions.dat, admin.dat
+├── data/                     history CSV (course template), questions.accdb (question database), admin.dat
+├── lib/                      UCanAccess and its libraries (packed into the JAR); lib/test: JUnit 4.13.2 + Hamcrest
 ├── src/
 │   ├── Model/                game state and rules, board factory, questions, CSV history, admin account
 │   ├── View/                 Swing screens, board drawing, dialogs and the Elephant look
 │   └── Controller/           Main, AppController (navigation) and GameController (turn flow)
 ├── resources/                artwork, fonts (OFL), default questions
-├── test/                     automated tests (EngineTest, GuiPlayTest)
+├── test/                     EngineTest, SetupHistoryTest, GuiPlayTest and the JUnit 4 suite AllUnitTests (test/Model, test/Controller)
+├── docs/                     questions_Elephant.xlsx (the 40 questions) and other course documents
 ├── build.bat / build.sh      build the JAR
 ├── run.bat / run.sh          start the game
 └── .vscode/                  run configuration and build tasks for VS Code
@@ -80,10 +82,11 @@ steps = regular × (N − 1) for Boost (1–3) and UltraBoost (1–6), questions
 the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and end of game when all players but one have finished.
 
 ## Tests
-`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 153 automated checks — 92 engine/rules tests (`EngineTest`, including the Observer, Factory Method, State, bot-level and NFR-11 10,000-roll probability checks) and 61 setup and history tests (`SetupHistoryTest`) — all written to a temporary copy of the history file. `GuiPlayTest` plays full games through the real window.
+`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 153 automated checks — 92 engine/rules tests (`EngineTest`, including the Observer, Factory Method, State, bot-level, question-database and NFR-11 10,000-roll probability checks) and 61 setup and history tests (`SetupHistoryTest`) — all written to a temporary copy of the history file, followed by the **JUnit 4** suite `AllUnitTests` (19 tests so far: `GameTest` and the designed white-box / black-box cases in `DesignedCasesTest`). In Eclipse: add JUnit 4 to the build path and run `test/AllUnitTests.java` as a JUnit test. `GuiPlayTest` plays full games through the real window.
 
 ## Notes
 * Built and tested with OpenJDK 17 (`javac --release 17`); runs on Java 17 and later.
+* Libraries (in `lib/`, packed into `LudoElephant.jar` by the build scripts): UCanAccess 5.0.1, Jackcess 3.0.1, HSQLDB 2.5.0, Apache Commons Lang 3.8.1 and Commons Logging 1.2 (Apache 2.0 / BSD licences). JUnit 4.13.2 and Hamcrest 3.0 in `lib/test` are used only by the tests.
 * Fonts: Karantina and Poppins, SIL Open Font License (see `resources/fonts`).
 
 ## Bug fixes
@@ -98,6 +101,11 @@ the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and en
 * **Bot thinking pause** – a 900 ms "is thinking…" message appears before the bot answers a question square, so human players can follow the game state.
 * **History name filter** – a "Search by name" text box on the history screen filters games by any player's name in real time (case-insensitive substring match across all four place columns).
 * **Results screen stats** – each rank row shows the player's question accuracy and captures: "Questions 2/3 · Captures 1" (or "Q 2/3 · C 1" when the player name is long).
+
+## Iteration 3
+* **Questions in a database** – the question bank is stored in the MS Access database `data/questions.accdb` (UCanAccess), and the question management screen adds, edits and deletes rows there.
+* **Exactly 40 questions** from the course material (development methods, requirements, reviews, architecture, testing, maintenance), 13 easy, 14 medium and 13 hard – the same as in `docs/questions_Elephant.xlsx`.
+* **JUnit 4 tests** in `test/` with the suite `AllUnitTests`; the designed white-box and black-box tests are in `iteration3_tests_Elephant`.
 
 ## Team (Group Elephant)
 
