@@ -120,6 +120,7 @@ public final class AppController {
     /** Starts a new game with the setup choices and opens the game screen. */
     public void startGame() {
         Game game = new Game(setup.difficulty, setup.players(), new Random());
+        game.turnSeconds = setup.turnSeconds; game.questionSeconds = setup.questionSeconds;   // optional timers (bonus)
         if (gameCtl != null) gameCtl.shutdown();
         gameCtl = new GameController(game, frame.dialogs(), bank, history, r -> SwingUtilities.invokeLater(() -> { lastResult = r; go("results"); }));
         go("game");

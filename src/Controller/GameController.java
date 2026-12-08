@@ -39,11 +39,15 @@ public class GameController {
         this.game = game; this.ui = ui; this.bank = bank;
         this.saver = new HistorySaver(ui, history, onFinish);
         game.addObserver(saver);                                                      // Observer pattern: register the history saver
+        if (game.turnSeconds > 0) {
+            ticker = Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r, "turn-timer"); t.setDaemon(true); return t; });
+            ticker.scheduleAtFixedRate(() -> safe(this::tick), TICK_MS, TICK_MS, TimeUnit.MILLISECONDS);
+        } else ticker = null;
     }
     /** @return the game run by this controller */
     public Game game() { return game; }
     /** Stops the game-flow thread (when the game is left or closed). */
-    public void shutdown() { worker.shutdownNow(); }
+    public void shutdown() { worker.shutdownNow(); if (ticker != null) ticker.shutdownNow(); }
     /** If the first player is a bot, it rolls by itself (the entry action of the Roll state). Call after the game screen is shown. */
     public void checkInitialBot() { if (state instanceof TurnState.RollState) setState(state); }   // runs the entry action again: a bot rolls by itself
 
@@ -52,7 +56,46 @@ public class GameController {
      * Makes {@code s} the current state, copies its name to {@code Game.phase} for the View, and runs its entry action.
      * @param s the new state
      */
-    void setState(TurnState s) { state = s; game.phase = s.phase(); s.enter(this); }
+    void setState(TurnState s) {
+        state = s; game.phase = s.phase();
+        counting = humanWaits(s);                                                       // the turn timer restarts in every state that waits for a human
+        if (counting) turnLeftMs = game.turnSeconds * 1000L;
+        game.turnSecondsLeft = counting ? game.turnSeconds : -1;
+        s.enter(this);
+    }
+
+    /* ---------- optional turn timer (bonus) ---------- */
+    private final ScheduledExecutorService ticker;
+    private volatile boolean counting;
+    private volatile long turnLeftMs;
+    private static final long TICK_MS = 250;
+
+    /** @return true if {@code s} waits for an input of a human player and the turn timer is on */
+    private boolean humanWaits(TurnState s) {
+        if (game.turnSeconds <= 0 || game.current().isBot) return false;
+        return s instanceof TurnState.RollState || s instanceof TurnState.MoveState || s instanceof TurnState.NoMoveState || s instanceof TurnState.ChooseState;
+    }
+    /** Counts the turn down; it stands still while the game is paused. When the time is up the game plays for the player. */
+    private void tick() {
+        if (!counting || game.pausedAt != 0 || game.phase == Game.Phase.OVER) return;
+        turnLeftMs -= TICK_MS;
+        game.turnSecondsLeft = (int) Math.max(0, (turnLeftMs + 999) / 1000);
+        if (turnLeftMs > 0) return;
+        counting = false;
+        timeUp();
+    }
+    /**
+     * The player's time is up: the game gives the same input a click would give, so the State pattern decides what
+     * happens – Roll rolls, OK – continue passes, a move uses the piece the Medium bot would choose, and the
+     * "move an opponent back" choice takes the first offered piece.
+     */
+    private void timeUp() {
+        TurnState s = state; Player p = game.current();
+        if (s instanceof TurnState.RollState) { game.say(p.name + "'s time is up – the game rolls for " + p.name + "."); rollClicked(); }
+        else if (s instanceof TurnState.NoMoveState) { game.say(p.name + "'s time is up – the turn continues."); passClicked(); }
+        else if (s instanceof TurnState.MoveState && !game.moves.isEmpty()) { game.say(p.name + "'s time is up – the game moves a piece for " + p.name + "."); pieceClicked(p, BotStrategy.MEDIUM.pickMove(game)); }
+        else if (s instanceof TurnState.ChooseState && game.chooserPlayer != null && !game.chooserPieces.isEmpty()) { game.say(p.name + "'s time is up – the first offered piece is chosen."); pieceClicked(game.chooserPlayer, game.chooserPieces.get(0)); }
+    }
     /** @return the current state */
     TurnState state() { return state; }
     /** Runs {@code r} later on the game-flow thread. */
@@ -158,7 +201,7 @@ public class GameController {
                 g.say(g.message() + " " + p.name + " is thinking…"); sleep(900);
                 ok = g.random.nextBoolean(); p.questionsAsked++; if (ok) p.questionsCorrect++;
             } else {
-                ok = ui.askQuestion(q); p.questionsAsked++; if (ok) p.questionsCorrect++;
+                ok = ui.askQuestion(q, g.questionSeconds); p.questionsAsked++; if (ok) p.questionsCorrect++;
             }
             g.notifyObservers(ok ? GameEvent.Type.ANSWER_RIGHT : GameEvent.Type.ANSWER_WRONG);
             g.say(p.name + " answered " + (ok ? "correctly" : "wrongly") + " (" + (ok ? "+" : "−") + steps + ")" + (p.isBot ? " (bot)." : "."));

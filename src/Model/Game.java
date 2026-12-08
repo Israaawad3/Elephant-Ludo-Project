@@ -41,6 +41,10 @@ public class Game {
     /** opponent pieces that may be chosen during the "move an opponent" surprise */
     public Player chooserPlayer; public List<Integer> chooserPieces = new ArrayList<>();
     public long startMillis;
+    /** Optional timers (bonus): seconds a human player has for a turn and for a question; 0 = no limit. */
+    public int turnSeconds, questionSeconds;
+    /** Seconds left in the current turn of a human player, or −1 when the turn timer is not counting (shown by the view). */
+    public volatile int turnSecondsLeft = -1;
     /** when the pause menu was opened, 0 when running; volatile because the bot thread reads it */
     public volatile long pausedAt;
     private String msg = "", lastLogged = null;

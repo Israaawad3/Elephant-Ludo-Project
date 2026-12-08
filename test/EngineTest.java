@@ -179,6 +179,50 @@ public class EngineTest {
               "effects: a surprise sends SURPRISE, and \"Move to finish\" sends PIECE_FINISHED");
     }
 
+    /** Optional turn and question timers (iteration 3 bonus). */
+    static void timerChecks() throws Exception {
+        // a game with a 1-second turn timer, two humans, no special squares
+        java.util.function.Supplier<GameController> timed = () -> {
+            List<Player> ps = new ArrayList<>(List.of(new Player("P0", Animal.CAT), new Player("P1", Animal.BIRD)));
+            Game g = new Game(Difficulty.EASY, ps, new Random(4)); g.turn = 0; g.turnSeconds = 1;
+            for (Cell cl : g.board.cells()) cl.special = Cell.Special.NONE;
+            return new GameController(g, new FakeUI(), bank, repo, r -> {});
+        };
+        GameController c = timed.get(); Game g = c.game();
+        c.checkInitialBot();                                                        // starts the Roll state (and its timer)
+        check(g.turnSecondsLeft == 1, "timer: a human player's turn starts with the full time shown");
+        check(waitFor(() -> g.rolled), "timer: when a human's turn time is up in the Roll state, the game rolls for them");
+        c.shutdown();
+
+        GameController c2 = timed.get(); Game g2 = c2.game(); Player p0 = g2.players.get(0); p0.pieces[0] = 5;
+        c2.roll(new int[]{3});                                                       // Move state
+        check(waitFor(() -> p0.pieces[0] == 8), "timer: when the time is up in the Move state, the game moves a piece (5 → 8)");
+        c2.shutdown();
+
+        GameController c3 = timed.get(); Game g3 = c3.game();
+        g3.pausedAt = System.currentTimeMillis(); c3.checkInitialBot();
+        Thread.sleep(1600);
+        check(!g3.rolled && g3.turnSecondsLeft == 1, "timer: the turn timer stands still while the game is paused");
+        g3.pausedAt = 0; c3.shutdown();
+
+        List<Player> bots = new ArrayList<>(List.of(new Player("Bot", Animal.CAT, true), new Player("P1", Animal.BIRD)));
+        Game g4 = new Game(Difficulty.EASY, bots, new Random(4)); g4.turnSeconds = 1; g4.turn = botIndex(g4);
+        GameController c4 = new GameController(g4, new FakeUI(), bank, repo, r -> {});
+        c4.checkInitialBot();
+        check(g4.turnSecondsLeft == -1, "timer: a bot's turn is not timed");
+        c4.shutdown();
+
+        int[] asked = {-1};
+        FakeUI ui = new FakeUI() { @Override public boolean askQuestion(Question q, int seconds) { asked[0] = seconds; return true; } };
+        GameController c5 = newGame(Difficulty.MEDIUM, 2, ui); Game g5 = c5.game(); g5.turn = 0; g5.questionSeconds = 30;
+        for (Cell cl : g5.board.cells()) cl.special = Cell.Special.NONE;
+        Cell q = g5.board.cell(g5.board.route(g5.current().animal).get(20)); q.special = Cell.Special.QUESTION; q.questionLevel = Difficulty.EASY;
+        g5.current().pieces[0] = 17; c5.roll(new int[]{3, 2}); c5.move(0);
+        check(asked[0] == 30, "timer: the question time limit (30 s) is passed to the question card");
+        GameController c6 = newGame(Difficulty.EASY, 2, new FakeUI());
+        check(c6.game().turnSeconds == 0 && c6.game().questionSeconds == 0 && c6.game().turnSecondsLeft == -1, "timer: without a choice there is no time limit (the normal rules)");
+    }
+
     /** A Medium game where player 0's piece 0 will land on a "Move an opponent back" surprise with the roll {3, 2}. */
     static GameController opponentSurprise(FakeUI ui, int n) {
         GameController c = newGame(Difficulty.MEDIUM, n, ui); Game g = c.game(); g.turn = 0;
@@ -494,6 +538,7 @@ public class EngineTest {
         explanationChecks();
         csvChecks();
         effectEventChecks();
+        timerChecks();
         botPauseChecks();
         botStrategyChecks();
         HistoryRepository.LoadResult lr = repo.load();
