@@ -60,7 +60,7 @@ LudoElephant/
 * **Controller** – `Main` (entry point), `AppController` (navigation, setup, admin session), `GameController` (rolling, moving, questions, surprises, extra turns, end of game), `TurnState` (the phases of a turn – State pattern), `BotStrategy` (how Easy / Medium / Hard bots choose their moves), `GameUI` (what the game flow asks from the view).
 
 ### Design patterns
-* **Observer** – `Game` is the Subject (`addObserver` / `removeObserver` / `notifyObservers`); it sends a typed `GameEvent` (dice rolled, piece moved, message, turn changed, game over) to every `GameObserver`. Three concrete observers react: `BoardView` repaints the board, `GamePanel` updates the dice, player cards, message and move log, and `HistorySaver` appends the finished game to the history CSV. The Model never imports the View.
+* **Observer** – `Game` is the Subject (`addObserver` / `removeObserver` / `notifyObservers`); it sends a typed `GameEvent` (dice rolled, piece moved, message, turn changed, game over) to every `GameObserver`. Four concrete observers react: `BoardView` repaints the board (and flashes captures), `GamePanel` updates the dice, player cards, message and move log, `HistorySaver` appends the finished game to the history CSV, and `SoundEffects` plays the sounds. The Model never imports the View.
 * **Singleton** – `AppController.get()` is the single application controller.
 * **Factory Method** – `BoardCreator.create(random)` builds a board and calls the factory method `createBoard()`; each level's creator (`EasyBoardCreator`, `MediumBoardCreator`, `HardBoardCreator`, given by `Difficulty.boardCreator()`) decides which board class is created (`EasyBoard`, `MediumBoard`, `HardBoard`), and each board knows its own outer tracks. A new level needs new classes only, no `if`/`switch` on the level.
 * **Strategy (interface)** – `GameController` talks to the view only through `GameUI`, so the same game flow runs with the Swing dialogs or with the automated test player.
@@ -82,7 +82,7 @@ steps = regular × (N − 1) for Boost (1–3) and UltraBoost (1–6), questions
 the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and end of game when all players but one have finished.
 
 ## Tests
-`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 166 automated checks — 105 engine/rules tests (`EngineTest`, including the Observer, Factory Method, State, bot-level, question-database, explanation, CSV import/export and NFR-11 10,000-roll probability checks) and 61 setup and history tests (`SetupHistoryTest`) — all written to a temporary copy of the history file, followed by the **JUnit 4** suite `AllUnitTests` (19 tests so far: `GameTest` and the designed white-box / black-box cases in `DesignedCasesTest`). In Eclipse: add JUnit 4 to the build path and run `test/AllUnitTests.java` as a JUnit test. `GuiPlayTest` plays full games through the real window.
+`sh test/run_tests.sh` (or `test\run_tests.bat`) after building: 171 automated checks — 110 engine/rules tests (`EngineTest`, including the Observer, Factory Method, State, bot-level, question-database, explanation, CSV import/export, sound/animation event and NFR-11 10,000-roll probability checks) and 61 setup and history tests (`SetupHistoryTest`) — all written to a temporary copy of the history file, followed by the **JUnit 4** suite `AllUnitTests` (19 tests so far: `GameTest` and the designed white-box / black-box cases in `DesignedCasesTest`). In Eclipse: add JUnit 4 to the build path and run `test/AllUnitTests.java` as a JUnit test. `GuiPlayTest` plays full games through the real window.
 
 ## Notes
 * Built and tested with OpenJDK 17 (`javac --release 17`); runs on Java 17 and later.
@@ -107,6 +107,7 @@ the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and en
 * **Exactly 40 questions** from the course material (development methods, requirements, reviews, architecture, testing, maintenance), 13 easy, 14 medium and 13 hard – the same as in `docs/questions_Elephant.xlsx`.
 * **Bonus – explanations:** after a question is answered, the card shows *why* the correct answer is right. The administrator edits the explanation in the question form; every default question has one.
 * **Bonus – import / export questions:** the administrator can export the whole bank to a CSV file that opens in Excel, and import questions from such a file. Every row is checked with the rules of the question form; skipped rows are listed with the reason.
+* **Bonus – sound effects and animations:** sounds for dice, moves, captures, finished pieces, right and wrong answers, surprises and the end of the game (made in code, no audio files), a speaker button to mute them, tumbling dice, and a flash on the board where a piece is captured or finishes.
 * **JUnit 4 tests** in `test/` with the suite `AllUnitTests`; the designed white-box and black-box tests are in `iteration3_tests_Elephant`.
 
 ## Team (Group Elephant)

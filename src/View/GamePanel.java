@@ -23,6 +23,8 @@ public class GamePanel extends JPanel
     private final BoardView board;
     private final JPanel cards = Widgets.column();
     private final DieView die1 = new DieView(), die2 = new DieView();
+    /** Observer pattern – Concrete Observer that plays the sound effects of this game. */
+    private final SoundEffects sounds = new SoundEffects();
     private final JLabel die2Label = Widgets.label("", Theme.body(16), new Color(0xE8D2E1)),
             stepsHint = Widgets.label(" ", Theme.body(16), new Color(0xE2C9DA));
     private final JPanel die2Box;
@@ -147,7 +149,14 @@ public class GamePanel extends JPanel
         pill.add(timer);
         pill.setBorder(new EmptyBorder(0, 8, 0, 10));
         JButton help = circle(Icons.Kind.HELP, "Game rules"),
-                pause = circle(Icons.Kind.PAUSE, "Pause");
+                pause = circle(Icons.Kind.PAUSE, "Pause"),
+                sound = circle(() -> Sound.isMuted() ? Icons.Kind.MUTE : Icons.Kind.SOUND, Sound.isMuted() ? "Sound off – click to turn it on" : "Sound on – click to mute");
+        sound.addActionListener(e -> {
+            Sound.setMuted(!Sound.isMuted());
+            sound.setToolTipText(Sound.isMuted() ? "Sound off – click to turn it on" : "Sound on – click to mute");
+            sound.repaint();
+            app.frame().toast(Sound.isMuted() ? "Sound off" : "Sound on", false);
+        });
         help.addActionListener(e -> pauseMenu(true));
         pause.addActionListener(e -> pauseMenu(false));
         side.add(
@@ -156,6 +165,7 @@ public class GamePanel extends JPanel
                         pill,
                         Widgets.hint(game.difficulty.label, true),
                         Widgets.glue(),
+                        sound,
                         help,
                         pause));
         side.add(Box.createVerticalStrut(8));
@@ -207,6 +217,7 @@ public class GamePanel extends JPanel
         add(side, BorderLayout.EAST);
 
         game.addObserver(this); // Observer pattern: register with the Subject
+        game.addObserver(sounds); // Observer pattern: the sound effects react to the same events
         clock =
                 new Timer(
                         1000,
@@ -236,6 +247,7 @@ public class GamePanel extends JPanel
     public void leaving() {
         left = true;
         game.removeObserver(this); // Observer pattern: unregister when the screen is left
+        game.removeObserver(sounds);
         clock.stop();
         board.stop(); // the board unregisters itself too
         if (watched != null && viewportWatcher != null)
@@ -250,6 +262,7 @@ public class GamePanel extends JPanel
     @Override
     public void update(GameEvent event) {
         if (event.type == GameEvent.Type.PIECE_MOVED) return;
+        if (event.type == GameEvent.Type.DICE_ROLLED) SwingUtilities.invokeLater(() -> { die1.roll(); die2.roll(); });   // animation
         SwingUtilities.invokeLater(this::refresh);
     }
 
@@ -273,7 +286,10 @@ public class GamePanel extends JPanel
         return p;
     }
 
-    private JButton circle(Icons.Kind k, String tip) {
+    private JButton circle(Icons.Kind k, String tip) { return circle(() -> k, tip); }
+
+    /** A round button whose icon is chosen when it is painted (used by the sound on / off button). */
+    private JButton circle(java.util.function.Supplier<Icons.Kind> k, String tip) {
         JButton b =
                 new JButton() {
                     @Override
@@ -282,13 +298,15 @@ public class GamePanel extends JPanel
                         Theme.quality(g);
                         g.setColor(Theme.PAPER);
                         g.setStroke(new BasicStroke(2f));
-                        g.draw(new Ellipse2D.Double(1, 1, getWidth() - 3, getHeight() - 3));
-                        Icons.draw(g, k, 11, 11, 22, Theme.PAPER);
+                        double d = Math.min(getWidth(), getHeight()) - 3, ox = (getWidth() - d) / 2, oy = (getHeight() - d) / 2;
+                        g.draw(new Ellipse2D.Double(ox, oy, d, d));                   // always a circle, even if the layout gives more width
+                        Icons.draw(g, k.get(), ox + d / 2 - 10.5, oy + d / 2 - 10.5, 21, Theme.PAPER);
                         g.dispose();
                     }
                 };
-        b.setPreferredSize(new Dimension(44, 44));
-        b.setMaximumSize(new Dimension(44, 44));
+        b.setPreferredSize(new Dimension(40, 40));
+        b.setMinimumSize(new Dimension(40, 40));
+        b.setMaximumSize(new Dimension(40, 40));
         b.setContentAreaFilled(false);
         b.setBorderPainted(false);
         b.setFocusPainted(false);

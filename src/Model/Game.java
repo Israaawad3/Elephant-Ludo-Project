@@ -82,8 +82,14 @@ public class Game {
      * Observers are called on the thread that changed the game (usually the game-flow thread).
      * @param type what changed
      */
-    public void notifyObservers(GameEvent.Type type) {
-        GameEvent e = new GameEvent(type, this);
+    public void notifyObservers(GameEvent.Type type) { notifyObservers(type, null); }
+    /**
+     * Observer pattern – Subject: sends an event about one square (for example a capture) to all observers.
+     * @param type what happened
+     * @param key the square it happened on, or null
+     */
+    public void notifyObservers(GameEvent.Type type, String key) {
+        GameEvent e = new GameEvent(type, this, key);
         for (GameObserver o : observers) o.update(e);
     }
     /** @return the number of registered observers (used by the tests to check that observers unregister) */

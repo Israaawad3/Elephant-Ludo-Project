@@ -148,6 +148,37 @@ public class EngineTest {
         check(QuestionCsv.parse(in).rows.isEmpty() && QuestionCsv.parse(in).errors.get(0).contains("header"), "csv: a file without the header row is refused");
     }
 
+    /** The events used by the sound effects and animations (iteration 3 bonus): capture, finish, answers, surprise. */
+    static void effectEventChecks() throws Exception {
+        GameController[] c = new GameController[1];
+        Game g = easy(c); Player p0 = g.players.get(0), p1 = g.players.get(1);
+        List<GameEvent> ev = new ArrayList<>(); g.addObserver(ev::add);
+        int idx = g.board.route(p1.animal).indexOf(g.board.route(p0.animal).get(10));
+        p0.pieces[0] = 7; p1.pieces[0] = idx; c[0].roll(new int[]{3}); c[0].move(0);
+        GameEvent cap = null; for (GameEvent e : ev) if (e.type == GameEvent.Type.CAPTURE) cap = e;
+        check(cap != null && cap.key.equals(g.keyOf(p0, 10)), "effects: a capture sends CAPTURE with the square");
+        g = easy(c); p0 = g.players.get(0); ev.clear(); g.addObserver(ev::add);
+        p0.pieces[0] = g.finish() - 2; c[0].roll(new int[]{2}); c[0].move(0);
+        check(ev.stream().anyMatch(e -> e.type == GameEvent.Type.PIECE_FINISHED && e.key != null), "effects: reaching the finish sends PIECE_FINISHED");
+        for (boolean right : new boolean[]{true, false}) {
+            FakeUI ui = new FakeUI(); ui.answer = right; c[0] = newGame(Difficulty.MEDIUM, 2, ui); g = c[0].game(); g.turn = 0;
+            for (Cell cl : g.board.cells()) cl.special = Cell.Special.NONE;
+            Cell q = g.board.cell(g.board.route(g.current().animal).get(20)); q.special = Cell.Special.QUESTION; q.questionLevel = Difficulty.EASY;
+            List<GameEvent> e2 = new ArrayList<>(); g.addObserver(e2::add);
+            g.current().pieces[0] = 17; c[0].roll(new int[]{3, 2}); c[0].move(0);
+            GameEvent.Type want = right ? GameEvent.Type.ANSWER_RIGHT : GameEvent.Type.ANSWER_WRONG;
+            check(e2.stream().filter(e -> e.type == GameEvent.Type.ANSWER_RIGHT || e.type == GameEvent.Type.ANSWER_WRONG).map(e -> e.type).collect(java.util.stream.Collectors.toList()).equals(List.of(want)),
+                  "effects: a " + (right ? "right" : "wrong") + " answer sends " + want);
+        }
+        FakeUI ui = new FakeUI(); c[0] = newGame(Difficulty.MEDIUM, 2, ui); g = c[0].game(); g.turn = 0;
+        for (Cell cl : g.board.cells()) cl.special = Cell.Special.NONE;
+        g.board.cell(g.board.route(g.current().animal).get(20)).special = Cell.Special.SURPRISE;
+        List<GameEvent> e3 = new ArrayList<>(); g.addObserver(e3::add);
+        g.current().pieces[0] = 17; c[0].forceSurprise = Surprise.FINISH; c[0].roll(new int[]{3, 2}); c[0].move(0);
+        check(e3.stream().anyMatch(e -> e.type == GameEvent.Type.SURPRISE) && e3.stream().anyMatch(e -> e.type == GameEvent.Type.PIECE_FINISHED),
+              "effects: a surprise sends SURPRISE, and \"Move to finish\" sends PIECE_FINISHED");
+    }
+
     /** A Medium game where player 0's piece 0 will land on a "Move an opponent back" surprise with the roll {3, 2}. */
     static GameController opponentSurprise(FakeUI ui, int n) {
         GameController c = newGame(Difficulty.MEDIUM, n, ui); Game g = c.game(); g.turn = 0;
@@ -462,6 +493,7 @@ public class EngineTest {
         questionBankChecks();
         explanationChecks();
         csvChecks();
+        effectEventChecks();
         botPauseChecks();
         botStrategyChecks();
         HistoryRepository.LoadResult lr = repo.load();

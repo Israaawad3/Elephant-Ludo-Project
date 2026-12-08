@@ -135,13 +135,16 @@ public class GameController {
 
     void capture(Player p, int k) {
         Player q = game.capture(p, k);
-        if (q != null) { p.capturesMade++; game.say(game.message() + " Capture! " + q.name + "'s piece returns to its castle."); }
+        if (q != null) {
+            p.capturesMade++; game.say(game.message() + " Capture! " + q.name + "'s piece returns to its castle.");
+            game.notifyObservers(GameEvent.Type.CAPTURE, game.keyOf(p, p.pieces[k]));   // sound and flash in the view
+        }
     }
 
     void land(Player p, int k, int depth) {
         Game g = game; int pos = p.pieces[k];
         if (pos < 0) return;
-        if (pos == g.finish()) { g.say(g.message() + " The piece reached the finish!"); return; }
+        if (pos == g.finish()) { g.say(g.message() + " The piece reached the finish!"); g.notifyObservers(GameEvent.Type.PIECE_FINISHED, g.keyOf(p, pos)); return; }
         capture(p, k);
         Cell c = g.board.cell(g.keyOf(p, pos));
         if (c == null || c.special == Cell.Special.NONE || c.special == Cell.Special.SAFE || depth > 5) return;
@@ -157,6 +160,7 @@ public class GameController {
             } else {
                 ok = ui.askQuestion(q); p.questionsAsked++; if (ok) p.questionsCorrect++;
             }
+            g.notifyObservers(ok ? GameEvent.Type.ANSWER_RIGHT : GameEvent.Type.ANSWER_WRONG);
             g.say(p.name + " answered " + (ok ? "correctly" : "wrongly") + " (" + (ok ? "+" : "−") + steps + ")" + (p.isBot ? " (bot)." : "."));
             if (moveBy(p, k, ok ? steps : -steps)) land(p, k, depth + 1);
         }

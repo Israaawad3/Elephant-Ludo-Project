@@ -10,6 +10,8 @@ public final class Icons {
 
     /** The available icons; {@code NONE} draws nothing. */
     public enum Kind {
+        SOUND,
+        MUTE,
         DIE,
         TROPHY,
         HELP,
@@ -144,6 +146,20 @@ public final class Icons {
                 g.fill(new RoundRectangle2D.Double(6, 5, 4, 14, 2, 2));
                 g.fill(new RoundRectangle2D.Double(14, 5, 4, 14, 2, 2));
                 break;
+            case SOUND:
+            case MUTE: {
+                Path2D sp = new Path2D.Double();                       // speaker
+                sp.moveTo(3, 9); sp.lineTo(7, 9); sp.lineTo(12, 4.5); sp.lineTo(12, 19.5); sp.lineTo(7, 15); sp.lineTo(3, 15); sp.closePath();
+                g.fill(sp);
+                if (k == Kind.SOUND) {                                 // sound waves
+                    g.draw(new Arc2D.Double(10, 8, 6, 8, -60, 120, Arc2D.OPEN));
+                    g.draw(new Arc2D.Double(10, 5, 10, 14, -60, 120, Arc2D.OPEN));
+                } else {                                               // a cross: muted
+                    g.draw(new Line2D.Double(15, 9, 21, 15));
+                    g.draw(new Line2D.Double(21, 9, 15, 15));
+                }
+                break;
+            }
             default:
                 break;
         }

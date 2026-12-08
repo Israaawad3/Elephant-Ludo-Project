@@ -40,6 +40,7 @@ abstract class SurpriseHandler {
         String text = type.text(p.name);
         if (!p.isBot) ui.showSurprise(type.title, text);     // bots skip the dialog
         game.say("Surprise – " + type.title + ": " + text);
+        game.notifyObservers(GameEvent.Type.SURPRISE);          // sound in the view
         applyEffect(p, k);
     }
 
@@ -71,7 +72,7 @@ abstract class SurpriseHandler {
     /** Moves the piece directly to the finish, bypassing blocks and the exact-finish rule. */
     private static class FinishHandler extends SurpriseHandler {
         FinishHandler(Game g, GameUI ui) { super(Surprise.FINISH, g, ui); }
-        @Override protected void applyEffect(Player p, int k) { p.pieces[k] = game.finish(); game.fire(); }
+        @Override protected void applyEffect(Player p, int k) { p.pieces[k] = game.finish(); game.fire(); game.notifyObservers(GameEvent.Type.PIECE_FINISHED, game.keyOf(p, p.pieces[k])); }
     }
 
     /** Returns the piece to its castle. */
