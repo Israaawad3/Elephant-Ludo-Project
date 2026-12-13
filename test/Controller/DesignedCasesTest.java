@@ -128,6 +128,7 @@ public class DesignedCasesTest {
         ctl.roll(new int[]{6}); ctl.move(0);          // second 6: 11 → 17, roll again
         ctl.roll(new int[]{6});                       // third 6: cancelled
         assertEquals(17, p0.pieces[0]);
+        assertTrue(g.message().contains("rolled a third 6 in a row – the roll is cancelled and the turn passes."));
         assertSame(p1, g.current());
         assertEquals(Game.Phase.ROLL, g.phase);
     }
