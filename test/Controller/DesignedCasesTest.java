@@ -3,6 +3,7 @@ package Controller;
 import static org.junit.Assert.*;
 
 import Model.*;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import org.junit.After;
@@ -131,6 +132,55 @@ public class DesignedCasesTest {
         assertTrue(g.message().contains("rolled a third 6 in a row – the roll is cancelled and the turn passes."));
         assertSame(p1, g.current());
         assertEquals(Game.Phase.ROLL, g.phase);
+    }
+
+    /* ======================= Israa Awad: WB-05, WB-06, BB-05, BB-06 ======================= */
+
+    /** @return a history file in the temporary folder with the template header and the given rows */
+    private HistoryRepository historyWith(String... rows) throws Exception {
+        Path f = tmp.getRoot().toPath().resolve("history.csv");
+        Files.write(f, (HistoryRepository.HEADER + "\r\n" + String.join("\r\n", rows) + "\r\n").getBytes(StandardCharsets.UTF_8));
+        return new HistoryRepository(f);
+    }
+
+    /** WB-05 (Israa) GameSetup.animalError: animals Cat, Bird, Bird → player 3 is told that player 2 already has the Bird. */
+    @Test
+    public void wb05_duplicateAnimalNamesTheEarlierPlayer() {
+        GameSetup s = new GameSetup();
+        s.count = 3;
+        s.animals[0] = Animal.CAT; s.animals[1] = Animal.BIRD; s.animals[2] = Animal.BIRD;
+        assertEquals("Player 2 has this animal – choose another.", s.animalError(2));
+    }
+
+    /** WB-06 (Israa) HistoryRepository.nextGameId: the file has the games 7 and 3, in this order → the next ID is 8. */
+    @Test
+    public void wb06_nextIdIsHighestPlusOne() throws Exception {
+        HistoryRepository repo = historyWith("7,hard,19/10/2026;12:01:00,Mor,Noy,Safa,Muhammed,01:05:04",
+                "3,easy,03/11/2026;13:25:13,P1,P0,,,00:00:13");
+        assertEquals(8, repo.nextGameId());
+    }
+
+    /** BB-05 (Israa) number of players: 1 player, everything else in the setup is valid → the setup is refused and no game can start. */
+    @Test
+    public void bb05_onePlayerIsRefused() {
+        GameSetup s = new GameSetup();
+        s.names[0] = "Israa"; s.names[1] = "Samah";
+        s.count = 2;
+        assertTrue(s.valid());    // the same setup with 2 players is valid, so only the number of players is wrong below
+        s.count = 1;
+        assertFalse(s.valid());
+        assertThrows(IllegalStateException.class, s::players);
+    }
+
+    /** BB-06 (Israa) history file: one valid row and one row with the level "expert" → 1 game is loaded, 1 invalid row is counted. */
+    @Test
+    public void bb06_rowWithUnknownLevelIsSkippedAndCounted() throws Exception {
+        HistoryRepository.LoadResult r = historyWith("1,hard,19/10/2026;12:01:00,Mor,Noy,Safa,Muhammed,01:05:04",
+                "2,expert,19/10/2026;12:01:00,Mor,Noy,Safa,Muhammed,01:05:04").load();
+        assertEquals(1, r.records.size());
+        assertEquals(1, r.records.get(0).gameId);
+        assertEquals(1, r.invalidRows);
+        assertNull(r.readError);
     }
 
 }
