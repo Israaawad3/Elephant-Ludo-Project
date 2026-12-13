@@ -91,4 +91,45 @@ public class DesignedCasesTest {
         assertEquals(g.finish() - 2, p0.pieces[0]);
     }
 
+    /* ======================= Samah Hammoud: WB-03, WB-04, BB-03, BB-04 ======================= */
+
+    /** WB-03 (Samah) AdminAccount.login: two wrong passwords already, a third wrong password → login is blocked (LOCKED). */
+    @Test
+    public void wb03_thirdWrongPasswordLocksLogin() {
+        AdminAccount admin = new AdminAccount(tmp.getRoot().toPath().resolve("admin.dat"));
+        assertEquals(AdminAccount.LoginResult.WRONG, admin.login("admin", "guess1"));
+        assertEquals(AdminAccount.LoginResult.WRONG, admin.login("admin", "guess2"));
+        assertEquals(AdminAccount.LoginResult.LOCKED, admin.login("admin", "guess3"));
+        assertTrue(admin.isLocked());
+    }
+
+    /** WB-04 (Samah) GameSetup.nameError: player 1 is "Samah", player 2 types "samah" → "This name is already used." */
+    @Test
+    public void wb04_duplicateNameIgnoringCase() {
+        GameSetup setup = new GameSetup();
+        setup.count = 2;
+        setup.names[0] = "Samah";
+        setup.names[1] = "samah";
+        assertEquals("", setup.nameError(0));
+        assertEquals("This name is already used.", setup.nameError(1));
+    }
+
+    /** BB-03 (Samah) new administrator password: "elephant" (8 letters, no digit) is refused. */
+    @Test
+    public void bb03_passwordWithoutDigitIsRefused() {
+        assertFalse(AdminAccount.validNewPassword("elephant"));
+    }
+
+    /** BB-04 (Samah) rule of 6: Samah rolls 6, 6 and then a third 6 in the same turn → the third roll is cancelled and the turn passes. */
+    @Test
+    public void bb04_thirdSixCancelsTheRoll() {
+        p0.pieces[0] = 5;
+        ctl.roll(new int[]{6}); ctl.move(0);          // first 6: 5 → 11, roll again
+        ctl.roll(new int[]{6}); ctl.move(0);          // second 6: 11 → 17, roll again
+        ctl.roll(new int[]{6});                       // third 6: cancelled
+        assertEquals(17, p0.pieces[0]);
+        assertSame(p1, g.current());
+        assertEquals(Game.Phase.ROLL, g.phase);
+    }
+
 }

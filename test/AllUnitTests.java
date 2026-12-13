@@ -8,7 +8,8 @@ import org.junit.runners.Suite;
 @RunWith(Suite.class)
 @Suite.SuiteClasses({
     Model.GameTest.class,              // Habib Najjar – unit tests of the game rules (Game)
-    Controller.DesignedCasesTest.class // Habib Najjar – white-box WB-01, WB-02 and black-box BB-01, BB-02
+    Controller.DesignedCasesTest.class, // Habib Najjar – WB-01, WB-02, BB-01, BB-02; Samah Hammoud – WB-03, WB-04, BB-03, BB-04
+    Controller.TurnStateTest.class      // Samah Hammoud – unit tests of the State pattern (TurnState)
     // the other members add their test classes here
 })
 public class AllUnitTests {
