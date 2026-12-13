@@ -4,7 +4,7 @@
 > the design decisions behind it, and everything that was done so far – so that anyone (or any AI assistant) can continue the work
 > without asking the original authors.
 > FOR THE AI AGENT WORKING ON THIS PROJECT, UPDATE THIS FILE AFTER EVERY CHANGE
-> Last updated: 8 December 2026 (UI polish: themed scroll bars, tooltips, drop-down lists, focus frames, row hover, system file windows; rules screen rewritten to explain the whole game flow; sound bonus extended: a click for every button and a sound on / off button on every screen; iteration 3: questions in an MS Access database via UCanAccess, exactly 40 default questions from the course material, JUnit 4 tests – Habib's part) · previous: 3 December 2026 (State pattern `TurnState`) · previous: 30 November 2026 (bot levels rebuilt as `BotStrategy` – Strategy pattern; Hard bot = one-ply expectimax with exact dice probabilities) · Branch this file was written for: `main` · Repository: `Israaawad3/Elephant-Ludo-Project`
+> Last updated: 13 December 2026 (iteration 3, Israa's tests: `HistoryRepositoryTest` with 12 JUnit tests and the designed cases WB-03, WB-04, BB-03, BB-04) · previous: 8 December 2026 (UI polish: themed scroll bars, tooltips, drop-down lists, focus frames, row hover, system file windows; rules screen rewritten to explain the whole game flow; sound bonus extended: a click for every button and a sound on / off button on every screen; iteration 3: questions in an MS Access database via UCanAccess, exactly 40 default questions from the course material, JUnit 4 tests – Habib's part) · previous: 3 December 2026 (State pattern `TurnState`) · previous: 30 November 2026 (bot levels rebuilt as `BotStrategy` – Strategy pattern; Hard bot = one-ply expectimax with exact dice probabilities) · Branch this file was written for: `main` · Repository: `Israaawad3/Elephant-Ludo-Project`
 
 ---
 
@@ -87,7 +87,8 @@ LudoElephant/
 └── test/
     ├── AllUnitTests.java       JUnit 4 suite (@RunWith(Suite.class)) with the unit-test classes below
     ├── Model/GameTest.java     JUnit: 15 unit tests of the game rules in Game (Habib)
-    ├── Controller/DesignedCasesTest.java  JUnit: the designed white-box / black-box cases of iteration3_tests_Elephant (Habib: WB-01, WB-02, BB-01, BB-02)
+    ├── Model/HistoryRepositoryTest.java  JUnit: 12 unit tests of the game history file in HistoryRepository (Israa)
+    ├── Controller/DesignedCasesTest.java  JUnit: the designed white-box / black-box cases of iteration3_tests_Elephant (Habib: WB-01, WB-02, BB-01, BB-02; Israa: WB-03, WB-04, BB-03, BB-04)
     ├── EngineTest.java         123 automated checks of the rules, the Observer, Factory Method and State patterns, the bot levels and NFR-11 (no window)
     ├── SetupHistoryTest.java   automated checks of setup validation and the history CSV (no window)
     ├── GuiPlayTest.java        plays full games through the real window
@@ -334,7 +335,7 @@ Example rows (written with CRLF line endings):
 | Test | What it covers | How |
 |---|---|---|
 | `EngineTest` (123 checks) | NFR-11: every die face and surprise outcome within ±2 pp over 10,000 rolls/draws (fixed seed), board squares per level, the Factory Method (right creator and board class per level, same seed → same board, special squares only on shared tracks), castle exit on 6, third six, capture, safe squares, both Double Block cases, exact finish, home-path dice, Boost × 0, right/wrong answers, all 6 surprises, bots wait while the game is paused, bot levels (setup carries the level, capture preferred, Hard moves the threatened piece, Hard never pushes an opponent onto its own piece, win rates Hard > Easy 75 %, Medium > Easy 65 %, Hard > Medium 50 % over 300 games each, every chosen move legal), Observer pattern (event order, removed observer, `GAME_OVER` once and saved once, `HistorySaver` unregisters, Model has no View/Swing imports), State pattern (`stateChecks`: each phase ignores the wrong inputs and accepts its own, Roll pressed three times rolls once, CHOOSE moves the clicked piece back, a bot never waits for OK – continue, a game ends once), full games on all levels, history appended in the template format, encrypted question bank | `sh test/run_tests.sh` – runs on a temporary copy of the CSV, never touches `data/` |
-| `AllUnitTests` (JUnit 4 suite) | **Habib:** `Model.GameTest` – 15 unit tests of `Game` (legal moves, exact finish, home path, capture, Double Block, safe squares, ranking, `expected` exception, `timeout`); `Controller.DesignedCasesTest` – the designed cases WB-01, WB-02, BB-01, BB-02 of `iteration3_tests_Elephant`. The other members add their own classes to the suite. | `sh test/run_tests.sh`, or Eclipse → Run As → JUnit Test |
+| `AllUnitTests` (JUnit 4 suite) | **Habib:** `Model.GameTest` – 15 unit tests of `Game` (legal moves, exact finish, home path, capture, Double Block, safe squares, ranking, `expected` exception, `timeout`); `Controller.DesignedCasesTest` – the designed cases WB-01, WB-02, BB-01, BB-02 of `iteration3_tests_Elephant`. **Israa:** `Model.HistoryRepositoryTest` – 12 unit tests of `HistoryRepository` (missing file, valid and invalid rows, next game ID, saving, `createIfMissing`; temporary folder only); in `DesignedCasesTest` WB-03 `GameSetup.animalError`, WB-04 `HistoryRepository.nextGameId`, BB-03 player names (FR-SET-03), BB-04 invalid history row (FR-HIS-02). The other members add their own classes to the suite. Total now: 35 tests. | `sh test/run_tests.sh`, or Eclipse → Run As → JUnit Test |
 | `SetupHistoryTest` (61 checks) | Setup validation (`GameSetup`: names, duplicate animals, bots), history CSV reading, invalid rows, game IDs, appending, write failures, export, and recreating a missing file at startup (NFR-12) | `sh test/run_tests.sh` – uses a temporary folder only |
 | `GuiPlayTest` | Plays complete Easy, Medium and Hard games through the real window (buttons, background thread, in-window dialogs, answers, surprises) | Needs a display (on Linux: `xvfb-run`); run from a folder that contains `LudoElephant.jar` and a `data/` copy, because it writes to history |
 
@@ -425,6 +426,9 @@ When saved games exist but the difficulty / name filters hide all of them, the H
 
 **State pattern (Samah – iteration 2, approved by the TA; finished 3 December 2026, PR #12)**
 The phase of a turn is a `TurnState` object (see §4.3, §4.4). Bots play from the states' entry actions, so the six copies of the bot code in `GameController` are gone. Two bugs were found by the new tests and fixed: `SurpriseHandler.OpponentHandler` crashed with a NullPointerException when a human had to click an opponent's piece (a `? :` unboxed the window's `null`), and `finish()` did not block input (now it switches to `OVER`).
+
+**Iteration 3 (Israa – 13 December 2026, Exercise 6 part 2)**
+* **Personal tests:** `test/Model/HistoryRepositoryTest.java` (HT-01 … HT-12) and the designed cases WB-03, WB-04, BB-03, BB-04 in `test/Controller/DesignedCasesTest.java`. No production code was changed. Each test was checked by putting a matching bug in a copy of the code: the test failed as it should.
 
 **Iteration 3 (Habib – 8 December 2026, Exercise 6)**
 * **Questions in a database** (the exercise requires it): `QuestionBank` now stores the bank in the MS Access database `data/questions.accdb` through UCanAccess (the same driver the course's other projects use). The libraries are in `lib/` and packed into the JAR, so the double-click still works. The correct answers stay encrypted.

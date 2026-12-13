@@ -3,6 +3,7 @@ package Controller;
 import static org.junit.Assert.*;
 
 import Model.*;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import org.junit.After;
@@ -14,8 +15,8 @@ import org.junit.rules.TemporaryFolder;
 /**
  * Runs the white-box and black-box test cases designed in iteration3_tests_Elephant. Each method gives the
  * input of the designed case and checks its expected output, so the "actual value" in the document comes from
- * the real code. Habib Najjar: WB-01, WB-02 (white box), BB-01, BB-02 (black box). The other members add their
- * cases here in the same way.
+ * the real code. Habib Najjar: WB-01, WB-02 (white box), BB-01, BB-02 (black box). Israa Awad: WB-03, WB-04
+ * (white box), BB-03, BB-04 (black box). The other members add their cases here in the same way.
  */
 public class DesignedCasesTest {
     @Rule
@@ -52,6 +53,13 @@ public class DesignedCasesTest {
 
     private int sameSquare(Player owner, int pos) { return g.board.route(owner.animal).indexOf(g.keyOf(p0, pos)); }
 
+    /** @return a history file in the temporary folder with the template header and the given rows */
+    private HistoryRepository historyWith(String... rows) throws Exception {
+        Path f = tmp.getRoot().toPath().resolve("history.csv");
+        Files.write(f, (HistoryRepository.HEADER + "\r\n" + String.join("\r\n", rows) + "\r\n").getBytes(StandardCharsets.UTF_8));
+        return new HistoryRepository(f);
+    }
+
     /* ======================= white box ======================= */
 
     /** WB-01 (Habib) Game.capture: Habib lands on square 10 where Israa has one piece → Israa's piece returns to its castle. */
@@ -68,6 +76,23 @@ public class DesignedCasesTest {
         p0.pieces[0] = 2;
         assertTrue(ctl.moveBy(p0, 0, -3));
         assertEquals(0, p0.pieces[0]);
+    }
+
+    /** WB-03 (Israa) GameSetup.animalError: animals Cat, Bird, Bird → player 3 is told that player 2 already has the Bird. */
+    @Test
+    public void wb03_duplicateAnimalNamesTheEarlierPlayer() {
+        GameSetup s = new GameSetup();
+        s.count = 3;
+        s.animals[0] = Animal.CAT; s.animals[1] = Animal.BIRD; s.animals[2] = Animal.BIRD;
+        assertEquals("Player 2 has this animal – choose another.", s.animalError(2));
+    }
+
+    /** WB-04 (Israa) HistoryRepository.nextGameId: the file has the games 7 and 3, in this order → the next ID is 8. */
+    @Test
+    public void wb04_nextIdIsHighestPlusOne() throws Exception {
+        HistoryRepository repo = historyWith("7,hard,19/10/2026;12:01:00,Mor,Noy,Safa,Muhammed,01:05:04",
+                "3,easy,03/11/2026;13:25:13,P1,P0,,,00:00:13");
+        assertEquals(8, repo.nextGameId());
     }
 
     /* ======================= black box ======================= */
@@ -91,4 +116,26 @@ public class DesignedCasesTest {
         assertEquals(g.finish() - 2, p0.pieces[0]);
     }
 
+    /** BB-03 (Israa) player names: "Israa" and "israa" → the second name is already used and the game cannot start. */
+    @Test
+    public void bb03_sameNameInDifferentCase() {
+        GameSetup s = new GameSetup();
+        s.count = 2;
+        s.names[0] = "Israa"; s.names[1] = "Samah";
+        assertTrue(s.valid());   // everything else in the setup is valid
+        s.names[1] = "israa";
+        assertEquals("This name is already used.", s.nameError(1));
+        assertFalse(s.valid());
+    }
+
+    /** BB-04 (Israa) history file: one valid row and one row with the level "expert" → 1 game is loaded, 1 invalid row is counted. */
+    @Test
+    public void bb04_rowWithUnknownLevelIsSkippedAndCounted() throws Exception {
+        HistoryRepository.LoadResult r = historyWith("1,hard,19/10/2026;12:01:00,Mor,Noy,Safa,Muhammed,01:05:04",
+                "2,expert,19/10/2026;12:01:00,Mor,Noy,Safa,Muhammed,01:05:04").load();
+        assertEquals(1, r.records.size());
+        assertEquals(1, r.records.get(0).gameId);
+        assertEquals(1, r.invalidRows);
+        assertNull(r.readError);
+    }
 }
