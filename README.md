@@ -49,7 +49,7 @@ LudoElephant/
 │   └── Controller/           Main, AppController (navigation) and GameController (turn flow)
 ├── resources/                artwork, fonts (OFL), default questions
 ├── test/                     EngineTest, SetupHistoryTest, GuiPlayTest and the JUnit 4 suite AllUnitTests (test/Model, test/Controller)
-├── docs/                     questions_Elephant.xlsx (the 40 questions) and other course documents
+├── docs/                     questions_Elephant.xlsx (the 40 questions), the iteration 3 report, Scrum report and tests document, and other course documents
 ├── build.bat / build.sh      build the JAR
 ├── run.bat / run.sh          start the game
 └── .vscode/                  run configuration and build tasks for VS Code
@@ -104,6 +104,7 @@ the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and en
 * **Results screen stats** – each rank row shows the player's question accuracy and captures: "Questions 2/3 · Captures 1" (or "Q 2/3 · C 1" when the player name is long).
 
 ## Iteration 3
+* **Documents of Iteration 3** in `docs/`: `iteration3_report_Elephant.docx` (system report), `iteration3_scrumReport_Elephant.xlsx` (Scrum report) and `iteration3_tests_Elephant.docx` (white-box, black-box and JUnit tests of every member). Pull before you edit one of them and push right after – Word and Excel files cannot be merged by git, so only one person should edit a file at a time.
 * **Questions in a database** – the question bank is stored in the MS Access database `data/questions.accdb` (UCanAccess), and the question management screen adds, edits and deletes rows there.
 * **Exactly 40 questions** from the course material (development methods, requirements, reviews, architecture, testing, maintenance), 13 easy, 14 medium and 13 hard – the same as in `docs/questions_Elephant.xlsx`.
 * **Bonus – explanations:** after a question is answered, the card shows *why* the correct answer is right. The administrator edits the explanation in the question form; every default question has one.

@@ -4,7 +4,7 @@
 > the design decisions behind it, and everything that was done so far – so that anyone (or any AI assistant) can continue the work
 > without asking the original authors.
 > FOR THE AI AGENT WORKING ON THIS PROJECT, UPDATE THIS FILE AFTER EVERY CHANGE
-> Last updated: 13 December 2026 (iteration 3 tests – Israa's part: `Model.HistoryRepositoryTest` (12 JUnit tests of the history file) and the designed cases WB-05, WB-06, BB-05, BB-06 in `DesignedCasesTest`) · previous: 13 December 2026 (iteration 3 tests – Samah's part: `Controller.TurnStateTest` (14 JUnit tests of the State pattern) and the designed cases WB-03, WB-04, BB-03, BB-04 in `DesignedCasesTest`) · previous: 8 December 2026 (UI polish: themed scroll bars, tooltips, drop-down lists, focus frames, row hover, system file windows; rules screen rewritten to explain the whole game flow; sound bonus extended: a click for every button and a sound on / off button on every screen; iteration 3: questions in an MS Access database via UCanAccess, exactly 40 default questions from the course material, JUnit 4 tests – Habib's part) · previous: 3 December 2026 (State pattern `TurnState`) · previous: 30 November 2026 (bot levels rebuilt as `BotStrategy` – Strategy pattern; Hard bot = one-ply expectimax with exact dice probabilities) · Branch this file was written for: `main` · Repository: `Israaawad3/Elephant-Ludo-Project`
+> Last updated: 14 December 2026 (iteration 3 documents added to `docs/` – binary files: pull before editing, one editor at a time) · previous: 13 December 2026 (iteration 3 tests – Israa's part: `Model.HistoryRepositoryTest` (12 JUnit tests of the history file) and the designed cases WB-05, WB-06, BB-05, BB-06 in `DesignedCasesTest`) · previous: 13 December 2026 (iteration 3 tests – Samah's part: `Controller.TurnStateTest` (14 JUnit tests of the State pattern) and the designed cases WB-03, WB-04, BB-03, BB-04 in `DesignedCasesTest`) · previous: 8 December 2026 (UI polish: themed scroll bars, tooltips, drop-down lists, focus frames, row hover, system file windows; rules screen rewritten to explain the whole game flow; sound bonus extended: a click for every button and a sound on / off button on every screen; iteration 3: questions in an MS Access database via UCanAccess, exactly 40 default questions from the course material, JUnit 4 tests – Habib's part) · previous: 3 December 2026 (State pattern `TurnState`) · previous: 30 November 2026 (bot levels rebuilt as `BotStrategy` – Strategy pattern; Hard bot = one-ply expectimax with exact dice probabilities) · Branch this file was written for: `main` · Repository: `Israaawad3/Elephant-Ludo-Project`
 
 ---
 
@@ -75,7 +75,10 @@ LudoElephant/
 ├── data/
 │   └── History-DataBase_Tempalte - Game.csv   the course CSV (header + sample row), used UNCHANGED
 ├── docs/
-│   └── iteration1_scrumReport_Elephant.xlsx   HW4 SCRUM report of iteration 1 (course template columns)
+│   ├── iteration1_scrumReport_Elephant.xlsx   HW4 SCRUM report of iteration 1 (course template columns)
+│   ├── iteration3_report_Elephant.docx        system report (Iterations 1–2 report continued; Iteration 3 = section 9)
+│   ├── iteration3_scrumReport_Elephant.xlsx   SCRUM report with the Iteration03 rows
+│   └── iteration3_tests_Elephant.docx         tests document: WB / BB cases and JUnit results tables of every member
 ├── resources/                  packed into the JAR (loaded from the class path)
 │   ├── art/                    animal artwork, gift icon, "peek_*" feathered pictures for dialogs
 │   ├── fonts/                  Karantina (titles) + Poppins Bold (board symbols), SIL OFL licences
