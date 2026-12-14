@@ -15,7 +15,8 @@ import org.junit.rules.TemporaryFolder;
 /**
  * Runs the white-box and black-box test cases designed in iteration3_tests_Elephant. Each method gives the
  * input of the designed case and checks its expected output, so the "actual value" in the document comes from
- * the real code. Habib Najjar: WB-01, WB-02 (white box), BB-01, BB-02 (black box). The other members add their
+ * the real code. Habib Najjar: WB-01, WB-02 (white box), BB-01, BB-02 (black box) – one assert per test, so a
+ * case with two expected results has two tests. The other members add their
  * cases here in the same way.
  */
 public class DesignedCasesTest {
@@ -55,19 +56,33 @@ public class DesignedCasesTest {
 
     /* ======================= white box ======================= */
 
-    /** WB-01 (Habib) Game.capture: Habib lands on square 10 where Israa has one piece → Israa's piece returns to its castle. */
+    /** WB-01 (Habib) Game.capture: Habib lands on square 10 where Israa has one piece → capture() returns Israa. */
     @Test
-    public void wb01_captureLoneOpponent() {
+    public void wb01_captureReturnsTheOpponent() {
         p0.pieces[0] = 10; p1.pieces[0] = sameSquare(p1, 10);
         assertSame(p1, g.capture(p0, 0));
+    }
+
+    /** WB-01 (Habib) Game.capture, same input → Israa's piece returns to its castle (position −1). */
+    @Test
+    public void wb01_capturedPieceGoesToCastle() {
+        p0.pieces[0] = 10; p1.pieces[0] = sameSquare(p1, 10);
+        g.capture(p0, 0);
         assertEquals(-1, p1.pieces[0]);
     }
 
-    /** WB-02 (Habib) GameController.moveBy: a wrong hard answer moves a piece at position 2 back 3 steps → it stops at its start square (0). */
+    /** WB-02 (Habib) GameController.moveBy: a wrong hard answer moves a piece at position 2 back 3 steps → moveBy reports that the piece moved. */
+    @Test
+    public void wb02_moveBackReportsAMove() {
+        p0.pieces[0] = 2;
+        assertTrue(ctl.moveBy(p0, 0, -3));
+    }
+
+    /** WB-02 (Habib) GameController.moveBy, same input → the piece stops at its start square (0), not behind it. */
     @Test
     public void wb02_moveBackStopsAtStartSquare() {
         p0.pieces[0] = 2;
-        assertTrue(ctl.moveBy(p0, 0, -3));
+        ctl.moveBy(p0, 0, -3);
         assertEquals(0, p0.pieces[0]);
     }
 
@@ -83,12 +98,19 @@ public class DesignedCasesTest {
         assertEquals(0, p0.pieces[0]);
     }
 
-    /** BB-02 (Habib) exact finish: the piece is 2 squares from the finish, the roll is 3, no other piece is on the board → no move, the piece stays. */
+    /** BB-02 (Habib) exact finish: the piece is 2 squares from the finish, the roll is 3, no other piece is on the board → no legal move. */
     @Test
-    public void bb02_rollLargerThanDistanceToFinish() {
+    public void bb02_noLegalMoveWhenTheRollIsTooBig() {
         p0.pieces[0] = g.finish() - 2;
         ctl.roll(new int[]{3});
         assertEquals(Game.Phase.NO_MOVE, g.phase);
+    }
+
+    /** BB-02 (Habib) exact finish, same input → the piece stays 2 squares before the finish. */
+    @Test
+    public void bb02_pieceStaysBeforeTheFinish() {
+        p0.pieces[0] = g.finish() - 2;
+        ctl.roll(new int[]{3});
         assertEquals(g.finish() - 2, p0.pieces[0]);
     }
 
