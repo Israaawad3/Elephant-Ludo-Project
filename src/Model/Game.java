@@ -114,6 +114,17 @@ public class Game {
     public void appendMessage(String text) { msg = msg + text; }
     /** @return the move log, newest message first (read-only) */
     public List<String> log() { return Collections.unmodifiableList(log); }
+    /**
+     * Puts back the move log and the status message of a saved game (used only by {@link GameSnapshot}).
+     * @param oldestFirst the logged messages, oldest first
+     * @param message the status message shown when the game was saved
+     */
+    void restoreLog(List<String> oldestFirst, String message) {
+        log.clear();
+        for (String s : oldestFirst) log.add(0, s);
+        lastLogged = log.isEmpty() ? null : log.get(0);
+        msg = message;
+    }
 
     /* ---------- queries ---------- */
     /** @return the player whose turn it is */
