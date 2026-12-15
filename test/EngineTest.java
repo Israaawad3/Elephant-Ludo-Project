@@ -538,6 +538,53 @@ public class EngineTest {
     }
     static Game g0(GameController[] c) { return c[0].game(); }
 
+    /** Bonus (iteration 3): save and resume – the snapshot, the database slot and continuing in the right state. */
+    static void saveChecks() throws Exception {
+        GameController[] c = new GameController[1];
+        Game g = easy(c); Player p0 = g.players.get(0), p1 = g.players.get(1);
+        p0.pieces[0] = 12; p0.pieces[1] = 30; p1.pieces[2] = 7; p1.skipNextTurn = true; p0.questionsAsked = 3; p0.questionsCorrect = 2; p1.capturesMade = 1;
+        String q = g.board.route(p0.animal).get(20); g.board.cell(q).special = Cell.Special.QUESTION; g.board.cell(q).questionLevel = Difficulty.HARD;
+        g.usedQuestions.get(Difficulty.HARD).add(31); g.say("P0 moved a piece."); g.sixes = 1; c[0].roll(new int[]{3});
+        GameSnapshot.Restored r = GameSnapshot.read(GameSnapshot.write(g, g.phase));
+        Game h = r.game;
+        check(Arrays.equals(h.players.get(0).pieces, p0.pieces) && Arrays.equals(h.players.get(1).pieces, p1.pieces) && h.turn == g.turn,
+              "save: a saved game loads back with the same pieces and the same player to move");
+        check(h.board.cell(q).special == Cell.Special.QUESTION && h.board.cell(q).questionLevel == Difficulty.HARD && h.board.count(Cell.Special.QUESTION) == g.board.count(Cell.Special.QUESTION),
+              "save: the random special squares of the board are the same after loading");
+        check(h.roll == 3 && h.sixes == 1 && h.players.get(1).skipNextTurn && h.usedQuestions.get(Difficulty.HARD).contains(31) && h.players.get(0).questionsCorrect == 2 && h.players.get(1).capturesMade == 1,
+              "save: dice, rule-of-6 counter, lost turn, used questions and statistics are kept");
+        check(h.log().equals(g.log()) && Math.abs(h.elapsedMillis() - g.elapsedMillis()) < 2000, "save: the move log and the game time are kept");
+        boolean refused;
+        try { GameSnapshot.read("version=1\ndifficulty=EASY\n"); refused = false; } catch (IllegalArgumentException e) { refused = true; }
+        check(refused, "save: a damaged saved game is refused with a reason");
+
+        GameController rc = new GameController(h, new FakeUI(), bank, repo, x -> last = x);
+        rc.resume(r.phase);
+        check(h.phase == Game.Phase.MOVE && h.moves.containsKey(0) && h.moves.get(0).target == 15, "resume: the game continues in the Move state with the saved roll (piece 12 → 15)");
+        check(rc.savablePhase() == Game.Phase.MOVE && c[0].savablePhase() == Game.Phase.MOVE, "save: a game waiting for a move can be saved");
+        int rows = repo.load().records.size();
+        rc.finish(true);
+        check(repo.load().records.size() == rows + 1, "resume: a continued game is saved to the history when it ends");
+        rc.shutdown();
+
+        List<Player> ps = new ArrayList<>(); ps.add(new Player("Bot", Animal.CAT, true)); ps.add(new Player("P1", Animal.BIRD));
+        Game gb = new Game(Difficulty.EASY, ps, new Random(4)); gb.turn = botIndex(gb);
+        for (Cell cl : gb.board.cells()) cl.special = Cell.Special.NONE;
+        GameSnapshot.Restored rb = GameSnapshot.read(GameSnapshot.write(gb, Game.Phase.ROLL));
+        GameController cb = new GameController(rb.game, new FakeUI(), bank, repo, x -> last = x);
+        int dice[] = {0}; rb.game.addObserver(e -> { if (e.type == GameEvent.Type.DICE_ROLLED) dice[0]++; });
+        cb.resume(rb.phase);
+        check(waitFor(() -> dice[0] > 0), "resume: a bot whose turn it was rolls by itself (State pattern)");
+        cb.shutdown();
+
+        SavedGameStore st = new SavedGameStore(tmp.resolve("saves.accdb"));
+        String a1 = GameSnapshot.write(g, Game.Phase.MOVE), a2 = GameSnapshot.write(gb, Game.Phase.ROLL);
+        st.save(a1); st.save(a2);
+        check(st.load() != null && st.load().snapshot.equals(a2) && st.load().summary.startsWith("Easy"), "save: the database keeps one saved game – saving again replaces it");
+        st.delete();
+        check(st.load() == null, "resume: a continued game is removed from the database, so it cannot be continued twice");
+    }
+
     static Game easy(GameController[] out) { FakeUI ui = new FakeUI(); out[0] = newGame(Difficulty.EASY, 2, ui); Game g = out[0].game(); g.turn = 0; for (Cell c : g.board.cells()) c.special = Cell.Special.NONE; return g; }
 
     public static void main(String[] a) throws Exception {
@@ -652,6 +699,7 @@ public class EngineTest {
         }
         observerChecks();
         stateChecks();
+        saveChecks();
         int before = repo.load().records.size();
         play(Difficulty.EASY, 2); play(Difficulty.MEDIUM, 3); play(Difficulty.HARD, 4);
         HistoryRepository.LoadResult after = repo.load();
