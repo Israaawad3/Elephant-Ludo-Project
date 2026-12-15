@@ -28,7 +28,7 @@ public class HomePanel extends JPanel implements MainFrame.Screen {
         }
     }
 
-    /** Builds the main menu: New game, Game history, Game rules, Question management, Exit (FR-MNU-01). */
+    /** Builds the main menu: New game, Continue saved game (only when a game was saved), Game history, Game rules, Question management, Exit (FR-MNU-01). */
     public HomePanel(AppController app) {
         setOpaque(false);
         setLayout(new GridBagLayout());
@@ -88,12 +88,28 @@ public class HomePanel extends JPanel implements MainFrame.Screen {
                         Widgets.Ticket.Size.SMALL,
                         Icons.Kind.EXIT,
                         false);
+        Model.SavedGameStore.Saved saved = app.savedGame();                       // save and resume (bonus): shown only when a game was saved
+        Widgets.Ticket cont =
+                saved == null
+                        ? null
+                        : new Widgets.Ticket(
+                                "Continue saved game",
+                                Widgets.Ticket.Variant.CREAM,
+                                Widgets.Ticket.Size.NORMAL,
+                                Icons.Kind.AGAIN,
+                                false);
+        if (cont != null) {
+            cont.setToolTipText("Saved " + saved.savedAt + " – " + saved.summary);
+            cont.addActionListener(e -> app.continueSaved());
+        }
         nw.addActionListener(e -> app.go("setup"));
         hist.addActionListener(e -> app.go("history"));
         rules.addActionListener(e -> app.showRules("home"));
         admin.addActionListener(e -> app.go("login"));
         exit.addActionListener(e -> app.exitRequested());
-        for (Widgets.Ticket t : new Widgets.Ticket[] {nw, hist, rules, admin, exit}) {
+        java.util.List<Widgets.Ticket> buttons = new java.util.ArrayList<>(java.util.List.of(nw, hist, rules, admin, exit));
+        if (cont != null) buttons.add(1, cont);
+        for (Widgets.Ticket t : buttons) {
             int h = t.getPreferredSize().height;
             JPanel holder = new JPanel(new BorderLayout());
             holder.setOpaque(false);
@@ -102,12 +118,19 @@ public class HomePanel extends JPanel implements MainFrame.Screen {
             holder.setMaximumSize(new Dimension(440, h));
             holder.setPreferredSize(new Dimension(440, h));
             menu.add(holder);
+            if (t == cont) {                                                        // which game is waiting, under the button
+                JLabel info = Widgets.label("Saved " + saved.savedAt + " · " + saved.summary, Theme.body(15), Theme.LIGHT_TEXT);
+                info.setAlignmentX(0);
+                info.setBorder(BorderFactory.createEmptyBorder(4, 14, 0, 0));
+                menu.add(info);
+            }
             menu.add(Box.createVerticalStrut(14));
         }
-        Fixed right = new Fixed(600, 430);
+        int menuH = Math.max(410, menu.getPreferredSize().height);
+        Fixed right = new Fixed(600, menuH + 20);
         Widgets.Picture bird = new Widgets.Picture("bird_edge.png", 112);
         bird.setBounds(0, 20, 112, bird.getPreferredSize().height);
-        menu.setBounds(140, 14, 450, 410);
+        menu.setBounds(140, 14, 450, menuH);
         right.add(bird);
         right.add(menu);
 

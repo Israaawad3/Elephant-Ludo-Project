@@ -15,6 +15,8 @@ public final class AppController {
     public static synchronized AppController get() { if (instance == null) instance = new AppController(); return instance; }
 
     private final QuestionBank bank; private final HistoryRepository history; private final AdminAccount admin;
+    /** the saved unfinished game (bonus: save and resume), in the same Access database as the questions */
+    private final SavedGameStore saves;
     private final Setup setup = new Setup();
     private MainFrame frame;
     private GameController gameCtl; private GameController.GameResult lastResult;
@@ -24,6 +26,7 @@ public final class AppController {
     private AppController() {
         java.nio.file.Path data = DataPaths.dataDir();
         bank = new QuestionBank(data.resolve("questions.accdb"));
+        saves = new SavedGameStore(data.resolve("questions.accdb"));
         history = new HistoryRepository(data.resolve(DataPaths.HISTORY_FILE));
         try {
             history.createIfMissing();   // NFR-12: recreate a missing history file with the template header
@@ -126,6 +129,58 @@ public final class AppController {
         go("game");
         gameCtl.checkInitialBot();  // auto-start if the first player is a bot
     }
+    /* ---------- save and resume (bonus) ---------- */
+    /** @return the saved unfinished game, or null if there is none */
+    public SavedGameStore.Saved savedGame() { return saves.load(); }
+
+    /**
+     * Saves the running game in the database and returns to the main menu, where it can be continued later.
+     * The game is not written to the history (it is not finished).
+     * @return null if the game was saved, otherwise the reason it could not be saved
+     */
+    public String saveAndLeave() {
+        if (gameCtl == null) return "No game is running.";
+        Game.Phase phase = gameCtl.savablePhase();
+        if (phase == null) return "The game can be saved when it waits for a roll or a move – try again in a moment.";
+        try {
+            saves.save(GameSnapshot.write(gameCtl.game(), phase));
+        } catch (Exception e) {
+            return "The game could not be saved: " + e.getMessage() + " (is the database open in Access?)";
+        }
+        leaveGame();
+        frame.toast("Game saved – continue it from the main menu", false);
+        return null;
+    }
+
+    /**
+     * Continues the saved game: reads it, removes it from the database (so it cannot be continued twice) and opens
+     * the game screen in the phase it was saved in. A saved game that cannot be read is removed with a message.
+     */
+    public void continueSaved() {
+        SavedGameStore.Saved s = saves.load();
+        if (s == null) { frame.toast("There is no saved game", true); go("home"); return; }
+        GameSnapshot.Restored r;
+        try {
+            r = GameSnapshot.read(s.snapshot);
+        } catch (RuntimeException e) {
+            try { saves.delete(); } catch (Exception ignored) { }
+            dialogs().info("Saved game removed", "The saved game could not be read and was removed: " + String.valueOf(e.getMessage()).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"));
+            go("home");
+            return;
+        }
+        try {
+            saves.delete();
+        } catch (Exception e) {
+            dialogs().info("Cannot continue", "The saved game could not be removed from the database, so it is not continued (it would be saved to the history twice). Close the database in Access and try again.");
+            return;
+        }
+        if (gameCtl != null) gameCtl.shutdown();
+        gameCtl = new GameController(r.game, frame.dialogs(), bank, history, res -> SwingUtilities.invokeLater(() -> { lastResult = res; go("results"); }));
+        go("game");
+        gameCtl.resume(r.phase);
+        frame.toast("Saved game continued", false);
+    }
+
     /** Stops the running game without saving it and returns to the main menu. */
     public void leaveGame() { if (gameCtl != null) gameCtl.shutdown(); gameCtl = null; go("home"); }
     /** @return the controller of the running game, or null if no game is running */
@@ -134,7 +189,7 @@ public final class AppController {
     /** Asks for confirmation and closes the application; warns that an unfinished game is not saved (FR-MNU-03). */
     public void exitRequested() {
         boolean inGame = screen.equals("game") && gameCtl != null && gameCtl.game().phase != Game.Phase.OVER;
-        if (dialogs().confirm("Exit Ludo?", inGame ? "The current game is not finished and will not be saved." : "Your game history and questions are saved in the data folder.", "Cancel", "Exit", true)) {
+        if (dialogs().confirm("Exit Ludo?", inGame ? "The current game is not finished and will not be saved (use Save & leave in the pause menu to keep it)." : "Your game history and questions are saved in the data folder.", "Cancel", "Exit", true)) {
             frame.dispose(); System.exit(0);
         }
     }

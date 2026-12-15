@@ -564,6 +564,18 @@ public class GamePanel extends JPanel
                             Widgets.Ticket.Size.NORMAL,
                             Icons.Kind.HOME,
                             false);
+            Widgets.Ticket save =
+                    new Widgets.Ticket(
+                                    "Save & leave",
+                                    Widgets.Ticket.Variant.CREAM,
+                                    Widgets.Ticket.Size.NORMAL)
+                            .onPaper();
+            save.setToolTipText("Keep this game and continue it later from the main menu");
+            save.addActionListener(
+                    e -> {
+                        choice[0] = 3;
+                        m.dispose();
+                    });
             res.addActionListener(
                     e -> {
                         choice[0] = 0;
@@ -586,18 +598,30 @@ public class GamePanel extends JPanel
                     }); // Esc = Resume
             m.body.add(
                     showRules
-                            ? Widgets.row(10, res, Widgets.glue(), home)
-                            : Widgets.row(10, res, rules, Widgets.glue(), home));
+                            ? Widgets.row(10, res, Widgets.glue(), save, home)
+                            : Widgets.row(10, res, rules, Widgets.glue(), save, home));
             m.open(620);
             if (choice[0] == 1) {
                 showRules = true;
+                continue;
+            }
+            if (choice[0] == 3) {                                                     // save and resume (bonus)
+                if (app.savedGame() != null
+                        && !app.dialogs().confirm("Replace the saved game?", "Only one game can be saved. The game saved before will be replaced.", "Cancel", "Replace", true)) {
+                    showRules = false;
+                    continue;
+                }
+                String problem = app.saveAndLeave();                                  // saves and opens the main menu
+                if (problem == null) return;
+                app.dialogs().info("Not saved", problem);
+                showRules = false;
                 continue;
             }
             if (choice[0] == 2) {
                 if (app.dialogs()
                         .confirm(
                                 "Leave the game?",
-                                "Unfinished games are not saved.",
+                                "This game will not be saved. To keep it, use Save & leave.",
                                 "Stay",
                                 "Leave",
                                 true)) {

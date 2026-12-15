@@ -63,9 +63,9 @@ public class RulesPanel extends JPanel implements MainFrame.Screen, MainFrame.To
             + "<h3>9. Bot players</h3><p>A bot rolls and moves by itself after a short pause. Easy bots pick a random move, Medium bots prefer captures and safe squares, Hard bots weigh the risk of every move. Bots answer questions at random (a 50% chance to be right).</p>"
             + ""
             + "<h3>10. During and after the game</h3><ul>"
-            + "<li><b>?</b> shows these rules and <b>pause</b> stops the game and its clock; both open the pause menu, with <b>Resume</b>, <b>Game rules</b> and <b>Main menu</b> (leaves the game). The speaker in the top-right corner turns the sound on or off on every screen.</li>"
+            + "<li><b>?</b> shows these rules and <b>pause</b> stops the game and its clock; both open the pause menu, with <b>Resume</b>, <b>Game rules</b>, <b>Save &amp; leave</b> (keeps the game to continue later) and <b>Main menu</b> (leaves the game). The speaker in the top-right corner turns the sound on or off on every screen.</li>"
             + "<li>The <b>Move log</b> at the bottom of the side panel lists everything that happened.</li>"
-            + "<li>When the game ends, the results screen shows the ranking, the time, and each player's correct answers and captures. The game is saved in the game history. A game that is left before the end is not saved.</li></ul>"
+            + "<li>When the game ends, the results screen shows the ranking, the time, and each player's correct answers and captures. The game is saved in the game history. A game that is left before the end is not saved in the history; with <b>Save &amp; leave</b> it can be continued later with <b>Continue saved game</b> on the main menu (one saved game at a time).</li></ul>"
             + "<p style=\"color:#5d4058\">Source: Elephant SRS, the Ludo project description V2 and the course staff's answers. This Java version implements all of these rules.</p>";
 
     /**
