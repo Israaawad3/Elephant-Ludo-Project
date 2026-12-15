@@ -58,6 +58,7 @@ public class GameController {
      */
     void setState(TurnState s) {
         state = s; game.phase = s.phase();
+        if (s != TurnState.BUSY && s != TurnState.OVER) stable = s;                    // save and resume: the last state that waited for an input
         counting = humanWaits(s);                                                       // the turn timer restarts in every state that waits for a human
         if (counting) turnLeftMs = game.turnSeconds * 1000L;
         game.turnSecondsLeft = counting ? game.turnSeconds : -1;
@@ -106,7 +107,40 @@ public class GameController {
      * @param ms the bot's pause in milliseconds
      * @param r what the bot does (roll, move or continue)
      */
-    void botStep(long ms, Runnable r) { setState(TurnState.BUSY); game.fire(); runLater(() -> { botWait(ms); r.run(); }); }
+    void botStep(long ms, Runnable r) { setState(TurnState.BUSY); game.fire(); runLater(() -> { botWaiting = true; try { botWait(ms); } finally { botWaiting = false; } r.run(); }); }
+
+    /* ---------- save and resume (bonus) ---------- */
+    /** The last state that waited for an input (Roll, Move or No-move), and whether a bot is still waiting before it acts. */
+    private volatile TurnState stable = state;
+    private volatile boolean botWaiting;
+
+    /**
+     * Whether the game can be saved now, and in which phase it would continue. A game can be saved while it waits
+     * for a roll, a move or "OK – continue" – of a human, or of a bot that has not acted yet (for example while the
+     * pause menu holds the bot). It cannot be saved in the middle of a move, a question or a surprise.
+     * @return ROLL, MOVE or NO_MOVE, or null if the game cannot be saved at this moment
+     */
+    public Game.Phase savablePhase() {
+        TurnState s = state;
+        if (s == TurnState.BUSY && botWaiting) s = stable;
+        if (s instanceof TurnState.RollState || s instanceof TurnState.MoveState || s instanceof TurnState.NoMoveState) return s.phase();
+        return null;
+    }
+
+    /**
+     * Continues a saved game in the phase it was saved in (State pattern): the Roll state waits for a roll, the Move
+     * state offers the legal moves of the saved dice again, the No-move state waits for "OK – continue". A bot whose
+     * turn it is plays on by itself (the states' entry actions). Call after the game screen is shown.
+     * @param phase the phase stored in the snapshot
+     */
+    public void resume(Game.Phase phase) {
+        if (phase == Game.Phase.MOVE) {
+            game.moves = new LinkedHashMap<>(); for (Move m : game.legalMoves()) game.moves.put(m.piece, m);
+            setState(game.moves.isEmpty() ? new TurnState.NoMoveState() : new TurnState.MoveState());
+        } else if (phase == Game.Phase.NO_MOVE) setState(new TurnState.NoMoveState());
+        else setState(new TurnState.RollState(600));
+        game.fire();
+    }
 
     /* ---------- actions from the view (event thread): what they do depends on the state ---------- */
     /** The player pressed Roll: the dice are rolled on the game-flow thread (only in the Roll state). */
