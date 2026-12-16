@@ -17,7 +17,7 @@ import org.junit.rules.TemporaryFolder;
  * input of the designed case and checks its expected output, so the "actual value" in the document comes from
  * the real code. Habib Najjar: WB-01, WB-02 (white box), BB-01, BB-02 (black box) – one assert per test, so a
  * case with two expected results has two tests. Samah Hammoud: WB-03, WB-04, BB-03, BB-04. Israa Awad: WB-05, WB-06,
- * BB-05, BB-06. Samar: WB-07, WB-08, BB-07.
+ * BB-05, BB-06. Samar: WB-07, WB-08, BB-07, BB-08.
  */
 public class DesignedCasesTest {
     @Rule
@@ -205,7 +205,7 @@ public class DesignedCasesTest {
         assertNull(r.readError);
     }
 
-    /* ======================= Samar: WB-07, WB-08, BB-07 ======================= */
+    /* ======================= Samar: WB-07, WB-08, BB-07, BB-08 ======================= */
 
     /** @return the question bank with the 40 default questions, in the temporary folder */
     private QuestionBank bank() { return new QuestionBank(tmp.getRoot().toPath().resolve("samar.accdb")); }
@@ -251,5 +251,12 @@ public class DesignedCasesTest {
     public void bb07_deletingFromThirtyOneQuestionsIsAllowed() {
         QuestionBank b = bankWith(31);
         assertNull(b.deletionBlockedReason(b.all().get(0)));
+    }
+
+    /** BB-08 (Samar) new question with two identical answers (Scrum, Kanban, scrum, XP), everything else valid → refused, with the reason. */
+    @Test
+    public void bb08_identicalAnswersAreRefused() {
+        assertEquals("The four answers must be different.", bank().check(null, Difficulty.EASY, "Which framework uses sprints?",
+                new String[]{"Scrum", "Kanban", "scrum", "XP"}, 0).toString());
     }
 }
