@@ -98,8 +98,9 @@ public class BoardCreatorTest {
     /** BT-09: the home path of the Cat is private: none of its 5 squares is on the route of the Bird. */
     @Test
     public void homePathIsPrivate() {
-        List<String> home = easy.route(Animal.CAT).subList(easy.finishIndex() - 5, easy.finishIndex());
-        assertThat(Collections.disjoint(home, easy.route(Animal.BIRD)), is(true));
+        List<String> shared = new ArrayList<>(easy.route(Animal.CAT).subList(easy.finishIndex() - 5, easy.finishIndex()));
+        shared.retainAll(easy.route(Animal.BIRD));
+        assertEquals(Collections.emptyList(), shared);
     }
 
     /* ---------- special squares ---------- */
