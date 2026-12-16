@@ -2,6 +2,7 @@ package Model;
 
 import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.CoreMatchers.is;
+import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
 
@@ -11,7 +12,7 @@ import org.junit.Test;
 
 /**
  * JUnit 4 unit tests of the Factory Method pattern: {@link BoardCreator}, its three creators and the boards they
- * build (FR-BRD-01 to FR-BRD-05). Test IDs BT-01 … BT-13, one assert each. Developer: Samar.
+ * build (FR-BRD-01 to FR-BRD-05). Test IDs BT-01 … BT-16, one assert each. Developer: Samar.
  */
 public class BoardCreatorTest {
     private static final long SEED = 2026;
@@ -24,6 +25,13 @@ public class BoardCreatorTest {
         easy = new EasyBoardCreator().create(new Random(SEED));
         medium = new MediumBoardCreator().create(new Random(SEED));
         hard = new HardBoardCreator().create(new Random(SEED));
+    }
+
+    /** @return the special square (kind and question level) of every square, in board order */
+    private static List<String> specials(Board b) {
+        List<String> r = new ArrayList<>();
+        for (Cell c : b.cells()) r.add(c.key() + " " + c.special + " " + c.questionLevel);
+        return r;
     }
 
     /** @return how many question squares of a level the board has */
@@ -118,5 +126,27 @@ public class BoardCreatorTest {
     @Test
     public void easyBoardHasNoQuestionSquares() {
         assertEquals(0, easy.count(Cell.Special.QUESTION));
+    }
+
+    /** BT-14: on 200 random Hard boards no special square is on a start, arrow or home-path square (FR-BRD-05). */
+    @Test(timeout = 10000)
+    public void specialSquaresAreOnlyOnRegularSquares() {
+        int wrong = 0;
+        for (int seed = 0; seed < 200; seed++)
+            for (Cell c : new HardBoardCreator().create(new Random(seed)).cells())
+                if (c.special != Cell.Special.NONE && (c.kind == Cell.Kind.HOME || c.startOwner != null || c.arrowOwner != null)) wrong++;
+        assertEquals(0, wrong);
+    }
+
+    /** BT-15: another random seed places the special squares elsewhere, so games differ (FR-BRD-05). */
+    @Test
+    public void anotherSeedGivesAnotherPlacement() {
+        assertThat(specials(new HardBoardCreator().create(new Random(SEED + 1))), is(not(specials(hard))));
+    }
+
+    /** BT-16: the squares of a finished board cannot be removed from outside the Model. */
+    @Test(expected = UnsupportedOperationException.class)
+    public void squaresAreReadOnly() {
+        easy.cells().clear();
     }
 }

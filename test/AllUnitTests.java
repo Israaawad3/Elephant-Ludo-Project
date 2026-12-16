@@ -8,7 +8,7 @@ import org.junit.runners.Suite;
 @RunWith(Suite.class)
 @Suite.SuiteClasses({
     Model.GameTest.class,              // Habib Najjar – unit tests of the game rules (Game)
-    Controller.DesignedCasesTest.class, // Habib Najjar – WB-01, WB-02, BB-01, BB-02; Samah Hammoud – WB-03, WB-04, BB-03, BB-04; Israa Awad – WB-05, WB-06, BB-05, BB-06
+    Controller.DesignedCasesTest.class, // Habib Najjar – WB-01, WB-02, BB-01, BB-02; Samah Hammoud – WB-03, WB-04, BB-03, BB-04; Israa Awad – WB-05, WB-06, BB-05, BB-06; Samar – WB-07, WB-08, BB-07, BB-08
     Controller.TurnStateTest.class,     // Samah Hammoud – unit tests of the State pattern (TurnState)
     Model.HistoryRepositoryTest.class,  // Israa Awad – unit tests of the game history file (HistoryRepository)
     Model.BoardCreatorTest.class        // Samar – unit tests of the Factory Method boards (BoardCreator)
