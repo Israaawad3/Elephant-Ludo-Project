@@ -46,19 +46,22 @@ public class BoardCreatorTest {
     /** BT-01: the creator of the Easy level builds an EasyBoard. */
     @Test
     public void easyLevelCreatesEasyBoard() {
-        assertThat(Difficulty.EASY.boardCreator().create(new Random(SEED)), instanceOf(EasyBoard.class));
+        Board board = Difficulty.EASY.boardCreator().create(new Random(SEED));
+        assertThat(board, instanceOf(EasyBoard.class));
     }
 
     /** BT-02: the creator of the Medium level builds a MediumBoard. */
     @Test
     public void mediumLevelCreatesMediumBoard() {
-        assertThat(Difficulty.MEDIUM.boardCreator().create(new Random(SEED)), instanceOf(MediumBoard.class));
+        Board board = Difficulty.MEDIUM.boardCreator().create(new Random(SEED));
+        assertThat(board, instanceOf(MediumBoard.class));
     }
 
     /** BT-03: the creator of the Hard level builds a HardBoard. */
     @Test
     public void hardLevelCreatesHardBoard() {
-        assertThat(Difficulty.HARD.boardCreator().create(new Random(SEED)), instanceOf(HardBoard.class));
+        Board board = Difficulty.HARD.boardCreator().create(new Random(SEED));
+        assertThat(board, instanceOf(HardBoard.class));
     }
 
     /* ---------- routes ---------- */
@@ -92,7 +95,9 @@ public class BoardCreatorTest {
     /** BT-08: the last position of a route is the finish of that animal, not of another one. */
     @Test
     public void routeEndsAtTheOwnFinish() {
-        assertEquals(Board.finishKey(Animal.FROG), medium.route(Animal.FROG).get(medium.finishIndex()));
+        String expected = Board.finishKey(Animal.FROG);
+        String lastSquare = medium.route(Animal.FROG).get(medium.finishIndex());
+        assertEquals(expected, lastSquare);
     }
 
     /** BT-09: the home path of the Cat is private: none of its 5 squares is on the route of the Bird. */
@@ -142,7 +147,9 @@ public class BoardCreatorTest {
     /** BT-15: another random seed places the special squares elsewhere, so games differ (FR-BRD-05). */
     @Test
     public void anotherSeedGivesAnotherPlacement() {
-        assertThat(specials(new HardBoardCreator().create(new Random(SEED + 1))), is(not(specials(hard))));
+        List<String> first = specials(hard);
+        List<String> second = specials(new HardBoardCreator().create(new Random(SEED + 1)));
+        assertThat(second, is(not(first)));
     }
 
     /** BT-16: the squares of a finished board cannot be removed from outside the Model. */
