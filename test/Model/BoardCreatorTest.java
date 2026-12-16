@@ -11,7 +11,7 @@ import org.junit.Test;
 
 /**
  * JUnit 4 unit tests of the Factory Method pattern: {@link BoardCreator}, its three creators and the boards they
- * build (FR-BRD-01 to FR-BRD-05). Test IDs BT-01 … BT-09, one assert each. Developer: Samar.
+ * build (FR-BRD-01 to FR-BRD-05). Test IDs BT-01 … BT-13, one assert each. Developer: Samar.
  */
 public class BoardCreatorTest {
     private static final long SEED = 2026;
@@ -24,6 +24,13 @@ public class BoardCreatorTest {
         easy = new EasyBoardCreator().create(new Random(SEED));
         medium = new MediumBoardCreator().create(new Random(SEED));
         hard = new HardBoardCreator().create(new Random(SEED));
+    }
+
+    /** @return how many question squares of a level the board has */
+    private static int questions(Board b, Difficulty level) {
+        int n = 0;
+        for (Cell c : b.cells()) if (c.special == Cell.Special.QUESTION && c.questionLevel == level) n++;
+        return n;
     }
 
     /* ---------- the factory method: which board is created ---------- */
@@ -85,5 +92,31 @@ public class BoardCreatorTest {
     public void homePathIsPrivate() {
         List<String> home = easy.route(Animal.CAT).subList(easy.finishIndex() - 5, easy.finishIndex());
         assertThat(Collections.disjoint(home, easy.route(Animal.BIRD)), is(true));
+    }
+
+    /* ---------- special squares ---------- */
+
+    /** BT-10: the Hard board has 12 arrow squares, 3 for each animal (FR-BRD-03). */
+    @Test
+    public void hardBoardHasTwelveArrows() {
+        assertEquals(12, hard.arrowCount());
+    }
+
+    /** BT-11: the Medium board has 8 safe squares (FR-BRD-03). */
+    @Test
+    public void mediumBoardHasEightSafeSquares() {
+        assertEquals(8, medium.count(Cell.Special.SAFE));
+    }
+
+    /** BT-12: the Hard board has 3 question squares of the hard level (FR-BRD-03). */
+    @Test
+    public void hardBoardHasThreeHardQuestionSquares() {
+        assertEquals(3, questions(hard, Difficulty.HARD));
+    }
+
+    /** BT-13: the Easy board has no question squares (FR-BRD-03). */
+    @Test
+    public void easyBoardHasNoQuestionSquares() {
+        assertEquals(0, easy.count(Cell.Special.QUESTION));
     }
 }
