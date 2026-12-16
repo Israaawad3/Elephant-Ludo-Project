@@ -17,7 +17,7 @@ import org.junit.rules.TemporaryFolder;
  * input of the designed case and checks its expected output, so the "actual value" in the document comes from
  * the real code. Habib Najjar: WB-01, WB-02 (white box), BB-01, BB-02 (black box) – one assert per test, so a
  * case with two expected results has two tests. Samah Hammoud: WB-03, WB-04, BB-03, BB-04. Israa Awad: WB-05, WB-06,
- * BB-05, BB-06. Samar: WB-07, WB-08.
+ * BB-05, BB-06. Samar: WB-07, WB-08, BB-07.
  */
 public class DesignedCasesTest {
     @Rule
@@ -205,10 +205,21 @@ public class DesignedCasesTest {
         assertNull(r.readError);
     }
 
-    /* ======================= Samar: WB-07, WB-08 ======================= */
+    /* ======================= Samar: WB-07, WB-08, BB-07 ======================= */
 
     /** @return the question bank with the 40 default questions, in the temporary folder */
     private QuestionBank bank() { return new QuestionBank(tmp.getRoot().toPath().resolve("samar.accdb")); }
+
+    /** @return a bank with {@code total} questions; they are deleted from the largest level, so every level keeps far more than 5 */
+    private QuestionBank bankWith(int total) {
+        QuestionBank b = bank();
+        while (b.all().size() > total) {
+            Difficulty most = Difficulty.EASY;
+            for (Difficulty d : Difficulty.values()) if (b.count(d) > b.count(most)) most = d;
+            for (Question q : b.all()) if (q.level == most) { b.delete(q); break; }
+        }
+        return b;
+    }
 
     /** WB-07 (Samar) Game.piecesMovableBack: a free piece, one on its start square, one right behind a Double Block and one in the castle → only piece 0. */
     @Test
@@ -225,5 +236,20 @@ public class DesignedCasesTest {
         QuestionBank b = bank();
         Question first = b.all().get(0), second = b.all().get(1);
         assertTrue(b.duplicateText("  " + second.text.toUpperCase() + " ", first.id));
+    }
+
+    /** BB-07 (Samar) deletion limit: the bank has exactly 30 questions → deleting one is blocked, with the reason. */
+    @Test
+    public void bb07_deletingFromThirtyQuestionsIsBlocked() {
+        QuestionBank b = bankWith(30);
+        assertEquals("Deleting this question would leave only 29 questions (minimum 30). Add a question first.",
+                b.deletionBlockedReason(b.all().get(0)));
+    }
+
+    /** BB-07 (Samar) deletion limit, the valid side of the boundary: the bank has 31 questions → deleting one is allowed. */
+    @Test
+    public void bb07_deletingFromThirtyOneQuestionsIsAllowed() {
+        QuestionBank b = bankWith(31);
+        assertNull(b.deletionBlockedReason(b.all().get(0)));
     }
 }
