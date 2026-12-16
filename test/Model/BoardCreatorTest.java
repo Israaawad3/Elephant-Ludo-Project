@@ -1,17 +1,30 @@
 package Model;
 
 import static org.hamcrest.CoreMatchers.instanceOf;
+import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertEquals;
 
 import java.util.*;
+import org.junit.Before;
 import org.junit.Test;
 
 /**
  * JUnit 4 unit tests of the Factory Method pattern: {@link BoardCreator}, its three creators and the boards they
- * build (FR-BRD-01 to FR-BRD-05). Test IDs BT-01 … BT-03, one assert each. Developer: Samar.
+ * build (FR-BRD-01 to FR-BRD-05). Test IDs BT-01 … BT-09, one assert each. Developer: Samar.
  */
 public class BoardCreatorTest {
     private static final long SEED = 2026;
+
+    private Board easy, medium, hard;
+
+    /** Fixture: one board of every level. The seed is fixed, so every run places the special squares the same way. */
+    @Before
+    public void setUp() {
+        easy = new EasyBoardCreator().create(new Random(SEED));
+        medium = new MediumBoardCreator().create(new Random(SEED));
+        hard = new HardBoardCreator().create(new Random(SEED));
+    }
 
     /* ---------- the factory method: which board is created ---------- */
 
@@ -31,5 +44,46 @@ public class BoardCreatorTest {
     @Test
     public void hardLevelCreatesHardBoard() {
         assertThat(Difficulty.HARD.boardCreator().create(new Random(SEED)), instanceOf(HardBoard.class));
+    }
+
+    /* ---------- routes ---------- */
+
+    /** BT-04: the Easy route has 57 positions: 51 track squares, 5 home-path squares and the finish (FR-BRD-01). */
+    @Test
+    public void easyRouteLength() {
+        assertEquals(57, easy.routeLength());
+    }
+
+    /** BT-05: the 64-square outer track makes the Medium route 116 positions long (FR-BRD-02). */
+    @Test
+    public void mediumRouteLength() {
+        assertEquals(116, medium.routeLength());
+    }
+
+    /** BT-06: the 64- and 72-square outer tracks make the Hard route 188 positions long (FR-BRD-02). */
+    @Test
+    public void hardRouteLength() {
+        assertEquals(188, hard.routeLength());
+    }
+
+    /** BT-07: the four animals start on four different squares (FR-BRD-04). */
+    @Test
+    public void everyAnimalHasItsOwnStartSquare() {
+        Set<String> starts = new HashSet<>();
+        for (Animal a : Animal.values()) starts.add(hard.route(a).get(0));
+        assertEquals(4, starts.size());
+    }
+
+    /** BT-08: the last position of a route is the finish of that animal, not of another one. */
+    @Test
+    public void routeEndsAtTheOwnFinish() {
+        assertEquals(Board.finishKey(Animal.FROG), medium.route(Animal.FROG).get(medium.finishIndex()));
+    }
+
+    /** BT-09: the home path of the Cat is private: none of its 5 squares is on the route of the Bird. */
+    @Test
+    public void homePathIsPrivate() {
+        List<String> home = easy.route(Animal.CAT).subList(easy.finishIndex() - 5, easy.finishIndex());
+        assertThat(Collections.disjoint(home, easy.route(Animal.BIRD)), is(true));
     }
 }
