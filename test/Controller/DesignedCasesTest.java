@@ -16,8 +16,8 @@ import org.junit.rules.TemporaryFolder;
  * Runs the white-box and black-box test cases designed in iteration3_tests_Elephant. Each method gives the
  * input of the designed case and checks its expected output, so the "actual value" in the document comes from
  * the real code. Habib Najjar: WB-01, WB-02 (white box), BB-01, BB-02 (black box) – one assert per test, so a
- * case with two expected results has two tests. The other members add their
- * cases here in the same way.
+ * case with two expected results has two tests. Samah Hammoud: WB-03, WB-04, BB-03, BB-04. Israa Awad: WB-05, WB-06,
+ * BB-05, BB-06. Samar: WB-07.
  */
 public class DesignedCasesTest {
     @Rule
@@ -205,4 +205,14 @@ public class DesignedCasesTest {
         assertNull(r.readError);
     }
 
+    /* ======================= Samar: WB-07 ======================= */
+
+    /** WB-07 (Samar) Game.piecesMovableBack: a free piece, one on its start square, one right behind a Double Block and one in the castle → only piece 0. */
+    @Test
+    public void wb07_onlyTheFreePieceCanMoveBack() {
+        p1.pieces[0] = 20; p1.pieces[1] = 0; p1.pieces[2] = 10; p1.pieces[3] = -1;
+        int block = g.board.route(p0.animal).indexOf(g.keyOf(p1, 9));       // the square behind Israa's piece 2
+        p0.pieces[0] = block; p0.pieces[1] = block;
+        assertEquals(List.of(0), g.piecesMovableBack(p1));
+    }
 }
