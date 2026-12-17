@@ -17,7 +17,7 @@ import org.junit.rules.TemporaryFolder;
  * input of the designed case and checks its expected output, so the "actual value" in the document comes from
  * the real code. Habib Najjar: WB-01, WB-02 (white box), BB-01, BB-02 (black box) – one assert per test, so a
  * case with two expected results has two tests. Samah Hammoud: WB-03, WB-04, BB-03, BB-04. Israa Awad: WB-05, WB-06,
- * BB-05, BB-06. Samar: WB-07, WB-08, BB-07, BB-08.
+ * BB-05, BB-06 – one assert per test. Samar: WB-07, WB-08, BB-07, BB-08.
  */
 public class DesignedCasesTest {
     @Rule
@@ -182,27 +182,60 @@ public class DesignedCasesTest {
         assertEquals(8, repo.nextGameId());
     }
 
-    /** BB-05 (Israa) number of players: 1 player, everything else in the setup is valid → the setup is refused and no game can start. */
-    @Test
-    public void bb05_onePlayerIsRefused() {
+    /** @return the BB-05 setup: valid names (Israa, Samah) and animals, with the given number of players */
+    private static GameSetup setupWithPlayers(int count) {
         GameSetup s = new GameSetup();
         s.names[0] = "Israa"; s.names[1] = "Samah";
-        s.count = 2;
-        assertTrue(s.valid());    // the same setup with 2 players is valid, so only the number of players is wrong below
-        s.count = 1;
-        assertFalse(s.valid());
-        assertThrows(IllegalStateException.class, s::players);
+        s.count = count;
+        return s;
     }
 
-    /** BB-06 (Israa) history file: one valid row and one row with the level "expert" → 1 game is loaded, 1 invalid row is counted. */
+    /** BB-05 (Israa) number of players: 1 player, everything else in the setup is valid → the setup is not valid. */
     @Test
-    public void bb06_rowWithUnknownLevelIsSkippedAndCounted() throws Exception {
-        HistoryRepository.LoadResult r = historyWith("1,hard,19/10/2026;12:01:00,Mor,Noy,Safa,Muhammed,01:05:04",
+    public void bb05_onePlayerIsNotValid() {
+        assertFalse(setupWithPlayers(1).valid());
+    }
+
+    /** BB-05 (Israa) number of players, same input → no players are created, so no game can start. */
+    @Test
+    public void bb05_onePlayerCreatesNoPlayers() {
+        assertThrows(IllegalStateException.class, setupWithPlayers(1)::players);
+    }
+
+    /** BB-05 (Israa) control: the same setup with 2 players is valid, so in the two tests above only the number of players is wrong. */
+    @Test
+    public void bb05_sameSetupWithTwoPlayersIsValid() {
+        assertTrue(setupWithPlayers(2).valid());
+    }
+
+    /** @return the BB-06 history file loaded: one valid row (game 1) and one row with the level "expert" */
+    private HistoryRepository.LoadResult loadHistoryWithUnknownLevel() throws Exception {
+        return historyWith("1,hard,19/10/2026;12:01:00,Mor,Noy,Safa,Muhammed,01:05:04",
                 "2,expert,19/10/2026;12:01:00,Mor,Noy,Safa,Muhammed,01:05:04").load();
-        assertEquals(1, r.records.size());
-        assertEquals(1, r.records.get(0).gameId);
-        assertEquals(1, r.invalidRows);
-        assertNull(r.readError);
+    }
+
+    /** BB-06 (Israa) history file: one valid row and one row with the level "expert" → exactly 1 game is loaded. */
+    @Test
+    public void bb06_onlyTheValidGameIsLoaded() throws Exception {
+        assertEquals(1, loadHistoryWithUnknownLevel().records.size());
+    }
+
+    /** BB-06 (Israa) history file, same input → the loaded game is game 1 (the valid row). */
+    @Test
+    public void bb06_theLoadedGameIsGame1() throws Exception {
+        assertEquals(1, loadHistoryWithUnknownLevel().records.get(0).gameId);
+    }
+
+    /** BB-06 (Israa) history file, same input → 1 invalid row is counted. */
+    @Test
+    public void bb06_oneInvalidRowIsCounted() throws Exception {
+        assertEquals(1, loadHistoryWithUnknownLevel().invalidRows);
+    }
+
+    /** BB-06 (Israa) history file, same input → the bad row is not a read error: the program goes on (no crash). */
+    @Test
+    public void bb06_noReadError() throws Exception {
+        assertNull(loadHistoryWithUnknownLevel().readError);
     }
 
     /* ======================= Samar: WB-07, WB-08, BB-07, BB-08 ======================= */
