@@ -227,7 +227,9 @@ public class DesignedCasesTest {
         p1.pieces[0] = 20; p1.pieces[1] = 0; p1.pieces[2] = 10; p1.pieces[3] = -1;
         int block = g.board.route(p0.animal).indexOf(g.keyOf(p1, 9));       // the square behind Israa's piece 2
         p0.pieces[0] = block; p0.pieces[1] = block;
-        assertEquals(List.of(0), g.piecesMovableBack(p1));
+        List<Integer> expected = List.of(0);
+        List<Integer> movable = g.piecesMovableBack(p1);
+        assertEquals(expected, movable);
     }
 
     /** WB-08 (Samar) QuestionBank.duplicateText: question 1 is edited and gets the text of question 2 in capitals with spaces around it → duplicate. */
@@ -235,28 +237,31 @@ public class DesignedCasesTest {
     public void wb08_textOfAnotherQuestionIsADuplicate() {
         QuestionBank b = bank();
         Question first = b.all().get(0), second = b.all().get(1);
-        assertTrue(b.duplicateText("  " + second.text.toUpperCase() + " ", first.id));
+        boolean duplicate = b.duplicateText("  " + second.text.toUpperCase() + " ", first.id);
+        assertTrue(duplicate);
     }
 
     /** BB-07 (Samar) deletion limit: the bank has exactly 30 questions → deleting one is blocked, with the reason. */
     @Test
     public void bb07_deletingFromThirtyQuestionsIsBlocked() {
         QuestionBank b = bankWith(30);
-        assertEquals("Deleting this question would leave only 29 questions (minimum 30). Add a question first.",
-                b.deletionBlockedReason(b.all().get(0)));
+        String reason = b.deletionBlockedReason(b.all().get(0));
+        assertEquals("Deleting this question would leave only 29 questions (minimum 30). Add a question first.", reason);
     }
 
     /** BB-07 (Samar) deletion limit, the valid side of the boundary: the bank has 31 questions → deleting one is allowed. */
     @Test
     public void bb07_deletingFromThirtyOneQuestionsIsAllowed() {
         QuestionBank b = bankWith(31);
-        assertNull(b.deletionBlockedReason(b.all().get(0)));
+        String reason = b.deletionBlockedReason(b.all().get(0));
+        assertNull(reason);
     }
 
     /** BB-08 (Samar) new question with two identical answers (Scrum, Kanban, scrum, XP), everything else valid → refused, with the reason. */
     @Test
     public void bb08_identicalAnswersAreRefused() {
-        assertEquals("The four answers must be different.", bank().check(null, Difficulty.EASY, "Which framework uses sprints?",
-                new String[]{"Scrum", "Kanban", "scrum", "XP"}, 0).toString());
+        String[] answers = {"Scrum", "Kanban", "scrum", "XP"};
+        String reason = bank().check(null, Difficulty.EASY, "Which framework uses sprints?", answers, 0).toString();
+        assertEquals("The four answers must be different.", reason);
     }
 }
