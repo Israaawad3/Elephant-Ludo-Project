@@ -15,7 +15,7 @@ import org.junit.rules.TemporaryFolder;
 
 /**
  * JUnit 4 unit tests of the game history file in {@link HistoryRepository} (reading, invalid rows, game IDs,
- * saving, creating a missing file). Test IDs HT-01 … HT-23. Developer: Israa Awad.
+ * saving, creating a missing file). Test IDs HT-01 … HT-25. Developer: Israa Awad.
  * One assert per test (TA feedback): a failing assert stops the test and the asserts after it would never run,
  * so a case with several expected values has one test for each value.
  * Every test uses its own temporary folder, so the real history file is never touched.
@@ -197,27 +197,45 @@ public class HistoryRepositoryTest {
                 "2,easy,03/11/2026;13:25:13,P1,P0,,,00:00:13"), Files.readAllLines(file));
     }
 
-    /** HT-21: a comma in a name is saved as a space, so it cannot break the row. */
-    @Test
-    public void commaInNameCannotBreakTheRow() throws IOException {
+    /** Saves a game whose 1st place is "A,B" (a comma in the name) and loads the file again. */
+    private HistoryRepository.LoadResult saveAndLoadNameWithComma() throws IOException {
         repo.append(game(1, "A,B", "Noy", "", ""));
-        HistoryRepository.LoadResult r = repo.load();
-        assertEquals(0, r.invalidRows);
-        assertEquals("A B", r.records.get(0).places[0]);
+        return repo.load();
     }
 
-    /** HT-22: a game that does not have exactly four places is refused. */
+    /** HT-21: a game with a comma in a name is saved as a valid row (the comma cannot break the row). */
+    @Test
+    public void commaInNameKeepsTheRowValid() throws IOException {
+        assertEquals(0, saveAndLoadNameWithComma().invalidRows);
+    }
+
+    /** HT-22: a comma in a name is saved as a space. */
+    @Test
+    public void commaInNameIsSavedAsSpace() throws IOException {
+        assertEquals("A B", saveAndLoadNameWithComma().records.get(0).places[0]);
+    }
+
+    /** HT-23: a game that does not have exactly four places is refused. */
     @Test(expected = IllegalArgumentException.class)
     public void recordWithoutFourPlacesIsRefused() throws IOException {
         repo.append(game(1, "Mor", "Noy"));
     }
 
-    /** HT-23: creating the file at program start never changes a file that already exists (NFR-12). */
+    /* ---------- creating a missing file at program start (NFR-12) ---------- */
+
+    /** HT-24: when the file already exists, creating it at program start does nothing and returns false. */
+    @Test
+    public void existingFileIsNotCreatedAgain() throws IOException {
+        writeRows(GOOD_ROW);
+        assertFalse(repo.createIfMissing());
+    }
+
+    /** HT-25: creating the file at program start never changes a file that already exists (NFR-12). */
     @Test
     public void existingFileIsNeverChanged() throws IOException {
         writeRows(GOOD_ROW);
         byte[] before = Files.readAllBytes(file);
-        assertFalse(repo.createIfMissing());
+        repo.createIfMissing();
         assertArrayEquals(before, Files.readAllBytes(file));
     }
 }
