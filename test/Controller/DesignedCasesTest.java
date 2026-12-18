@@ -16,7 +16,7 @@ import org.junit.rules.TemporaryFolder;
  * Runs the white-box and black-box test cases designed in iteration3_tests_Elephant. Each method gives the
  * input of the designed case and checks its expected output, so the "actual value" in the document comes from
  * the real code. Habib Najjar: WB-01, WB-02 (white box), BB-01, BB-02 (black box) – one assert per test, so a
- * case with two expected results has two tests. Samah Hammoud: WB-03, WB-04, BB-03, BB-04. Israa Awad: WB-05, WB-06,
+ * case with two expected results has two tests. Samah Hammoud: WB-03, WB-04, BB-03, BB-04 – one assert per test. Israa Awad: WB-05, WB-06,
  * BB-05, BB-06 – one assert per test. Samar: WB-07, WB-08, BB-07, BB-08.
  */
 public class DesignedCasesTest {
@@ -116,25 +116,56 @@ public class DesignedCasesTest {
 
     /* ======================= Samah Hammoud: WB-03, WB-04, BB-03, BB-04 ======================= */
 
-    /** WB-03 (Samah) AdminAccount.login: two wrong passwords already, a third wrong password → login is blocked (LOCKED). */
+    /** @return the WB-03 account: a new administrator account after the given number of wrong passwords */
+    private AdminAccount adminAfterWrongLogins(int wrong) {
+        AdminAccount admin = new AdminAccount(tmp.getRoot().toPath().resolve("admin.dat"));
+        for (int i = 1; i <= wrong; i++) admin.login("admin", "guess" + i);
+        return admin;
+    }
+
+    /** WB-03 (Samah) AdminAccount.login: two wrong passwords already, a third wrong password → login() returns LOCKED. */
     @Test
     public void wb03_thirdWrongPasswordLocksLogin() {
-        AdminAccount admin = new AdminAccount(tmp.getRoot().toPath().resolve("admin.dat"));
-        assertEquals(AdminAccount.LoginResult.WRONG, admin.login("admin", "guess1"));
-        assertEquals(AdminAccount.LoginResult.WRONG, admin.login("admin", "guess2"));
-        assertEquals(AdminAccount.LoginResult.LOCKED, admin.login("admin", "guess3"));
-        assertTrue(admin.isLocked());
+        assertEquals(AdminAccount.LoginResult.LOCKED, adminAfterWrongLogins(2).login("admin", "guess3"));
+    }
+
+    /** WB-03 (Samah) AdminAccount.login, same input → the account is locked after the third wrong password. */
+    @Test
+    public void wb03_accountIsLockedAfterTheThirdWrongPassword() {
+        assertTrue(adminAfterWrongLogins(3).isLocked());
+    }
+
+    /** WB-03 (Samah) the input of the case: the first wrong password returns WRONG, not LOCKED. */
+    @Test
+    public void wb03_firstWrongPasswordIsOnlyWrong() {
+        assertEquals(AdminAccount.LoginResult.WRONG, adminAfterWrongLogins(0).login("admin", "guess1"));
+    }
+
+    /** WB-03 (Samah) the input of the case: the second wrong password returns WRONG, not LOCKED. */
+    @Test
+    public void wb03_secondWrongPasswordIsOnlyWrong() {
+        assertEquals(AdminAccount.LoginResult.WRONG, adminAfterWrongLogins(1).login("admin", "guess2"));
+    }
+
+    /** @return the WB-04 setup: player 1 is "Samah", player 2 types "samah" */
+    private static GameSetup setupWithDuplicateName() {
+        GameSetup setup = new GameSetup();
+        setup.count = 2;
+        setup.names[0] = "Samah";
+        setup.names[1] = "samah";
+        return setup;
     }
 
     /** WB-04 (Samah) GameSetup.nameError: player 1 is "Samah", player 2 types "samah" → "This name is already used." */
     @Test
     public void wb04_duplicateNameIgnoringCase() {
-        GameSetup setup = new GameSetup();
-        setup.count = 2;
-        setup.names[0] = "Samah";
-        setup.names[1] = "samah";
-        assertEquals("", setup.nameError(0));
-        assertEquals("This name is already used.", setup.nameError(1));
+        assertEquals("This name is already used.", setupWithDuplicateName().nameError(1));
+    }
+
+    /** WB-04 (Samah) GameSetup.nameError, same input → the name of player 1 is valid (no message). */
+    @Test
+    public void wb04_firstPlayerNameIsValid() {
+        assertEquals("", setupWithDuplicateName().nameError(0));
     }
 
     /** BB-03 (Samah) new administrator password: "elephant" (8 letters, no digit) is refused. */
@@ -143,16 +174,39 @@ public class DesignedCasesTest {
         assertFalse(AdminAccount.validNewPassword("elephant"));
     }
 
-    /** BB-04 (Samah) rule of 6: Samah rolls 6, 6 and then a third 6 in the same turn → the third roll is cancelled and the turn passes. */
-    @Test
-    public void bb04_thirdSixCancelsTheRoll() {
+    /** The BB-04 input: Samah (player 0) rolls 6, 6 and then a third 6 in the same turn. */
+    private void rollThreeSixes() {
         p0.pieces[0] = 5;
         ctl.roll(new int[]{6}); ctl.move(0);          // first 6: 5 → 11, roll again
         ctl.roll(new int[]{6}); ctl.move(0);          // second 6: 11 → 17, roll again
         ctl.roll(new int[]{6});                       // third 6: cancelled
+    }
+
+    /** BB-04 (Samah) rule of 6: a third 6 in the same turn → the roll is cancelled and the piece stays at 17. */
+    @Test
+    public void bb04_thirdSixDoesNotMoveThePiece() {
+        rollThreeSixes();
         assertEquals(17, p0.pieces[0]);
+    }
+
+    /** BB-04 (Samah) rule of 6, same input → the message says that the roll is cancelled. */
+    @Test
+    public void bb04_thirdSixShowsTheMessage() {
+        rollThreeSixes();
         assertTrue(g.message().contains("rolled a third 6 in a row – the roll is cancelled and the turn passes."));
+    }
+
+    /** BB-04 (Samah) rule of 6, same input → it is the next player's turn. */
+    @Test
+    public void bb04_thirdSixPassesTheTurn() {
+        rollThreeSixes();
         assertSame(p1, g.current());
+    }
+
+    /** BB-04 (Samah) rule of 6, same input → the next player can roll (phase ROLL). */
+    @Test
+    public void bb04_phaseIsRollAfterTheThirdSix() {
+        rollThreeSixes();
         assertEquals(Game.Phase.ROLL, g.phase);
     }
 
