@@ -80,6 +80,7 @@ public class GamePanel extends JPanel
                         new Color(0xE2C9DA));
         hint.setHorizontalAlignment(SwingConstants.CENTER);
         hint.setVerticalAlignment(SwingConstants.TOP);
+        KeyHints keyHints = new KeyHints();                                      // the keyboard shortcuts, always visible under the board
         area =
                 new JPanel(null) {
                     @Override
@@ -93,14 +94,15 @@ public class GamePanel extends JPanel
                                 vp == null
                                         ? getHeight()
                                         : Math.min(getHeight(), vp.getHeight() - 2 * MainFrame.PAD);
-                        int hintH = 40,
-                                size = Math.max(300, Math.min(getWidth() - 10, availH - hintH - 6));
+                        int keysH = KeyHints.HEIGHT, hintH = 40,
+                                size = Math.max(300, Math.min(getWidth() - 10, availH - keysH - hintH - 10));
                         int x = (getWidth() - size) / 2,
-                                y = Math.max(0, (availH - size - hintH - 6) / 2);
+                                y = Math.max(0, (availH - size - keysH - hintH - 10) / 2);
                         paper.setBounds(x, y, size, size);
+                        keyHints.setBounds(0, y + size + 6, getWidth(), keysH);
                         hint.setBounds(
                                 Math.max(0, x - 40),
-                                y + size + 6,
+                                y + size + 6 + keysH + 4,
                                 Math.min(getWidth(), size + 80),
                                 hintH);
                     }
@@ -112,6 +114,7 @@ public class GamePanel extends JPanel
                 };
         area.setOpaque(false);
         area.add(paper);
+        area.add(keyHints);
         area.add(hint);
         add(area, BorderLayout.CENTER);
 
@@ -501,6 +504,47 @@ public class GamePanel extends JPanel
         return g;
     }
 
+    /**
+     * The keyboard shortcuts as small key caps under the board ("R Roll · 1–4 Move piece · Enter Continue · P Pause ·
+     * H Rules"), so a player sees them without opening the legend or the rules. Centered; painted, so it never wraps.
+     */
+    static final class KeyHints extends JComponent {
+        static final int HEIGHT = 24;
+        private static final String[][] KEYS = {{"R", "Roll"}, {"1–4", "Move piece"}, {"Enter", "Continue"}, {"P", "Pause"}, {"H", "Rules"}};
+
+        KeyHints() {
+            setToolTipText("Keyboard shortcuts – they work during your turn; P and H work any time");
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0.create();
+            Theme.quality(g);
+            Font keyFont = Theme.bodyBold(13), labelFont = Theme.body(14);
+            FontMetrics kf = g.getFontMetrics(keyFont), lf = g.getFontMetrics(labelFont);
+            int gap = 16, pad = 7, total = 0;
+            for (String[] k : KEYS) total += kf.stringWidth(k[0]) + 2 * pad + 5 + lf.stringWidth(k[1]) + gap;
+            total -= gap;
+            int x = Math.max(0, (getWidth() - total) / 2), capH = 19, capY = (getHeight() - capH) / 2;
+            for (String[] k : KEYS) {
+                int w = kf.stringWidth(k[0]) + 2 * pad;
+                g.setColor(Theme.PAPER2);
+                g.fill(new RoundRectangle2D.Double(x, capY, w, capH, 7, 7));
+                g.setColor(new Color(0xB49CA9));
+                g.draw(new RoundRectangle2D.Double(x + 0.5, capY + 0.5, w - 1, capH - 1, 7, 7));
+                g.setColor(Theme.INK);
+                g.setFont(keyFont);
+                g.drawString(k[0], x + pad, capY + (capH + kf.getAscent() - kf.getDescent()) / 2);
+                x += w + 5;
+                g.setColor(new Color(0xE2C9DA));
+                g.setFont(labelFont);
+                g.drawString(k[1], x, capY + (capH + lf.getAscent() - lf.getDescent()) / 2);
+                x += lf.stringWidth(k[1]) + gap;
+            }
+            g.dispose();
+        }
+    }
+
     /* ---------- keyboard shortcuts ---------- */
 
     /** What a key does in the game (see {@link #keyAction}). */
@@ -515,13 +559,6 @@ public class GamePanel extends JPanel
     public record KeyAction(KeyKind kind, int piece) {
         static final KeyAction NONE = new KeyAction(KeyKind.NONE, -1);
     }
-
-    /** The keys the game screen listens to. */
-    static final int[] KEYS = {
-        java.awt.event.KeyEvent.VK_R, java.awt.event.KeyEvent.VK_ENTER, java.awt.event.KeyEvent.VK_P, java.awt.event.KeyEvent.VK_H,
-        java.awt.event.KeyEvent.VK_1, java.awt.event.KeyEvent.VK_2, java.awt.event.KeyEvent.VK_3, java.awt.event.KeyEvent.VK_4,
-        java.awt.event.KeyEvent.VK_NUMPAD1, java.awt.event.KeyEvent.VK_NUMPAD2, java.awt.event.KeyEvent.VK_NUMPAD3, java.awt.event.KeyEvent.VK_NUMPAD4
-    };
 
     /**
      * Decides what a key does in the game, so the keys follow exactly the same rules as the mouse. A key does nothing
@@ -550,29 +587,96 @@ public class GamePanel extends JPanel
         return KeyAction.NONE;
     }
 
-    /** Connects the keys to the game screen; they work wherever the focus is in the window (see {@link #keyAction}). */
+    /**
+     * Turns a pressed key into the key code the game uses, from its key code or the character it types. This makes the
+     * shortcuts work on every keyboard: the number row and the numeric keypad give 1–4, and with a Hebrew keyboard layout
+     * the R, P and H keys (which type ר, פ and י) still work.
+     *
+     * @param keyCode the key code of the event ({@code KeyEvent.VK_…})
+     * @param ch the character the key types, or {@code KeyEvent.CHAR_UNDEFINED}
+     * @return VK_R, VK_P, VK_H, VK_ENTER or VK_1 … VK_4, or 0 for a key the game does not use
+     */
+    public static int normalizeKey(int keyCode, char ch) {
+        if (keyCode >= java.awt.event.KeyEvent.VK_1 && keyCode <= java.awt.event.KeyEvent.VK_4) return keyCode;
+        if (keyCode >= java.awt.event.KeyEvent.VK_NUMPAD1 && keyCode <= java.awt.event.KeyEvent.VK_NUMPAD4)
+            return java.awt.event.KeyEvent.VK_1 + keyCode - java.awt.event.KeyEvent.VK_NUMPAD1;
+        if (ch >= '1' && ch <= '4') return java.awt.event.KeyEvent.VK_1 + ch - '1';
+        if (keyCode == java.awt.event.KeyEvent.VK_ENTER) return keyCode;
+        if (keyCode == java.awt.event.KeyEvent.VK_R || "rR\u05E8".indexOf(ch) >= 0) return java.awt.event.KeyEvent.VK_R;   // ר
+        if (keyCode == java.awt.event.KeyEvent.VK_P || "pP\u05E4".indexOf(ch) >= 0) return java.awt.event.KeyEvent.VK_P;   // פ
+        if (keyCode == java.awt.event.KeyEvent.VK_H || "hH\u05D9".indexOf(ch) >= 0) return java.awt.event.KeyEvent.VK_H;   // י
+        return 0;
+    }
+
+    /** Closes the pause / rules card that is open now (= Resume), or null when none is open. Set by {@link #pauseMenu}. */
+    private Runnable closeCard;
+    /** Switches the open pause card to the rules, or null when none is open. */
+    private Runnable showRulesCard;
+    /** true while the open pause card shows the rules */
+    private boolean rulesCardOpen;
+
+    /** When the last key was used, so one press that arrives twice (as a key and as a typed character) counts once. */
+    private long lastKeyMillis;
+
+    /**
+     * Connects the keys to the game screen with key bindings, which work wherever the focus is in the window, also while
+     * a card is open. Every key is bound by its key code (R, P, H, Enter, 1–4, numpad 1–4, and the Hebrew ר, פ, י keys),
+     * and the digits and Hebrew letters also by the character they type, so the keys work on every keyboard.
+     */
     private void installKeys() {
         InputMap im = getInputMap(WHEN_IN_FOCUSED_WINDOW);
         ActionMap am = getActionMap();
-        for (int code : KEYS) {
-            String name = "ludo.key." + code;
-            im.put(KeyStroke.getKeyStroke(code, 0), name);
-            am.put(name, new AbstractAction() {
-                @Override
-                public void actionPerformed(java.awt.event.ActionEvent e) {
-                    if (left) return;
-                    KeyAction a = keyAction(code, game, Modal.shownCard(app.frame()) != null);
-                    switch (a.kind()) {
-                        case ROLL: ctl.rollClicked(); break;
-                        case CONTINUE: ctl.passClicked(); break;
-                        case MOVE: ctl.pieceClicked(game.current(), a.piece()); break;
-                        case CHOOSE: ctl.pieceClicked(game.chooserPlayer, a.piece()); break;
-                        case PAUSE: pauseMenu(false); break;
-                        case RULES: pauseMenu(true); break;
-                        default: break;
-                    }
-                }
-            });
+        int[] codes = {
+            java.awt.event.KeyEvent.VK_R, java.awt.event.KeyEvent.VK_P, java.awt.event.KeyEvent.VK_H, java.awt.event.KeyEvent.VK_ENTER,
+            java.awt.event.KeyEvent.VK_1, java.awt.event.KeyEvent.VK_2, java.awt.event.KeyEvent.VK_3, java.awt.event.KeyEvent.VK_4,
+            java.awt.event.KeyEvent.VK_NUMPAD1, java.awt.event.KeyEvent.VK_NUMPAD2, java.awt.event.KeyEvent.VK_NUMPAD3, java.awt.event.KeyEvent.VK_NUMPAD4,
+            java.awt.event.KeyEvent.getExtendedKeyCodeForChar('\u05E8'), java.awt.event.KeyEvent.getExtendedKeyCodeForChar('\u05E4'),
+            java.awt.event.KeyEvent.getExtendedKeyCodeForChar('\u05D9')
+        };
+        char[] hebrew = {'\u05E8', '\u05E4', '\u05D9'};
+        for (int i = 0; i < codes.length; i++) {
+            int key = i >= 12 ? normalizeKey(java.awt.event.KeyEvent.VK_UNDEFINED, hebrew[i - 12]) : normalizeKey(codes[i], java.awt.event.KeyEvent.CHAR_UNDEFINED);
+            bind(im, am, KeyStroke.getKeyStroke(codes[i], 0), "ludo.key." + i, key);
+        }
+        char[] typed = {'1', '2', '3', '4', '\u05E8', '\u05E4', '\u05D9'};
+        for (char ch : typed) bind(im, am, KeyStroke.getKeyStroke(ch), "ludo.typed." + (int) ch, normalizeKey(java.awt.event.KeyEvent.VK_UNDEFINED, ch));
+    }
+
+    private void bind(InputMap im, ActionMap am, KeyStroke stroke, String name, int key) {
+        im.put(stroke, name);
+        am.put(name, new AbstractAction() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) { onKey(key); }
+        });
+    }
+
+    /**
+     * Handles one key (already turned into the game's key code by {@link #normalizeKey}). While the pause or rules card
+     * is open, P closes it (Resume) and H closes the rules or opens them from the pause menu; every other card ignores
+     * the keys. Otherwise {@link #keyAction} decides what the key does.
+     */
+    private void onKey(int key) {
+        long now = System.currentTimeMillis();
+        if (left || key == 0 || now - lastKeyMillis < 150) return;              // the same press, delivered twice
+        boolean cardOpen = Modal.shownCard(app.frame()) != null;
+        if (cardOpen) {
+            if (closeCard == null) return;                                       // a question, surprise or confirm card: keys do nothing
+            lastKeyMillis = now;
+            if (key == java.awt.event.KeyEvent.VK_P || (key == java.awt.event.KeyEvent.VK_H && rulesCardOpen)) closeCard.run();
+            else if (key == java.awt.event.KeyEvent.VK_H) showRulesCard.run();
+            return;
+        }
+        KeyAction a = keyAction(key, game, false);
+        if (a.kind() == KeyKind.NONE) return;
+        lastKeyMillis = now;
+        switch (a.kind()) {
+            case ROLL: ctl.rollClicked(); break;
+            case CONTINUE: ctl.passClicked(); break;
+            case MOVE: ctl.pieceClicked(game.current(), a.piece()); break;
+            case CHOOSE: ctl.pieceClicked(game.chooserPlayer, a.piece()); break;
+            case PAUSE: pauseMenu(false); break;
+            case RULES: pauseMenu(true); break;
+            default: break;
         }
     }
 
@@ -691,7 +795,15 @@ public class GamePanel extends JPanel
                     showRules
                             ? Widgets.row(10, res, Widgets.glue(), save, home)
                             : Widgets.row(10, res, rules, Widgets.glue(), save, home));
-            m.open(620);
+            final boolean rulesNow = showRules;
+            closeCard = () -> { choice[0] = 0; m.dispose(); };                    // keyboard: P (and H on the rules) = Resume
+            showRulesCard = () -> { choice[0] = 1; m.dispose(); };                // keyboard: H in the pause menu = Game rules
+            rulesCardOpen = rulesNow;
+            try {
+                m.open(620);
+            } finally {
+                closeCard = null; showRulesCard = null; rulesCardOpen = false;
+            }
             if (choice[0] == 1) {
                 showRules = true;
                 continue;

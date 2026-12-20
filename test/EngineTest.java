@@ -570,6 +570,13 @@ public class EngineTest {
               "keys: during a bot's turn the player cannot roll, but can still pause");
         gb.phase = Game.Phase.OVER;
         check(View.GamePanel.keyAction(P, gb, false).kind() == View.GamePanel.KeyKind.NONE, "keys: no key works after the game is over");
+        int U = java.awt.event.KeyEvent.VK_UNDEFINED; char NO = java.awt.event.KeyEvent.CHAR_UNDEFINED;
+        check(View.GamePanel.normalizeKey(java.awt.event.KeyEvent.VK_NUMPAD3, '3') == java.awt.event.KeyEvent.VK_3 && View.GamePanel.normalizeKey(U, '2') == K2,
+              "keys: the numeric keypad and a typed digit both count as 1–4");
+        check(View.GamePanel.normalizeKey(U, '\u05E8') == R && View.GamePanel.normalizeKey(U, '\u05E4') == P && View.GamePanel.normalizeKey(U, '\u05D9') == H,
+              "keys: R, P and H also work with a Hebrew keyboard layout (ר, פ, י)");
+        check(View.GamePanel.normalizeKey(X, 'x') == 0 && View.GamePanel.normalizeKey(java.awt.event.KeyEvent.VK_5, '5') == 0 && View.GamePanel.normalizeKey(U, NO) == 0,
+              "keys: other keys (also 5 and keys without a character) are ignored");
     }
 
     /** Bonus (iteration 3): save and resume – the snapshot, the database slot and continuing in the right state. */
