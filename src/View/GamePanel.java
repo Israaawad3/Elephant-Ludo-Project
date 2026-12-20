@@ -80,6 +80,7 @@ public class GamePanel extends JPanel
                         new Color(0xE2C9DA));
         hint.setHorizontalAlignment(SwingConstants.CENTER);
         hint.setVerticalAlignment(SwingConstants.TOP);
+        KeyHints keyHints = new KeyHints();                                      // the keyboard shortcuts, always visible under the board
         area =
                 new JPanel(null) {
                     @Override
@@ -93,14 +94,15 @@ public class GamePanel extends JPanel
                                 vp == null
                                         ? getHeight()
                                         : Math.min(getHeight(), vp.getHeight() - 2 * MainFrame.PAD);
-                        int hintH = 40,
-                                size = Math.max(300, Math.min(getWidth() - 10, availH - hintH - 6));
+                        int keysH = KeyHints.HEIGHT, hintH = 40,
+                                size = Math.max(300, Math.min(getWidth() - 10, availH - keysH - hintH - 10));
                         int x = (getWidth() - size) / 2,
-                                y = Math.max(0, (availH - size - hintH - 6) / 2);
+                                y = Math.max(0, (availH - size - keysH - hintH - 10) / 2);
                         paper.setBounds(x, y, size, size);
+                        keyHints.setBounds(0, y + size + 6, getWidth(), keysH);
                         hint.setBounds(
                                 Math.max(0, x - 40),
-                                y + size + 6,
+                                y + size + 6 + keysH + 4,
                                 Math.min(getWidth(), size + 80),
                                 hintH);
                     }
@@ -112,6 +114,7 @@ public class GamePanel extends JPanel
                 };
         area.setOpaque(false);
         area.add(paper);
+        area.add(keyHints);
         area.add(hint);
         add(area, BorderLayout.CENTER);
 
@@ -499,6 +502,47 @@ public class GamePanel extends JPanel
                         Theme.INK),
                 c);
         return g;
+    }
+
+    /**
+     * The keyboard shortcuts as small key caps under the board ("R Roll · 1–4 Move piece · Enter Continue · P Pause ·
+     * H Rules"), so a player sees them without opening the legend or the rules. Centered; painted, so it never wraps.
+     */
+    static final class KeyHints extends JComponent {
+        static final int HEIGHT = 24;
+        private static final String[][] KEYS = {{"R", "Roll"}, {"1–4", "Move piece"}, {"Enter", "Continue"}, {"P", "Pause"}, {"H", "Rules"}};
+
+        KeyHints() {
+            setToolTipText("Keyboard shortcuts – they work during your turn; P and H work any time");
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0.create();
+            Theme.quality(g);
+            Font keyFont = Theme.bodyBold(13), labelFont = Theme.body(14);
+            FontMetrics kf = g.getFontMetrics(keyFont), lf = g.getFontMetrics(labelFont);
+            int gap = 16, pad = 7, total = 0;
+            for (String[] k : KEYS) total += kf.stringWidth(k[0]) + 2 * pad + 5 + lf.stringWidth(k[1]) + gap;
+            total -= gap;
+            int x = Math.max(0, (getWidth() - total) / 2), capH = 19, capY = (getHeight() - capH) / 2;
+            for (String[] k : KEYS) {
+                int w = kf.stringWidth(k[0]) + 2 * pad;
+                g.setColor(Theme.PAPER2);
+                g.fill(new RoundRectangle2D.Double(x, capY, w, capH, 7, 7));
+                g.setColor(new Color(0xB49CA9));
+                g.draw(new RoundRectangle2D.Double(x + 0.5, capY + 0.5, w - 1, capH - 1, 7, 7));
+                g.setColor(Theme.INK);
+                g.setFont(keyFont);
+                g.drawString(k[0], x + pad, capY + (capH + kf.getAscent() - kf.getDescent()) / 2);
+                x += w + 5;
+                g.setColor(new Color(0xE2C9DA));
+                g.setFont(labelFont);
+                g.drawString(k[1], x, capY + (capH + lf.getAscent() - lf.getDescent()) / 2);
+                x += lf.stringWidth(k[1]) + gap;
+            }
+            g.dispose();
+        }
     }
 
     /* ---------- keyboard shortcuts ---------- */
