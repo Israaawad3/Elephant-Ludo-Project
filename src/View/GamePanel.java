@@ -10,6 +10,7 @@ import java.awt.geom.*;
 
 /**
  * Game screen: the board on torn paper, and the side panel (timer, players, dice, roll, message, log, legend).
+ * The game can also be played with the keyboard: R rolls, 1–4 moves that piece, Enter continues, P pauses, H shows the rules.
  * <p>
  * Observer pattern – Concrete Observer: the side panel registers with the {@link Game} (the Subject) and
  * updates the player cards, dice, status message and move log when it is notified. The board itself is a
@@ -151,8 +152,8 @@ public class GamePanel extends JPanel
         pill.add(timer);
         pill.setBorder(new EmptyBorder(0, 8, 0, 10));
         levelHint = Widgets.hint(game.difficulty.label, true);
-        JButton help = circle(Icons.Kind.HELP, "Game rules"),
-                pause = circle(Icons.Kind.PAUSE, "Pause");
+        JButton help = circle(Icons.Kind.HELP, "Game rules (H)"),
+                pause = circle(Icons.Kind.PAUSE, "Pause (P)");
         help.addActionListener(e -> pauseMenu(true));
         pause.addActionListener(e -> pauseMenu(false));
         side.add(
@@ -180,6 +181,8 @@ public class GamePanel extends JPanel
         side.add(Box.createVerticalStrut(6));
         roll.addActionListener(e -> ctl.rollClicked());
         pass.addActionListener(e -> ctl.passClicked());
+        roll.setToolTipText("Roll the dice (key R)");
+        pass.setToolTipText("No move is possible – continue (key Enter)");
         side.add(full(roll, 62));
         side.add(Box.createVerticalStrut(6));
         side.add(full(pass, 48));
@@ -211,6 +214,7 @@ public class GamePanel extends JPanel
         side.add(collapsible("Board legend", legend(), false));
         add(side, BorderLayout.EAST);
 
+        installKeys(); // keyboard shortcuts: R, 1–4, Enter, P, H
         game.addObserver(this); // Observer pattern: register with the Subject
         game.addObserver(sounds); // Observer pattern: the sound effects react to the same events
         clock =
@@ -402,7 +406,7 @@ public class GamePanel extends JPanel
             {"qm", "Medium question (yellow ?M)"},
             {"qh", "Hard question (red ?H)"},
             {"gift", "Surprise square (safe)"},
-            {"piece", "Pulsing piece = it can move now"}
+            {"piece", "Pulsing piece = it can move now; its number is the key that moves it"}
         };
         GridBagConstraints c = new GridBagConstraints();
         c.anchor = GridBagConstraints.WEST;
@@ -482,7 +486,94 @@ public class GamePanel extends JPanel
             c.weightx = 0;
             r++;
         }
+        c.gridx = 0;
+        c.gridy = r;
+        c.gridwidth = 2;
+        c.insets = new Insets(8, 0, 2, 8);
+        g.add(
+                Widgets.label(
+                        "<html><div style='width:"
+                                + Theme.css(270)
+                                + "px'><b>Keyboard:</b> R roll · 1–4 move that piece · Enter OK – continue · P pause · H rules</div></html>",
+                        Theme.body(15),
+                        Theme.INK),
+                c);
         return g;
+    }
+
+    /* ---------- keyboard shortcuts ---------- */
+
+    /** What a key does in the game (see {@link #keyAction}). */
+    public enum KeyKind { NONE, ROLL, CONTINUE, MOVE, CHOOSE, PAUSE, RULES }
+
+    /**
+     * The result of a key: what to do, and for MOVE / CHOOSE the piece (0–3).
+     *
+     * @param kind what the key does
+     * @param piece the piece index for MOVE and CHOOSE, otherwise −1
+     */
+    public record KeyAction(KeyKind kind, int piece) {
+        static final KeyAction NONE = new KeyAction(KeyKind.NONE, -1);
+    }
+
+    /** The keys the game screen listens to. */
+    static final int[] KEYS = {
+        java.awt.event.KeyEvent.VK_R, java.awt.event.KeyEvent.VK_ENTER, java.awt.event.KeyEvent.VK_P, java.awt.event.KeyEvent.VK_H,
+        java.awt.event.KeyEvent.VK_1, java.awt.event.KeyEvent.VK_2, java.awt.event.KeyEvent.VK_3, java.awt.event.KeyEvent.VK_4,
+        java.awt.event.KeyEvent.VK_NUMPAD1, java.awt.event.KeyEvent.VK_NUMPAD2, java.awt.event.KeyEvent.VK_NUMPAD3, java.awt.event.KeyEvent.VK_NUMPAD4
+    };
+
+    /**
+     * Decides what a key does in the game, so the keys follow exactly the same rules as the mouse. A key does nothing
+     * while a card is open (question, surprise, pause, confirm), after the game is over, or – except P and H – during
+     * a bot's turn. R rolls only when the game waits for a roll, Enter continues only when no move is possible, and
+     * 1–4 moves only a piece that pulses (or, in the "move an opponent back" surprise, picks one of the offered pieces
+     * of the chosen opponent). The State pattern in the controller still decides what really happens.
+     *
+     * @param keyCode the key ({@code KeyEvent.VK_…})
+     * @param g the game
+     * @param cardOpen true while a card is shown over the window
+     * @return what to do; {@link KeyKind#NONE} if the key does nothing now
+     */
+    public static KeyAction keyAction(int keyCode, Game g, boolean cardOpen) {
+        if (cardOpen || g.phase == Game.Phase.OVER) return KeyAction.NONE;
+        if (keyCode == java.awt.event.KeyEvent.VK_P) return new KeyAction(KeyKind.PAUSE, -1);
+        if (keyCode == java.awt.event.KeyEvent.VK_H) return new KeyAction(KeyKind.RULES, -1);
+        if (g.current().isBot) return KeyAction.NONE;                          // a bot's turn: the player does not act
+        if (keyCode == java.awt.event.KeyEvent.VK_R) return g.phase == Game.Phase.ROLL ? new KeyAction(KeyKind.ROLL, -1) : KeyAction.NONE;
+        if (keyCode == java.awt.event.KeyEvent.VK_ENTER) return g.phase == Game.Phase.NO_MOVE ? new KeyAction(KeyKind.CONTINUE, -1) : KeyAction.NONE;
+        int k = keyCode >= java.awt.event.KeyEvent.VK_1 && keyCode <= java.awt.event.KeyEvent.VK_4 ? keyCode - java.awt.event.KeyEvent.VK_1
+              : keyCode >= java.awt.event.KeyEvent.VK_NUMPAD1 && keyCode <= java.awt.event.KeyEvent.VK_NUMPAD4 ? keyCode - java.awt.event.KeyEvent.VK_NUMPAD1 : -1;
+        if (k < 0) return KeyAction.NONE;
+        if (g.phase == Game.Phase.MOVE && g.moves.containsKey(k)) return new KeyAction(KeyKind.MOVE, k);
+        if (g.phase == Game.Phase.CHOOSE && g.chooserPlayer != null && g.chooserPieces.contains(k)) return new KeyAction(KeyKind.CHOOSE, k);
+        return KeyAction.NONE;
+    }
+
+    /** Connects the keys to the game screen; they work wherever the focus is in the window (see {@link #keyAction}). */
+    private void installKeys() {
+        InputMap im = getInputMap(WHEN_IN_FOCUSED_WINDOW);
+        ActionMap am = getActionMap();
+        for (int code : KEYS) {
+            String name = "ludo.key." + code;
+            im.put(KeyStroke.getKeyStroke(code, 0), name);
+            am.put(name, new AbstractAction() {
+                @Override
+                public void actionPerformed(java.awt.event.ActionEvent e) {
+                    if (left) return;
+                    KeyAction a = keyAction(code, game, Modal.shownCard(app.frame()) != null);
+                    switch (a.kind()) {
+                        case ROLL: ctl.rollClicked(); break;
+                        case CONTINUE: ctl.passClicked(); break;
+                        case MOVE: ctl.pieceClicked(game.current(), a.piece()); break;
+                        case CHOOSE: ctl.pieceClicked(game.chooserPlayer, a.piece()); break;
+                        case PAUSE: pauseMenu(false); break;
+                        case RULES: pauseMenu(true); break;
+                        default: break;
+                    }
+                }
+            });
+        }
     }
 
     private void refresh() {

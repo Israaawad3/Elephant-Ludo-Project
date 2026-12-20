@@ -403,12 +403,29 @@ public class BoardView extends JComponent implements GameObserver {
                     g.setStroke(new BasicStroke(2f));
                     g.draw(new Ellipse2D.Double(px - 2, py - 2, d + 4, d + 4));
                 }
+                if (can) pieceNumber(g, k + 1, px, py, d);           // keyboard: the key 1–4 that moves this piece
             }
         }
         synchronized (hits) {
             hits.clear();
             hits.addAll(newHits);
         }
+    }
+
+    /**
+     * Writes the number of a movable piece (1–4) in its middle: the key that moves it (keyboard shortcuts).
+     * A dark outline keeps the white digit readable on every piece color.
+     */
+    private static void pieceNumber(Graphics2D g, int n, double px, double py, double d) {
+        Font f = Theme.bodyBold((float) Math.max(10, d * 0.62));
+        java.awt.font.GlyphVector gv = f.createGlyphVector(g.getFontRenderContext(), String.valueOf(n));
+        Rectangle2D b = gv.getVisualBounds();
+        Shape s = gv.getOutline((float) (px + d / 2 - b.getCenterX()), (float) (py + d / 2 - b.getCenterY()));
+        g.setColor(new Color(41, 19, 39, 200));
+        g.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(s);
+        g.setColor(Color.WHITE);
+        g.fill(s);
     }
 
     static int[] finishCell(Animal a, int o) {

@@ -190,7 +190,7 @@ public class GameController {
         }
         boolean partial = mv.stream().anyMatch(m -> m.partial);
         setState(new TurnState.MoveState());
-        g.say(rolled + " " + (partial ? "A Double Block is in the way: the piece will stop in front of it." : cur.isBot ? "Bot is choosing a piece…" : "Select a pulsing piece to move it."));
+        g.say(rolled + " " + (partial ? "A Double Block is in the way: the piece will stop in front of it." : cur.isBot ? "Bot is choosing a piece…" : "Select a pulsing piece to move it (or press its number)."));
     }
 
     /**

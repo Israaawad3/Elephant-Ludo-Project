@@ -538,6 +538,40 @@ public class EngineTest {
     }
     static Game g0(GameController[] c) { return c[0].game(); }
 
+    /** Keyboard shortcuts: every key follows the same rules as the mouse, and does nothing when it must not. */
+    static void keyChecks() throws Exception {
+        int R = java.awt.event.KeyEvent.VK_R, ENTER = java.awt.event.KeyEvent.VK_ENTER, P = java.awt.event.KeyEvent.VK_P, H = java.awt.event.KeyEvent.VK_H,
+            K1 = java.awt.event.KeyEvent.VK_1, K2 = java.awt.event.KeyEvent.VK_2, N1 = java.awt.event.KeyEvent.VK_NUMPAD1, X = java.awt.event.KeyEvent.VK_X;
+        GameController[] c = new GameController[1];
+        Game g = easy(c); Player p0 = g.players.get(0), p1 = g.players.get(1);
+        check(View.GamePanel.keyAction(R, g, false).kind() == View.GamePanel.KeyKind.ROLL, "keys: R rolls when the game waits for a roll");
+        check(View.GamePanel.keyAction(ENTER, g, false).kind() == View.GamePanel.KeyKind.NONE, "keys: Enter does nothing when a roll is expected");
+        check(View.GamePanel.keyAction(R, g, true).kind() == View.GamePanel.KeyKind.NONE && View.GamePanel.keyAction(P, g, true).kind() == View.GamePanel.KeyKind.NONE,
+              "keys: no key works while a card (question, surprise, pause) is open");
+        check(View.GamePanel.keyAction(P, g, false).kind() == View.GamePanel.KeyKind.PAUSE && View.GamePanel.keyAction(H, g, false).kind() == View.GamePanel.KeyKind.RULES,
+              "keys: P opens the pause menu and H the rules");
+        check(View.GamePanel.keyAction(X, g, false).kind() == View.GamePanel.KeyKind.NONE, "keys: other keys do nothing");
+        p0.pieces[0] = 5; c[0].roll(new int[]{3});                                   // piece 0 can move, the others are in the castle
+        View.GamePanel.KeyAction a = View.GamePanel.keyAction(K1, g, false);
+        check(a.kind() == View.GamePanel.KeyKind.MOVE && a.piece() == 0 && View.GamePanel.keyAction(N1, g, false).piece() == 0,
+              "keys: 1 (or numpad 1) moves piece 1 when it pulses");
+        check(View.GamePanel.keyAction(K2, g, false).kind() == View.GamePanel.KeyKind.NONE, "keys: the key of a piece that cannot move does nothing");
+        check(View.GamePanel.keyAction(R, g, false).kind() == View.GamePanel.KeyKind.NONE, "keys: R does nothing after the dice were rolled");
+        c[0].pieceClicked(p0, a.piece());
+        check(waitFor(() -> g0(c).players.get(0).pieces[0] == 8), "keys: the key's action moves the piece through the controller (5 → 8)");
+        g = easy(c); c[0].roll(new int[]{5});                                        // all pieces in the castle, no 6: no move
+        check(View.GamePanel.keyAction(ENTER, g, false).kind() == View.GamePanel.KeyKind.CONTINUE, "keys: Enter continues when no move is possible");
+        g.phase = Game.Phase.CHOOSE; g.chooserPlayer = g.players.get(1); g.chooserPieces = new ArrayList<>(List.of(1));
+        check(View.GamePanel.keyAction(K2, g, false).kind() == View.GamePanel.KeyKind.CHOOSE && View.GamePanel.keyAction(K1, g, false).kind() == View.GamePanel.KeyKind.NONE,
+              "keys: in the 'move an opponent back' surprise only an offered piece can be chosen");
+        List<Player> ps = new ArrayList<>(); ps.add(new Player("Bot", Animal.CAT, true)); ps.add(new Player("P1", Animal.BIRD));
+        Game gb = new Game(Difficulty.EASY, ps, new Random(2)); gb.turn = botIndex(gb);
+        check(View.GamePanel.keyAction(R, gb, false).kind() == View.GamePanel.KeyKind.NONE && View.GamePanel.keyAction(P, gb, false).kind() == View.GamePanel.KeyKind.PAUSE,
+              "keys: during a bot's turn the player cannot roll, but can still pause");
+        gb.phase = Game.Phase.OVER;
+        check(View.GamePanel.keyAction(P, gb, false).kind() == View.GamePanel.KeyKind.NONE, "keys: no key works after the game is over");
+    }
+
     /** Bonus (iteration 3): save and resume – the snapshot, the database slot and continuing in the right state. */
     static void saveChecks() throws Exception {
         GameController[] c = new GameController[1];
@@ -700,6 +734,7 @@ public class EngineTest {
         observerChecks();
         stateChecks();
         saveChecks();
+        keyChecks();
         int before = repo.load().records.size();
         play(Difficulty.EASY, 2); play(Difficulty.MEDIUM, 3); play(Difficulty.HARD, 4);
         HistoryRepository.LoadResult after = repo.load();
