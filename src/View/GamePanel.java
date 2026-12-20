@@ -152,8 +152,8 @@ public class GamePanel extends JPanel
         pill.add(timer);
         pill.setBorder(new EmptyBorder(0, 8, 0, 10));
         levelHint = Widgets.hint(game.difficulty.label, true);
-        JButton help = circle(Icons.Kind.HELP, "Game rules"),
-                pause = circle(Icons.Kind.PAUSE, "Pause");
+        JButton help = circle(Icons.Kind.HELP, "Game rules (H)"),
+                pause = circle(Icons.Kind.PAUSE, "Pause (P)");
         help.addActionListener(e -> pauseMenu(true));
         pause.addActionListener(e -> pauseMenu(false));
         side.add(
@@ -181,6 +181,8 @@ public class GamePanel extends JPanel
         side.add(Box.createVerticalStrut(6));
         roll.addActionListener(e -> ctl.rollClicked());
         pass.addActionListener(e -> ctl.passClicked());
+        roll.setToolTipText("Roll the dice (key R)");
+        pass.setToolTipText("No move is possible – continue (key Enter)");
         side.add(full(roll, 62));
         side.add(Box.createVerticalStrut(6));
         side.add(full(pass, 48));
@@ -404,7 +406,7 @@ public class GamePanel extends JPanel
             {"qm", "Medium question (yellow ?M)"},
             {"qh", "Hard question (red ?H)"},
             {"gift", "Surprise square (safe)"},
-            {"piece", "Pulsing piece = it can move now"}
+            {"piece", "Pulsing piece = it can move now; its number is the key that moves it"}
         };
         GridBagConstraints c = new GridBagConstraints();
         c.anchor = GridBagConstraints.WEST;
@@ -484,6 +486,18 @@ public class GamePanel extends JPanel
             c.weightx = 0;
             r++;
         }
+        c.gridx = 0;
+        c.gridy = r;
+        c.gridwidth = 2;
+        c.insets = new Insets(8, 0, 2, 8);
+        g.add(
+                Widgets.label(
+                        "<html><div style='width:"
+                                + Theme.css(270)
+                                + "px'><b>Keyboard:</b> R roll · 1–4 move that piece · Enter OK – continue · P pause · H rules</div></html>",
+                        Theme.body(15),
+                        Theme.INK),
+                c);
         return g;
     }
 
