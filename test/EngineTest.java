@@ -667,6 +667,10 @@ public class EngineTest {
         check(g.observerCount() == observers + 1, "3D board: registers as an observer of the game");
         b.stop();
         check(g.observerCount() == observers, "3D board: stop() unregisters it (Observer pattern)");
+        b.onClassicBoard(() -> {}); paint3d(b);                                                  // with the 2D button: four round view buttons
+        boolean allClick = true; for (int i = 0; i < 4; i++) allClick &= b.playsClickAt(10 + 18 + i * 44, 700 - 10 - 18);
+        check(allClick, "3D board: the TOP / 3D, turn left, turn right and 2D buttons play the button click");
+        check(!b.playsClickAt(350, 330) && !b.playsClickAt(10 + 18 + 4 * 44, 700 - 28), "3D board: a press on the board itself does not play the button click");
         boolean mine = View.BoardView3D.chosen();                                              // the player's own setting is put back
         View.BoardView3D.choose(false); boolean off = !View.BoardView3D.chosen();
         View.BoardView3D.choose(true); boolean on = View.BoardView3D.chosen();
