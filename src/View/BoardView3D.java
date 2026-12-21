@@ -738,6 +738,28 @@ public class BoardView3D extends JComponent implements GameObserver {
         g.draw(head);
     }
 
+    /* ---------- test hooks (used by EngineTest) ---------- */
+
+    /**
+     * Test hook: where the last paint drew piece k of a player as a movable (clickable) piece.
+     *
+     * @return the point to click, or null if the piece is not drawn as movable
+     */
+    public Point2D.Double movablePiecePoint(Player p, int k) {
+        synchronized (hits) {
+            for (Object[] h : hits)
+                if (h[1] == p && (Integer) h[2] == k) { double[] i = (double[]) h[0]; return new Point2D.Double(i[0], i[1]); }
+        }
+        return null;
+    }
+
+    /** Test hook: shows the board from the top or the table, turned by a number of quarters, at once (no gliding). */
+    public void setView(boolean top, int quarterTurns) {
+        goalPitch = pitch = top ? TOP : TABLE;
+        goalYaw = yaw = quarterTurns * Math.PI / 2;
+        dirty = true;
+    }
+
     /* ---------- the player's choice: 3D or classic board (remembered between runs, like the sound setting) ---------- */
 
     private static final java.util.prefs.Preferences PREFS = prefs();
