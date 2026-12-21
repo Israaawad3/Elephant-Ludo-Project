@@ -99,7 +99,10 @@ public class BoardView3D extends JComponent implements GameObserver {
         frames = new Timer(16, e -> { if (glide() || ++tick % 2 == 0 || moving || !flashes.isEmpty()) repaint(); }); // 60 frames/s while something moves, 30 for the flags
         frames.start();
         MouseAdapter mouse = new MouseAdapter() {
-            @Override public void mousePressed(MouseEvent e) { press = e.getPoint(); pressYaw = goalYaw; pressPitch = goalPitch; dragging = false; }
+            @Override public void mousePressed(MouseEvent e) {
+                press = e.getPoint(); pressYaw = goalYaw; pressPitch = goalPitch; dragging = false;
+                if (playsClickAt(e.getX(), e.getY())) Sound.play(Sound.Effect.CLICK);   // the same click as every button of the program (on press)
+            }
             @Override public void mouseReleased(MouseEvent e) {
                 if (press != null && !dragging) click(e.getPoint());
                 press = null; dragging = false; mouseMoved(e);
@@ -700,6 +703,12 @@ public class BoardView3D extends JComponent implements GameObserver {
      * @param action what the game screen does to show the classic board
      */
     public void onClassicBoard(Runnable action) { onClassic = action; repaint(); }
+
+    /**
+     * Whether a press at this point plays the button click: true on the round view buttons (they are painted, so the
+     * program's click for real buttons does not reach them), false on the board and the pieces.
+     */
+    public boolean playsClickAt(int x, int y) { return button(new Point(x, y)) >= 0; }
 
     /** @return the view button under the point (0 top / table view, 1 turn left, 2 turn right, 3 classic board) or −1 */
     private int button(Point p) {
