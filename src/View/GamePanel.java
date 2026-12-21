@@ -69,6 +69,14 @@ public class GamePanel extends JPanel
         // left: board on torn paper (a square that fills the free space) + hint
         paper = new Widgets.Paper(Theme.PAPER, 14);
         paper.setLayout(new BorderLayout());
+        to3dButton.setContentAreaFilled(false);
+        to3dButton.setBorderPainted(false);
+        to3dButton.setFocusPainted(false);
+        to3dButton.setRolloverEnabled(true);
+        to3dButton.setToolTipText("Show the 3D board");
+        to3dButton.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        to3dButton.addActionListener(e -> switchBoard());
+        to3dButton.setVisible(!(board instanceof BoardView3D));
         paper.add(board);
         JLabel hint =
                 Widgets.label(
@@ -101,7 +109,10 @@ public class GamePanel extends JPanel
                         int x = (getWidth() - size) / 2,
                                 y = Math.max(0, (availH - size - keysH - hintH - 10) / 2);
                         paper.setBounds(x, y, size, size);
-                        keyHints.setBounds(0, y + size + 6, getWidth(), keysH);
+                        if (to3dButton.isVisible()) {                     // classic board: the 3D button under its left corner, the key hints beside it
+                            to3dButton.setBounds(x + 4, y + size + 6 + keysH / 2 - 15, 30, 30);
+                            keyHints.setBounds(x + 40, y + size + 6, Math.max(0, size - 40), keysH);
+                        } else keyHints.setBounds(0, y + size + 6, getWidth(), keysH);
                         hint.setBounds(
                                 Math.max(0, x - 40),
                                 y + size + 6 + keysH + 4,
@@ -117,6 +128,7 @@ public class GamePanel extends JPanel
         area.setOpaque(false);
         area.add(paper);
         area.add(keyHints);
+        area.add(to3dButton);
         area.add(hint);
         add(area, BorderLayout.CENTER);
 
@@ -158,8 +170,7 @@ public class GamePanel extends JPanel
         pill.setBorder(new EmptyBorder(0, 8, 0, 10));
         levelHint = Widgets.hint(game.difficulty.label, true);
         JButton help = circle(Icons.Kind.HELP, "Game rules (H)"),
-                pause = circle(Icons.Kind.PAUSE, "Pause (P)"),
-                boardButton = boardSwitch();
+                pause = circle(Icons.Kind.PAUSE, "Pause (P)");
         help.addActionListener(e -> pauseMenu(true));
         pause.addActionListener(e -> pauseMenu(false));
         side.add(
@@ -168,7 +179,6 @@ public class GamePanel extends JPanel
                         pill,
                         levelHint,
                         Widgets.glue(),
-                        boardButton,
                         help,
                         pause));
         side.add(Box.createVerticalStrut(8));
@@ -314,46 +324,28 @@ public class GamePanel extends JPanel
     }
 
     /**
-     * The round button that switches between the 3D board and the classic flat board. It shows the board it switches
-     * to (2D or 3D); the choice is remembered for the next games. Only the drawing changes – the game goes on as it is.
+     * The round 3D button of the classic board, under the board's left corner, so it never covers a square (the 3D
+     * board has its own 2D button among its view buttons). It looks like the 3D board's buttons; the choice is remembered for the next games. Only the drawing changes.
      */
-    private JButton boardSwitch() {
-        JButton b =
-                new JButton() {
-                    @Override
-                    protected void paintComponent(Graphics g0) {
-                        Graphics2D g = (Graphics2D) g0.create();
-                        Theme.quality(g);
-                        g.setColor(Theme.PAPER);
-                        g.setStroke(new BasicStroke(2f));
-                        double d = Math.min(getWidth(), getHeight()) - 3, ox = (getWidth() - d) / 2, oy = (getHeight() - d) / 2;
-                        g.draw(new Ellipse2D.Double(ox, oy, d, d));
-                        g.setFont(Theme.title(21));
-                        String s = board instanceof BoardView3D ? "2D" : "3D";
-                        FontMetrics fm = g.getFontMetrics();
-                        g.drawString(s, (float) (ox + (d - fm.stringWidth(s)) / 2), (float) (oy + (d + fm.getAscent() - fm.getDescent()) / 2));
-                        g.dispose();
-                    }
-
-                    @Override
-                    public String getToolTipText() {
-                        return board instanceof BoardView3D ? "Show the classic flat board" : "Show the 3D board";
-                    }
-                };
-        b.setPreferredSize(new Dimension(40, 40));
-        b.setMinimumSize(new Dimension(40, 40));
-        b.setMaximumSize(new Dimension(40, 40));
-        b.setContentAreaFilled(false);
-        b.setBorderPainted(false);
-        b.setFocusPainted(false);
-        b.setToolTipText("Board");
-        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        b.addActionListener(e -> switchBoard());
-        boardButton = b;
-        return b;
-    }
-
-    private JButton boardButton;
+    private final JButton to3dButton =
+            new JButton() {
+                @Override
+                protected void paintComponent(Graphics g0) {
+                    Graphics2D g = (Graphics2D) g0.create();
+                    Theme.quality(g);
+                    double d = Math.min(getWidth(), getHeight()) - 3, ox = (getWidth() - d) / 2, oy = (getHeight() - d) / 2;
+                    Ellipse2D c = new Ellipse2D.Double(ox, oy, d, d);
+                    g.setColor(getModel().isRollover() ? Theme.LIME : Theme.PAPER2);
+                    g.fill(c);
+                    g.setColor(Theme.INK);
+                    g.setStroke(new BasicStroke(2f));
+                    g.draw(c);
+                    g.setFont(Theme.title(17));
+                    FontMetrics fm = g.getFontMetrics();
+                    g.drawString("3D", (float) (ox + (d - fm.stringWidth("3D")) / 2), (float) (oy + 1 + (d + fm.getAscent() - fm.getDescent()) / 2));
+                    g.dispose();
+                }
+            };
 
     /** A new board of the chosen kind; the 3D board also gets a 2D button that switches back to the classic board. */
     private JComponent newBoard(boolean in3d) {
@@ -372,9 +364,10 @@ public class GamePanel extends JPanel
         paper.remove(board);
         board = newBoard(to3d);
         paper.add(board);
+        to3dButton.setVisible(!to3d);
         paper.revalidate();
-        paper.repaint();
-        if (boardButton != null) boardButton.repaint();
+        area.revalidate();
+        area.repaint();
     }
 
     /** A round button whose icon is chosen when it is painted. */
