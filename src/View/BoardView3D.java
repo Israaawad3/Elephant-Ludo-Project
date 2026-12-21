@@ -50,7 +50,8 @@ public class BoardView3D extends JComponent implements GameObserver {
     static final double LOWEST = Math.toRadians(32);
     private double yaw = 0, pitch = TABLE, goalYaw = 0, goalPitch = TABLE;   // the camera glides from yaw / pitch to the goal
     private Point press; private double pressYaw, pressPitch; private boolean dragging;
-    private final Rectangle2D[] buttons = new Rectangle2D[3];               // view buttons: top / table, turn left, turn right
+    private final Rectangle2D[] buttons = new Rectangle2D[4];               // view buttons: top / table, turn left, turn right, classic board
+    private Runnable onClassic;                                             // switches the game screen to the classic board (set by GamePanel)
     private int hover = -1;
     private final double dist;
     private final double[] target;
@@ -672,6 +673,7 @@ public class BoardView3D extends JComponent implements GameObserver {
         int b = button(p);
         if (b == 0) { goalPitch = goalPitch > (TABLE + TOP) / 2 ? TABLE : TOP; return; }
         if (b == 1 || b == 2) { goalYaw = Math.round(goalYaw / (Math.PI / 2)) * (Math.PI / 2) + (b == 1 ? -1 : 1) * Math.PI / 2; return; }
+        if (b == 3) { if (onClassic != null) SwingUtilities.invokeLater(onClassic); return; }   // after this click, the screen replaces this board
         Object[] h = hit(p);
         if (h != null) ctl.pieceClicked((Player) h[1], (Integer) h[2]);
     }
@@ -692,7 +694,14 @@ public class BoardView3D extends JComponent implements GameObserver {
         return true;
     }
 
-    /** @return the view button under the point (0 top / table view, 1 turn left, 2 turn right) or −1 */
+    /**
+     * Adds the 2D button to the view buttons: it switches the game screen to the classic flat board.
+     *
+     * @param action what the game screen does to show the classic board
+     */
+    public void onClassicBoard(Runnable action) { onClassic = action; repaint(); }
+
+    /** @return the view button under the point (0 top / table view, 1 turn left, 2 turn right, 3 classic board) or −1 */
     private int button(Point p) {
         for (int i = 0; i < buttons.length; i++) if (buttons[i] != null && buttons[i].contains(p)) return i;
         return -1;
@@ -704,14 +713,16 @@ public class BoardView3D extends JComponent implements GameObserver {
             case 0: return goalPitch > (TABLE + TOP) / 2 ? "Table view – see the board from the side" : "Top view – see the board from above";
             case 1: return "Turn the board to the left (or drag the board)";
             case 2: return "Turn the board to the right (or drag the board)";
+            case 3: return "Show the classic flat board";
             default: return null;
         }
     }
 
-    /** Three round buttons in the bottom-left corner of the board. */
+    /** Round buttons in the bottom-left corner of the board: TOP / 3D, turn left, turn right, and 2D (classic board). */
     private void viewButtons(Graphics2D g, int h) {
         double d = 36, gap = 8, x = 10, y = h - d - 10;
-        for (int i = 0; i < 3; i++) {
+        buttons[3] = null;
+        for (int i = 0; i < (onClassic != null ? 4 : 3); i++) {
             Rectangle2D r = new Rectangle2D.Double(x + i * (d + gap), y, d, d);
             buttons[i] = r;
             Ellipse2D c = new Ellipse2D.Double(r.getX(), r.getY(), d, d);
@@ -719,6 +730,7 @@ public class BoardView3D extends JComponent implements GameObserver {
             g.setColor(Theme.INK); g.setStroke(new BasicStroke(2f)); g.draw(c);
             double cx = r.getCenterX(), cy = r.getCenterY();
             if (i == 0) text(g, goalPitch > (TABLE + TOP) / 2 ? "3D" : "TOP", cx, cy + 1, Theme.title(goalPitch > (TABLE + TOP) / 2 ? 19 : 16), Theme.INK);
+            else if (i == 3) text(g, "2D", cx, cy + 1, Theme.title(19), Theme.INK);
             else {
                 Graphics2D t = (Graphics2D) g.create();
                 if (i == 2) { t.translate(cx, 0); t.scale(-1, 1); t.translate(-cx, 0); }   // turn right = the mirror image of turn left

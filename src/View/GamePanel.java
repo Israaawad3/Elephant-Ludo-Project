@@ -65,7 +65,7 @@ public class GamePanel extends JPanel
         this.game = ctl.game();
         setOpaque(false);
         setLayout(new BorderLayout(22, 0));
-        board = BoardView3D.chosen() ? new BoardView3D(game, ctl) : new BoardView(game, ctl);
+        board = newBoard(BoardView3D.chosen());
         // left: board on torn paper (a square that fills the free space) + hint
         paper = new Widgets.Paper(Theme.PAPER, 14);
         paper.setLayout(new BorderLayout());
@@ -348,19 +348,33 @@ public class GamePanel extends JPanel
         b.setFocusPainted(false);
         b.setToolTipText("Board");
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        b.addActionListener(
-                e -> {
-                    boolean to3d = !(board instanceof BoardView3D);
-                    BoardView3D.choose(to3d);
-                    stopBoard();
-                    paper.remove(board);
-                    board = to3d ? new BoardView3D(game, ctl) : new BoardView(game, ctl);
-                    paper.add(board);
-                    paper.revalidate();
-                    paper.repaint();
-                    b.repaint();
-                });
+        b.addActionListener(e -> switchBoard());
+        boardButton = b;
         return b;
+    }
+
+    private JButton boardButton;
+
+    /** A new board of the chosen kind; the 3D board also gets a 2D button that switches back to the classic board. */
+    private JComponent newBoard(boolean in3d) {
+        if (!in3d) return new BoardView(game, ctl);
+        BoardView3D b = new BoardView3D(game, ctl);
+        b.onClassicBoard(this::switchBoard);
+        return b;
+    }
+
+    /** Switches between the 3D and the classic board; the game goes on, the old board stops and unregisters. */
+    private void switchBoard() {
+        if (left) return;
+        boolean to3d = !(board instanceof BoardView3D);
+        BoardView3D.choose(to3d);
+        stopBoard();
+        paper.remove(board);
+        board = newBoard(to3d);
+        paper.add(board);
+        paper.revalidate();
+        paper.repaint();
+        if (boardButton != null) boardButton.repaint();
     }
 
     /** A round button whose icon is chosen when it is painted. */
