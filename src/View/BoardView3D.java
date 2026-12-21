@@ -47,7 +47,11 @@ public class BoardView3D extends JComponent implements GameObserver {
 
     // ---------- camera ----------
     static final double TABLE = Math.toRadians(60), TOP = Math.toRadians(89.4);
-    private double yaw = 0, pitch = TABLE;
+    static final double LOWEST = Math.toRadians(32);
+    private double yaw = 0, pitch = TABLE, goalYaw = 0, goalPitch = TABLE;   // the camera glides from yaw / pitch to the goal
+    private Point press; private double pressYaw, pressPitch; private boolean dragging;
+    private final Rectangle2D[] buttons = new Rectangle2D[3];               // view buttons: top / table, turn left, turn right
+    private int hover = -1;
     private final double dist;
     private final double[] target;
     private double[] cam, fwd, right, up;
@@ -91,16 +95,33 @@ public class BoardView3D extends JComponent implements GameObserver {
         setPreferredSize(new Dimension(612, 612));
         setOpaque(false);
         build();
-        frames = new Timer(16, e -> { if (++tick % 2 == 0 || moving || !flashes.isEmpty()) repaint(); }); // 60 frames/s while something moves, 30 for the flags
+        frames = new Timer(16, e -> { if (glide() || ++tick % 2 == 0 || moving || !flashes.isEmpty()) repaint(); }); // 60 frames/s while something moves, 30 for the flags
         frames.start();
-        addMouseListener(new MouseAdapter() {
-            @Override public void mouseClicked(MouseEvent e) { click(e.getPoint()); }
-        });
-        addMouseMotionListener(new MouseMotionAdapter() {
-            @Override public void mouseMoved(MouseEvent e) {
-                setCursor(Cursor.getPredefinedCursor(hit(e.getPoint()) != null ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+        MouseAdapter mouse = new MouseAdapter() {
+            @Override public void mousePressed(MouseEvent e) { press = e.getPoint(); pressYaw = goalYaw; pressPitch = goalPitch; dragging = false; }
+            @Override public void mouseReleased(MouseEvent e) {
+                if (press != null && !dragging) click(e.getPoint());
+                press = null; dragging = false; mouseMoved(e);
             }
-        });
+            @Override public void mouseDragged(MouseEvent e) {                 // drag the board to turn it (sideways) or tilt it (up and down)
+                if (press == null || button(press) >= 0) return;
+                int dx = e.getX() - press.x, dy = e.getY() - press.y;
+                if (!dragging && Math.hypot(dx, dy) < 6) return;
+                dragging = true;
+                goalYaw = pressYaw - dx * .008;
+                goalPitch = Math.max(LOWEST, Math.min(TOP, pressPitch + dy * .006));
+                setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+            }
+            @Override public void mouseMoved(MouseEvent e) {
+                int b = button(e.getPoint());
+                if (b != hover) { hover = b; repaint(); }
+                setCursor(Cursor.getPredefinedCursor(b >= 0 || hit(e.getPoint()) != null ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+            }
+            @Override public void mouseExited(MouseEvent e) { if (hover >= 0) { hover = -1; repaint(); } }
+        };
+        addMouseListener(mouse);
+        addMouseMotionListener(mouse);
+        ToolTipManager.sharedInstance().registerComponent(this);
         addComponentListener(new ComponentAdapter() {
             @Override public void componentResized(ComponentEvent e) { dirty = true; }
         });
@@ -359,6 +380,7 @@ public class BoardView3D extends JComponent implements GameObserver {
         items.sort((a, b) -> Double.compare(b.depth(), a.depth()));
         for (Item it : items) { it.draw(g); overdraw(g, it); }
         for (Object[] b : badges) badge(g, (double[]) b[0], (Integer) b[1]);
+        viewButtons(g, h);
         synchronized (hits) { hits.clear(); hits.addAll(newHits); }
         g.dispose();
     }
@@ -647,8 +669,73 @@ public class BoardView3D extends JComponent implements GameObserver {
     }
 
     private void click(Point p) {
+        int b = button(p);
+        if (b == 0) { goalPitch = goalPitch > (TABLE + TOP) / 2 ? TABLE : TOP; return; }
+        if (b == 1 || b == 2) { goalYaw = Math.round(goalYaw / (Math.PI / 2)) * (Math.PI / 2) + (b == 1 ? -1 : 1) * Math.PI / 2; return; }
         Object[] h = hit(p);
         if (h != null) ctl.pieceClicked((Player) h[1], (Integer) h[2]);
+    }
+
+
+    /* ======================================================================================================
+     * View: top / table view and turning the board (bonus)
+     * ====================================================================================================== */
+
+    /** Moves the camera a step toward its goal. @return true while it is still moving */
+    private boolean glide() {
+        double dy = goalYaw - yaw, dp = goalPitch - pitch;
+        if (Math.abs(dy) < .002 && Math.abs(dp) < .002) {
+            if (dy != 0 || dp != 0) { yaw = goalYaw; pitch = goalPitch; dirty = true; return true; }
+            return false;
+        }
+        yaw += dy * .2; pitch += dp * .2; dirty = true;
+        return true;
+    }
+
+    /** @return the view button under the point (0 top / table view, 1 turn left, 2 turn right) or −1 */
+    private int button(Point p) {
+        for (int i = 0; i < buttons.length; i++) if (buttons[i] != null && buttons[i].contains(p)) return i;
+        return -1;
+    }
+
+    @Override
+    public String getToolTipText(MouseEvent e) {
+        switch (button(e.getPoint())) {
+            case 0: return goalPitch > (TABLE + TOP) / 2 ? "Table view – see the board from the side" : "Top view – see the board from above";
+            case 1: return "Turn the board to the left (or drag the board)";
+            case 2: return "Turn the board to the right (or drag the board)";
+            default: return null;
+        }
+    }
+
+    /** Three round buttons in the bottom-left corner of the board. */
+    private void viewButtons(Graphics2D g, int h) {
+        double d = 36, gap = 8, x = 10, y = h - d - 10;
+        for (int i = 0; i < 3; i++) {
+            Rectangle2D r = new Rectangle2D.Double(x + i * (d + gap), y, d, d);
+            buttons[i] = r;
+            Ellipse2D c = new Ellipse2D.Double(r.getX(), r.getY(), d, d);
+            g.setColor(hover == i ? Theme.LIME : Theme.PAPER2); g.fill(c);
+            g.setColor(Theme.INK); g.setStroke(new BasicStroke(2f)); g.draw(c);
+            double cx = r.getCenterX(), cy = r.getCenterY();
+            if (i == 0) text(g, goalPitch > (TABLE + TOP) / 2 ? "3D" : "TOP", cx, cy + 1, Theme.title(goalPitch > (TABLE + TOP) / 2 ? 19 : 16), Theme.INK);
+            else {
+                Graphics2D t = (Graphics2D) g.create();
+                if (i == 2) { t.translate(cx, 0); t.scale(-1, 1); t.translate(-cx, 0); }   // turn right = the mirror image of turn left
+                turnIcon(t, cx, cy); t.dispose();
+            }
+        }
+    }
+
+    /** A round arrow turning to the left (counterclockwise), with its head at the top. */
+    private static void turnIcon(Graphics2D g, double cx, double cy) {
+        double r = 9;
+        g.setColor(Theme.INK); g.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(new Arc2D.Double(cx - r, cy - r, 2 * r, 2 * r, 100, 250, Arc2D.OPEN));
+        double ex = cx + r * Math.cos(Math.toRadians(100)), ey = cy - r * Math.sin(Math.toRadians(100));
+        Path2D head = new Path2D.Double();
+        head.moveTo(ex + 5, ey - 4); head.lineTo(ex, ey); head.lineTo(ex + 5, ey + 4);
+        g.draw(head);
     }
 
     /* ======================================================================================================
