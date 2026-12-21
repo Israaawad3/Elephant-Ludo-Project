@@ -738,6 +738,23 @@ public class BoardView3D extends JComponent implements GameObserver {
         g.draw(head);
     }
 
+    /* ---------- the player's choice: 3D or classic board (remembered between runs, like the sound setting) ---------- */
+
+    private static final java.util.prefs.Preferences PREFS = prefs();
+    private static java.util.prefs.Preferences prefs() {
+        try { return java.util.prefs.Preferences.userNodeForPackage(BoardView3D.class); } catch (Exception | Error e) { return null; }
+    }
+
+    /** @return true if the game shows the 3D board (the default), false for the classic flat board */
+    public static boolean chosen() {
+        try { return PREFS == null || PREFS.getBoolean("board3d", true); } catch (Exception e) { return true; }
+    }
+
+    /** Remembers the player's choice of board. @param on true for the 3D board, false for the classic one */
+    public static void choose(boolean on) {
+        try { if (PREFS != null) PREFS.putBoolean("board3d", on); } catch (Exception ignored) { /* the choice is just not remembered */ }
+    }
+
     /* ======================================================================================================
      * Small helpers
      * ====================================================================================================== */

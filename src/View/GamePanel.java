@@ -21,7 +21,9 @@ public class GamePanel extends JPanel
     private final AppController app;
     private final GameController ctl;
     private final Game game;
-    private final BoardView board;
+    /** The board: the 3D board ({@link BoardView3D}) or the classic flat one ({@link BoardView}), as the player chose. */
+    private JComponent board;
+    private Widgets.Paper paper;
     private final JPanel cards = Widgets.column();
     private final DieView die1 = new DieView(), die2 = new DieView();
     /** Observer pattern – Concrete Observer that plays the sound effects of this game. */
@@ -63,9 +65,9 @@ public class GamePanel extends JPanel
         this.game = ctl.game();
         setOpaque(false);
         setLayout(new BorderLayout(22, 0));
-        board = new BoardView(game, ctl);
+        board = BoardView3D.chosen() ? new BoardView3D(game, ctl) : new BoardView(game, ctl);
         // left: board on torn paper (a square that fills the free space) + hint
-        Widgets.Paper paper = new Widgets.Paper(Theme.PAPER, 14);
+        paper = new Widgets.Paper(Theme.PAPER, 14);
         paper.setLayout(new BorderLayout());
         paper.add(board);
         JLabel hint =
@@ -156,7 +158,8 @@ public class GamePanel extends JPanel
         pill.setBorder(new EmptyBorder(0, 8, 0, 10));
         levelHint = Widgets.hint(game.difficulty.label, true);
         JButton help = circle(Icons.Kind.HELP, "Game rules (H)"),
-                pause = circle(Icons.Kind.PAUSE, "Pause (P)");
+                pause = circle(Icons.Kind.PAUSE, "Pause (P)"),
+                boardButton = boardSwitch();
         help.addActionListener(e -> pauseMenu(true));
         pause.addActionListener(e -> pauseMenu(false));
         side.add(
@@ -165,6 +168,7 @@ public class GamePanel extends JPanel
                         pill,
                         levelHint,
                         Widgets.glue(),
+                        boardButton,
                         help,
                         pause));
         side.add(Box.createVerticalStrut(8));
@@ -262,7 +266,7 @@ public class GamePanel extends JPanel
         game.removeObserver(this); // Observer pattern: unregister when the screen is left
         game.removeObserver(sounds);
         clock.stop();
-        board.stop(); // the board unregisters itself too
+        stopBoard(); // the board unregisters itself too
         if (watched != null && viewportWatcher != null)
             watched.removeComponentListener(viewportWatcher);
     }
@@ -300,6 +304,64 @@ public class GamePanel extends JPanel
     }
 
     private JButton circle(Icons.Kind k, String tip) { return circle(() -> k, tip); }
+
+    /* ---------- 3D or classic board (bonus) ---------- */
+
+    /** Stops the board that is shown now (its timers and its Observer registration). */
+    private void stopBoard() {
+        if (board instanceof BoardView3D) ((BoardView3D) board).stop();
+        else if (board instanceof BoardView) ((BoardView) board).stop();
+    }
+
+    /**
+     * The round button that switches between the 3D board and the classic flat board. It shows the board it switches
+     * to (2D or 3D); the choice is remembered for the next games. Only the drawing changes – the game goes on as it is.
+     */
+    private JButton boardSwitch() {
+        JButton b =
+                new JButton() {
+                    @Override
+                    protected void paintComponent(Graphics g0) {
+                        Graphics2D g = (Graphics2D) g0.create();
+                        Theme.quality(g);
+                        g.setColor(Theme.PAPER);
+                        g.setStroke(new BasicStroke(2f));
+                        double d = Math.min(getWidth(), getHeight()) - 3, ox = (getWidth() - d) / 2, oy = (getHeight() - d) / 2;
+                        g.draw(new Ellipse2D.Double(ox, oy, d, d));
+                        g.setFont(Theme.title(21));
+                        String s = board instanceof BoardView3D ? "2D" : "3D";
+                        FontMetrics fm = g.getFontMetrics();
+                        g.drawString(s, (float) (ox + (d - fm.stringWidth(s)) / 2), (float) (oy + (d + fm.getAscent() - fm.getDescent()) / 2));
+                        g.dispose();
+                    }
+
+                    @Override
+                    public String getToolTipText() {
+                        return board instanceof BoardView3D ? "Show the classic flat board" : "Show the 3D board";
+                    }
+                };
+        b.setPreferredSize(new Dimension(40, 40));
+        b.setMinimumSize(new Dimension(40, 40));
+        b.setMaximumSize(new Dimension(40, 40));
+        b.setContentAreaFilled(false);
+        b.setBorderPainted(false);
+        b.setFocusPainted(false);
+        b.setToolTipText("Board");
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.addActionListener(
+                e -> {
+                    boolean to3d = !(board instanceof BoardView3D);
+                    BoardView3D.choose(to3d);
+                    stopBoard();
+                    paper.remove(board);
+                    board = to3d ? new BoardView3D(game, ctl) : new BoardView(game, ctl);
+                    paper.add(board);
+                    paper.revalidate();
+                    paper.repaint();
+                    b.repaint();
+                });
+        return b;
+    }
 
     /** A round button whose icon is chosen when it is painted. */
     private JButton circle(java.util.function.Supplier<Icons.Kind> k, String tip) {
