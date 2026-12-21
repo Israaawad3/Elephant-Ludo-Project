@@ -203,7 +203,8 @@ public class GameController {
         setState(TurnState.BUSY); g.moves = new LinkedHashMap<>();
         if (m.enter) { p.pieces[k] = 0; g.say(p.name + " brought a piece out of the castle."); sleep(250); }
         else {
-            for (int i = p.pieces[k] + 1; i <= m.target; i++) { p.pieces[k] = i; g.notifyObservers(GameEvent.Type.PIECE_MOVED); sleep(70); }
+            long stepMs = Math.max(60, Math.min(180, 1800 / Math.max(1, m.target - p.pieces[k])));   // a visible hop per square; a long move still takes under 2 s
+            for (int i = p.pieces[k] + 1; i <= m.target; i++) { p.pieces[k] = i; g.notifyObservers(GameEvent.Type.PIECE_MOVED); sleep(stepMs); }
             g.say(p.name + " moved piece " + (k + 1) + " " + (m.partial ? "up to the Double Block" : "by " + m.steps + " steps") + ".");
             land(p, k, 0);
         }

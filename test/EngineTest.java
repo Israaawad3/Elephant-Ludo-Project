@@ -628,6 +628,69 @@ public class EngineTest {
 
     static Game easy(GameController[] out) { FakeUI ui = new FakeUI(); out[0] = newGame(Difficulty.EASY, 2, ui); Game g = out[0].game(); g.turn = 0; for (Cell c : g.board.cells()) c.special = Cell.Special.NONE; return g; }
 
+    /**
+     * The 3D board (bonus): it draws every level, every movable piece can be clicked in every view, a click elsewhere
+     * changes nothing, and it unregisters like the classic board. Painted off screen, so no window is needed.
+     */
+    static void board3dChecks() throws Exception {
+        for (Difficulty d : Difficulty.values()) {
+            FakeUI ui = new FakeUI(); GameController c = newGame(d, 4, ui); Game g = c.game();
+            View.BoardView3D b = new View.BoardView3D(g, c); b.setSize(700, 700);
+            java.awt.image.BufferedImage im = paint3d(b);
+            int filled = 0; for (int y = 0; y < 700; y += 7) for (int x = 0; x < 700; x += 7) if ((im.getRGB(x, y) >>> 24) != 0) filled++;
+            check(filled > 100 * 100 / 2, "3D board: the " + d.label + " board is drawn (" + filled + " of 10000 sample points)");
+            b.stop();
+            String[] views = {"table view", "top view", "table view turned right"};
+            for (int v = 0; v < 3; v++) {
+                int clicked = 0, movable = 0;
+                for (int k = 0; k < 4; k++) {
+                    GameController[] cc = new GameController[1]; Game gk = clickable(d, cc);
+                    if (!gk.moves.containsKey(k)) continue;
+                    movable++;
+                    View.BoardView3D bk = new View.BoardView3D(gk, cc[0]); bk.setSize(700, 700); bk.setView(v == 1, v == 2 ? 1 : 0);
+                    paint3d(bk);
+                    java.awt.geom.Point2D.Double at = bk.movablePiecePoint(gk.players.get(0), k);
+                    int piece = k, before = gk.players.get(0).pieces[k];
+                    if (at != null) clickAt(bk, at);
+                    if (at != null && waitFor(() -> gk.players.get(0).pieces[piece] != before)) clicked++;
+                    bk.stop();
+                }
+                check(movable == 4 && clicked == movable, "3D board, " + d.label + ", " + views[v] + ": every movable piece can be clicked (" + clicked + " of " + movable + ")");
+            }
+        }
+        GameController[] cc = new GameController[1]; Game g = clickable(Difficulty.EASY, cc);
+        int observers = g.observerCount();
+        View.BoardView3D b = new View.BoardView3D(g, cc[0]); b.setSize(700, 700); paint3d(b);
+        int[] before = g.players.get(0).pieces.clone();
+        clickAt(b, new java.awt.geom.Point2D.Double(350, 330)); Thread.sleep(100);              // the pyramid in the middle
+        check(g.phase == Game.Phase.MOVE && Arrays.equals(before, g.players.get(0).pieces), "3D board: a click away from the pieces moves nothing");
+        check(g.observerCount() == observers + 1, "3D board: registers as an observer of the game");
+        b.stop();
+        check(g.observerCount() == observers, "3D board: stop() unregisters it (Observer pattern)");
+        boolean mine = View.BoardView3D.chosen();                                              // the player's own setting is put back
+        View.BoardView3D.choose(false); boolean off = !View.BoardView3D.chosen();
+        View.BoardView3D.choose(true); boolean on = View.BoardView3D.chosen();
+        View.BoardView3D.choose(mine);
+        check(off && on, "3D board: the choice of 3D or classic board is remembered");
+    }
+    /** A game of the level where player 0 rolled a 6 and can move all four pieces (one in the castle, three on the track). */
+    static Game clickable(Difficulty d, GameController[] out) {
+        out[0] = newGame(d, 4, new FakeUI()); Game g = out[0].game(); g.turn = 0;
+        for (Cell c : g.board.cells()) c.special = Cell.Special.NONE;
+        int[] pos = {-1, 3, 9, 15}; for (int k = 0; k < 4; k++) g.players.get(0).pieces[k] = pos[k];
+        out[0].roll(new int[]{6, 2});                                          // 6 × (2 − 1) = 6 steps on every level
+        return g;
+    }
+    static java.awt.image.BufferedImage paint3d(javax.swing.JComponent b) {
+        java.awt.image.BufferedImage im = new java.awt.image.BufferedImage(b.getWidth(), b.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D gr = im.createGraphics(); b.paint(gr); gr.dispose(); return im;
+    }
+    static void clickAt(javax.swing.JComponent b, java.awt.geom.Point2D.Double at) {
+        int x = (int) Math.round(at.x), y = (int) Math.round(at.y); long t = System.currentTimeMillis();
+        b.dispatchEvent(new java.awt.event.MouseEvent(b, java.awt.event.MouseEvent.MOUSE_PRESSED, t, 0, x, y, 1, false, java.awt.event.MouseEvent.BUTTON1));
+        b.dispatchEvent(new java.awt.event.MouseEvent(b, java.awt.event.MouseEvent.MOUSE_RELEASED, t, 0, x, y, 1, false, java.awt.event.MouseEvent.BUTTON1));
+    }
+
     public static void main(String[] a) throws Exception {
         GameController.FAST = true;
         tmp = Files.createTempDirectory("ludo");
@@ -742,6 +805,7 @@ public class EngineTest {
         stateChecks();
         saveChecks();
         keyChecks();
+        board3dChecks();
         int before = repo.load().records.size();
         play(Difficulty.EASY, 2); play(Difficulty.MEDIUM, 3); play(Difficulty.HARD, 4);
         HistoryRepository.LoadResult after = repo.load();
