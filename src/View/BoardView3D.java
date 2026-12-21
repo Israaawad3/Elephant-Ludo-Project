@@ -36,6 +36,14 @@ public class BoardView3D extends JComponent implements GameObserver {
     private final List<double[]> flashes = new ArrayList<>(); // {x, y, z, start ms, rgb}
     private static final int FLASH_MS = 650;
     private final List<Object[]> hits = new ArrayList<>();    // {double[] {x, y, r}, Player, Integer}
+    private int tick;
+    private boolean moving;                                    // a piece is hopping: paint every frame
+
+    /** How a piece moves on the screen: from where it was drawn to its new spot, in a hop (or a slide when only its place on a shared square changed). */
+    private static final class Motion {
+        double fx, fy, fz, fs, tx, ty, tz, ts, h, dur = 1; long t0, changed, landed = -1; String key;
+    }
+    private final Map<String, Motion> motion = new HashMap<>();
 
     // ---------- camera ----------
     static final double TABLE = Math.toRadians(60), TOP = Math.toRadians(89.4);
@@ -83,7 +91,7 @@ public class BoardView3D extends JComponent implements GameObserver {
         setPreferredSize(new Dimension(612, 612));
         setOpaque(false);
         build();
-        frames = new Timer(45, e -> { if (game.phase == Game.Phase.MOVE || game.phase == Game.Phase.CHOOSE || !flashes.isEmpty()) repaint(); });
+        frames = new Timer(16, e -> { if (++tick % 2 == 0 || moving || !flashes.isEmpty()) repaint(); }); // 60 frames/s while something moves, 30 for the flags
         frames.start();
         addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) { click(e.getPoint()); }
@@ -347,7 +355,7 @@ public class BoardView3D extends JComponent implements GameObserver {
         List<Object[]> newHits = new ArrayList<>(), badges = new ArrayList<>();
         pieces(items, newHits, badges, now);
         flashItems(items, now);
-        for (Animal a : flags.keySet()) items.add(flagItem(a));
+        for (Animal a : flags.keySet()) items.add(flagItem(a, now));
         items.sort((a, b) -> Double.compare(b.depth(), a.depth()));
         for (Item it : items) { it.draw(g); overdraw(g, it); }
         for (Object[] b : badges) badge(g, (double[]) b[0], (Integer) b[1]);
@@ -374,6 +382,7 @@ public class BoardView3D extends JComponent implements GameObserver {
                 groups.computeIfAbsent(key, x -> new ArrayList<>()).add(new Object[]{p, k});
             }
         double wave = (1 - Math.cos((now % 1000) / 1000.0 * 2 * Math.PI)) / 2;
+        moving = false;
         for (Map.Entry<String, List<Object[]>> e : groups.entrySet()) {
             List<Object[]> ps = e.getValue(); String key = e.getKey();
             for (int j = 0; j < ps.size(); j++) {
@@ -382,13 +391,15 @@ public class BoardView3D extends JComponent implements GameObserver {
                 if (at == null) continue;
                 boolean block = false;
                 if (!key.startsWith("C-") && !Board.isFinishKey(key)) { int same = 0; for (Object[] x : ps) if (x[0] == p) same++; block = same >= 2; }
-                boolean can = canMove(p, k);
-                double x = at[0], y = at[1], z = at[2], sc = at[3], lift = 0;
+                double[] m = animate(p.animal.name() + k, key, at, now);
+                boolean still = m[6] >= 1, can = still && canMove(p, k);
+                if (!still) moving = true;
+                double x = m[0], y = m[1], z = m[2], sc = m[3], lift = m[4];
                 if (can) items.add(ring(x, y, z, (.42 + .08 * wave) * sc, new Color(MOVABLE.getRed(), MOVABLE.getGreen(), MOVABLE.getBlue(), (int) (242 - 140 * wave)), 3.2f));
-                if (block) items.add(ring(x, y, z, .4 * sc, BLOCK, 2.4f));
+                if (block && still) items.add(ring(x, y, z, .4 * sc, BLOCK, 2.4f));
                 items.add(shadowItem(x, y, z, sc, lift));
                 double[] info = new double[4];
-                items.add(pawnItem(Theme.board(p.animal), x, y, z, sc, lift, 0, at[4], info));
+                items.add(pawnItem(Theme.board(p.animal), x, y, z, sc, lift, m[5], at[4], info));
                 if (can) { newHits.add(new Object[]{info, p, k}); badges.add(new Object[]{info, k + 1}); }
             }
         }
@@ -417,6 +428,43 @@ public class BoardView3D extends JComponent implements GameObserver {
     private static double[] finish(Animal a, int j, int n) {
         double dx = a == Animal.BIRD ? -1 : a == Animal.FROG ? 1 : 0, dz = a == Animal.RABBIT ? -1 : a == Animal.CAT ? 1 : 0, o = (j - (n - 1) / 2.0) * .34;
         return new double[]{dx + dz * o, .42, dz + dx * o};
+    }
+
+    /**
+     * The position at which a piece is drawn now. When the game moves a piece (one square per step), the piece hops
+     * there; a long move (leaving the castle, a capture, a surprise) is one high arc; a piece that only shifts on a
+     * shared square slides. The game itself is not slowed down: this only follows what the game already did.
+     *
+     * @return {x, y, z, size, lift, squash, progress 0–1}
+     */
+    private double[] animate(String id, String key, double[] at, long now) {
+        Motion m = motion.get(id);
+        if (m == null) {
+            m = new Motion(); m.fx = m.tx = at[0]; m.fy = m.ty = at[1]; m.fz = m.tz = at[2]; m.fs = m.ts = at[3]; m.key = key; m.t0 = now - 10_000;
+            motion.put(id, m);
+        }
+        if (at[0] != m.tx || at[1] != m.ty || at[2] != m.tz || at[3] != m.ts) {
+            double[] cur = position(m, now);
+            m.fx = cur[0]; m.fy = cur[1]; m.fz = cur[2]; m.fs = cur[3];
+            m.tx = at[0]; m.ty = at[1]; m.tz = at[2]; m.ts = at[3];
+            double dist = Math.hypot(m.tx - m.fx, m.tz - m.fz);
+            boolean moved = !key.equals(m.key);
+            long gap = now - m.changed;
+            if (!moved) { m.dur = 220; m.h = 0; }                                                // shifted on a shared square
+            else if (dist <= 1.6) { m.dur = gap < 400 ? Math.max(60, Math.min(200, gap * .95)) : 170; m.h = .5; }   // one step: as fast as the game steps
+            else { m.dur = Math.min(800, 300 + dist * 45); m.h = Math.min(3.2, .6 + dist * .3); }     // a jump over many squares
+            if (moved) m.changed = now;
+            m.key = key; m.t0 = now; m.landed = -1;
+        }
+        return position(m, now);
+    }
+
+    private static double[] position(Motion m, long now) {
+        double f = Math.min(1, Math.max(0, (now - m.t0) / m.dur)), e = f * f * (3 - 2 * f);
+        if (f >= 1 && m.h > 0 && m.landed < 0) m.landed = now;
+        double squash = m.landed >= 0 ? Math.max(0, 1 - (now - m.landed) / 220.0) : 0;
+        return new double[]{m.fx + (m.tx - m.fx) * e, m.fy + (m.ty - m.fy) * e, m.fz + (m.tz - m.fz) * e, m.fs + (m.ts - m.fs) * e,
+                Math.sin(Math.PI * f) * m.h, squash, f};
     }
 
     private boolean canMove(Player p, int k) {
@@ -503,7 +551,7 @@ public class BoardView3D extends JComponent implements GameObserver {
 
     /* ---------- flags ---------- */
 
-    private Item flagItem(Animal a) {
+    private Item flagItem(Animal a, long now) {
         double[] f = flags.get(a);
         double[] base0 = project(f[0], f[1], f[2]), top = project(f[0], f[1] + 1.35, f[2]);
         double gl = Math.hypot(right[0], right[2]), rx = right[0] / gl, rz = right[2] / gl;
@@ -511,10 +559,11 @@ public class BoardView3D extends JComponent implements GameObserver {
         double cx = rc[1] + 2.5 - half, cz = rc[0] + 2.5 - half, d = Math.signum(cx * rx + cz * rz) == 0 ? 1 : Math.signum(cx * rx + cz * rz);
         boolean used = false; for (Player p : game.players) used |= p.animal == a;
         Color c = used ? Theme.board(a) : faded(Theme.board(a));
-        int K = 10; double[][] tops = new double[K + 1][], bots = new double[K + 1][];
+        int K = 10; double[][] tops = new double[K + 1][], bots = new double[K + 1][]; double[] waves = new double[K + 1];
         for (int j = 0; j <= K; j++) {
-            double u = j / (double) K, px = f[0] + d * rx * (.04 + u * 1.25), pz = f[2] + d * rz * (.04 + u * 1.25);
-            tops[j] = project(px, f[1] + 1.27, pz); bots[j] = project(px, f[1] + .49, pz);
+            double u = j / (double) K, wz = Math.sin(u * 4.2 - now / 260.0 + a.ordinal() * 1.7) * .11 * u;   // the cloth waves more toward its free end
+            double px = f[0] + d * rx * (.04 + u * 1.25) - rz * wz, pz = f[2] + d * rz * (.04 + u * 1.25) + rx * wz;
+            tops[j] = project(px, f[1] + 1.27, pz); bots[j] = project(px, f[1] + .49, pz); waves[j] = wz;
         }
         Rectangle2D box = new Rectangle2D.Double(Math.min(Math.min(base0[0], top[0]), Math.min(tops[K][0], bots[K][0])) - 4, top[1] - 4, 0, 0);
         double maxX = Math.max(Math.max(base0[0], top[0]), Math.max(tops[K][0], bots[K][0])) + 4, maxY = Math.max(base0[1], Math.max(bots[0][1], bots[K][1])) + 4;
@@ -528,7 +577,8 @@ public class BoardView3D extends JComponent implements GameObserver {
                 g.draw(new Line2D.Double(base0[0], base0[1], top[0], top[1]));
                 g.setColor(KNOB); g.fill(new Ellipse2D.Double(top[0] - 3, top[1] - 3, 6, 6));
                 for (int j = 0; j < K; j++) {
-                    Poly strip = new Poly(path(new double[][]{tops[j], tops[j + 1], bots[j + 1], bots[j]}), c, 0);
+                    double k = Math.max(.7, Math.min(1.25, .95 + (waves[j + 1] - waves[j]) * 3.5 * d));      // folds facing the light are brighter
+                    Poly strip = new Poly(path(new double[][]{tops[j], tops[j + 1], bots[j + 1], bots[j]}), shade(c, k), 0);
                     fill(g, strip);
                 }
                 double[] m1 = tops[K / 2], m2 = bots[K / 2];
