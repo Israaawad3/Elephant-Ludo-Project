@@ -4,10 +4,8 @@ rem The database libraries in lib\ (UCanAccess and its dependencies) are packed 
 cd /d "%~dp0"
 if exist bin rmdir /s /q bin
 mkdir bin
-dir /s /b src\*.java > sources.txt
-javac -encoding UTF-8 --release 17 -cp "lib\*" -d bin @sources.txt
-if errorlevel 1 ( del sources.txt & echo Build failed. & exit /b 1 )
-del sources.txt
+javac -encoding UTF-8 --release 17 -cp "lib\*" -d bin src\Model\*.java src\View\*.java src\Controller\*.java
+if errorlevel 1 ( echo Build failed. & exit /b 1 )
 pushd bin
 for %%j in (..\lib\*.jar) do jar xf "%%j"
 popd

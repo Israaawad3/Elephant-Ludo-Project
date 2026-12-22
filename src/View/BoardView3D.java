@@ -17,7 +17,7 @@ import java.util.List;
  * symbols, pieces, pulsing movable pieces with their key number (1–4), Double Block rings and capture / finish
  * rings – only drawn from a camera.
  * <p>
- * How it is drawn: every part of the board is a list of flat 3D faces. A fixed camera projects each corner to the
+ * How it is drawn: every part of the board is a list of flat 3D faces. A camera projects each corner to the
  * screen, faces turned away are skipped, and the rest are painted from far to near (painter's algorithm) with
  * Java2D polygons. The board itself does not move, so it is painted once into an image; each frame only the pieces
  * are painted on top, and the parts of walls and towers that stand in front of a piece are painted again inside
@@ -96,10 +96,11 @@ public class BoardView3D extends JComponent implements GameObserver {
         setPreferredSize(new Dimension(612, 612));
         setOpaque(false);
         build();
-        frames = new Timer(16, e -> { if (glide() || ++tick % 2 == 0 || moving || !flashes.isEmpty()) repaint(); }); // 60 frames/s while something moves, 30 for the flags
+        frames = new Timer(16, e -> { if (!isShowing()) return; if (glide() || ++tick % 2 == 0 || moving || !flashes.isEmpty()) repaint(); }); // 60 frames/s while something moves, 30 for the flags
         frames.start();
         MouseAdapter mouse = new MouseAdapter() {
             @Override public void mousePressed(MouseEvent e) {
+                if (!SwingUtilities.isLeftMouseButton(e)) return;
                 press = e.getPoint(); pressYaw = goalYaw; pressPitch = goalPitch; dragging = false;
                 if (playsClickAt(e.getX(), e.getY())) Sound.play(Sound.Effect.CLICK);   // the same click as every button of the program (on press)
             }

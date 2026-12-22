@@ -23,7 +23,7 @@ public class AdminAccount {
     public AdminAccount(Path file) {
         this.file = file;
         try {
-            if (Files.exists(file)) { String[] p = Files.readString(file).trim().split(":"); salt = p[0]; hash = p[1]; }
+            if (Files.exists(file)) { String[] p = Files.readString(file).trim().split(":"); salt = p[0]; hash = p[1]; hash(salt, ""); }   // a damaged salt fails here, not at the first login
             else setPassword(DEFAULT_PASSWORD);
         } catch (Exception e) { setPassword(DEFAULT_PASSWORD); }
     }

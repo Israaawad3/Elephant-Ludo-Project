@@ -1,0 +1,64 @@
+# Builds the game and runs all automated tests on every push and pull request (Linux and Windows; we run them on macOS ourselves).
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:            # a newer push replaces a run that is still waiting
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+    defaults:
+      run:
+        working-directory: Ludo Elephant      # a folder name with a space, as on many computers
+    steps:
+      - uses: actions/checkout@v5
+        with: { path: Ludo Elephant }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - name: Build and test (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: call build.bat && call test\run_tests.bat
+      - name: Build and test (Linux)
+        if: runner.os != 'Windows'
+        run: sh build.sh && sh test/run_tests.sh
+
+  full-games:
+    # GuiPlayTest: complete Easy, Medium and Hard games in the real window (on a virtual display)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - run: sh build.sh && mkdir -p gui && javac -encoding UTF-8 -cp LudoElephant.jar -d gui test/GuiPlayTest.java
+      - run: |
+          xvfb-run -a java -cp LudoElephant.jar:gui GuiPlayTest | tee games.txt
+          test "$(grep -c 'reached results' games.txt)" = 3
+
+  coverage:
+    # JaCoCo: how much of the Model and the Controller the automated tests run
+    runs-on: ubuntu-latest
+    env: { JAVA_TOOL_OPTIONS: -Djava.awt.headless=true, V: 0.8.12, M: 'https://repo1.maven.org/maven2/org/jacoco' }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - run: |
+          sh build.sh
+          curl -sfLo agent.jar $M/org.jacoco.agent/$V/org.jacoco.agent-$V-runtime.jar
+          curl -sfLo cli.jar $M/org.jacoco.cli/$V/org.jacoco.cli-$V-nodeps.jar
+          JAVA_TOOL_OPTIONS="$JAVA_TOOL_OPTIONS -javaagent:$PWD/agent.jar=destfile=$PWD/jacoco.exec,includes=Model.*:Controller.*" sh test/run_tests.sh
+          java -jar cli.jar report jacoco.exec --classfiles bin/Model --classfiles bin/Controller --sourcefiles src --csv coverage.csv --html coverage
+          for p in Model Controller; do
+            awk -F, -v p=$p '$2==p {m+=$8; c+=$9; bm+=$6; bc+=$7} END {printf "::notice title=Coverage %s::lines %.1f%%, branches %.1f%%\n", p, 100*c/(m+c), 100*bc/(bm+bc)}' coverage.csv
+          done
+      - uses: actions/upload-artifact@v5
+        with: { name: coverage-report, path: coverage }
