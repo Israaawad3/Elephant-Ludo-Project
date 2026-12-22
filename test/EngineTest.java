@@ -695,6 +695,52 @@ public class EngineTest {
         b.dispatchEvent(new java.awt.event.MouseEvent(b, java.awt.event.MouseEvent.MOUSE_RELEASED, t, 0, x, y, 1, false, java.awt.event.MouseEvent.BUTTON1));
     }
 
+    /** Bugs found in the final code review (22/12/2026): each one was reproduced first, then fixed; these checks keep them fixed. */
+    static void robustnessChecks() throws Exception {
+        Game n = new Game(Difficulty.EASY, List.of(new Player("A|B 50%", Animal.CAT), new Player("C", Animal.BIRD)), new Random(1));
+        String snap = GameSnapshot.write(n, Game.Phase.ROLL);
+        check(GameSnapshot.read(snap).game.players.stream().anyMatch(p -> p.name.equals("A|B 50%")) && GameSnapshot.summary(snap).contains("A|B 50%"),
+              "robust: a game with | and % in a player name can be saved and continued");
+
+        Path db = tmp.resolve("q-locked.accdb"), keep = tmp.resolve("q-locked.keep"); QuestionBank qb = new QuestionBank(db);
+        String[] o = {"A", "B", "C", "D"}; int size = qb.all().size(); Question first = qb.all().get(0); String text = first.text;
+        Files.move(db, keep); Files.createDirectory(db);                                      // the database cannot be written now
+        check(fails(() -> qb.add(Difficulty.EASY, "T", "Never saved?", o, 0)) && qb.all().size() == size, "robust: a question that could not be saved is not kept in memory");
+        check(fails(() -> qb.update(first, first.level, "T", "Changed?", o, 0)) && first.text.equals(text), "robust: a change that could not be saved is taken back");
+        check(fails(() -> qb.delete(first)) && qb.all().get(0) == first, "robust: a question that could not be deleted stays in its place");
+        Files.delete(db); Files.move(keep, db);
+
+        Path csv = tmp.resolve("long-topic.csv");
+        Files.writeString(csv, String.join(",", QuestionCsv.HEADER) + "\n1,Easy," + "t".repeat(120) + ",Long topic?,a,b,c,d,A,\n2,Easy,Scrum,Good row?,a,b,c,d,A,\n");
+        QuestionBank.ImportResult r = qb.importQuestions(QuestionCsv.parse(csv).rows);
+        check(r.added == 1 && r.skipped.size() == 1 && new QuestionBank(db).all().size() == size + 1, "robust: a CSV row with a too long topic is skipped, the other rows are imported");
+
+        GameController[] c = new GameController[1]; Game g = easy(c); Player p0 = g.current(); p0.pieces[0] = 3;
+        Cell q = g.board.cell(g.keyOf(p0, 5)); q.special = Cell.Special.QUESTION; q.questionLevel = Difficulty.EASY;
+        GameController bad = new GameController(g, new FakeUI() { @Override public boolean askQuestion(Question x) { throw new IllegalStateException("test"); } }, bank, repo, x -> {});
+        java.io.PrintStream err = System.err; System.setErr(new java.io.PrintStream(java.io.OutputStream.nullOutputStream()));
+        bad.roll(new int[]{2}); bad.pieceClicked(p0, 0);
+        boolean on = waitFor(() -> g.turn == 1 && g.phase == Game.Phase.ROLL); System.setErr(err);
+        check(on, "robust: an unexpected error ends the turn, the game never stays stuck");
+
+        int twice = 0;
+        for (int i = 0; i < 300; i++) {
+            Game t = new Game(Difficulty.EASY, List.of(new Player("A", Animal.CAT), new Player("B", Animal.BIRD)), new Random(i));
+            java.util.concurrent.atomic.AtomicInteger dice = new java.util.concurrent.atomic.AtomicInteger();
+            t.addObserver(e -> { if (e.type == GameEvent.Type.DICE_ROLLED) dice.incrementAndGet(); });
+            GameController tc = new GameController(t, new FakeUI(), bank, repo, x -> {});
+            java.util.concurrent.CyclicBarrier both = new java.util.concurrent.CyclicBarrier(2);
+            Runnable roll = () -> { try { both.await(); } catch (Exception ignored) { } tc.rollClicked(); };
+            Thread a = new Thread(roll), b = new Thread(roll); a.start(); b.start(); a.join(); b.join();
+            waitFor(() -> dice.get() > 0); Thread.sleep(1); if (dice.get() > 1) twice++; tc.shutdown();
+        }
+        check(twice == 0, "robust: a click in the same instant as the turn timer rolls only once (" + twice + " double rolls in 300)");
+
+        Path admin = tmp.resolve("admin-bad.dat"); Files.writeString(admin, "not base64!:x");
+        check(new AdminAccount(admin).login(AdminAccount.USER, AdminAccount.DEFAULT_PASSWORD) == AdminAccount.LoginResult.OK, "robust: a damaged administrator file does not crash the login");
+    }
+    static boolean fails(Runnable r) { try { r.run(); return false; } catch (RuntimeException e) { return true; } }
+
     public static void main(String[] a) throws Exception {
         GameController.FAST = true;
         tmp = Files.createTempDirectory("ludo");
@@ -810,6 +856,7 @@ public class EngineTest {
         saveChecks();
         keyChecks();
         board3dChecks();
+        robustnessChecks();
         int before = repo.load().records.size();
         play(Difficulty.EASY, 2); play(Difficulty.MEDIUM, 3); play(Difficulty.HARD, 4);
         HistoryRepository.LoadResult after = repo.load();
