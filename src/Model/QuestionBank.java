@@ -19,6 +19,8 @@ public class QuestionBank {
     public static final int MIN_TOTAL = 30, MIN_PER_LEVEL = 5;
     /** Maximum length of the explanation shown after a question is answered. */
     public static final int MAX_EXPLANATION = 300;
+    /** Maximum length of a topic (the same limit as in the question form). */
+    public static final int MAX_TOPIC = 60;
     private final List<Question> questions = new ArrayList<>();
     private final Path file;
     private int nextId = 1;
@@ -135,7 +137,7 @@ public class QuestionBank {
     public void add(Difficulty level, String topic, String text, String[] opts, int correct, String explanation) {
         Problems p = check(null, level, text, opts, correct, explanation);
         if (!p.ok()) throw new IllegalArgumentException(p.toString());
-        questions.add(new Question(nextId++, level, topic, text.trim(), trimAll(opts), correct, explanation)); save();
+        questions.add(new Question(nextId++, level, topic, text.trim(), trimAll(opts), correct, explanation)); saveOr(() -> questions.remove(questions.size() - 1));
     }
     /**
      * Changes an existing question and saves the bank.
@@ -150,8 +152,10 @@ public class QuestionBank {
     public void update(Question q, Difficulty level, String topic, String text, String[] opts, int correct, String explanation) {
         Problems p = check(q, level, text, opts, correct, explanation);
         if (!p.ok()) throw new IllegalArgumentException(p.toString());
+        Difficulty l0 = q.level; String t0 = q.topic, x0 = q.text, e0 = q.explanation; String[] o0 = q.options; int c0 = q.correct;
         q.level = level; q.topic = topic; q.text = text.trim(); q.options = trimAll(opts); q.correct = correct;
-        q.explanation = explanation == null ? "" : explanation.trim(); save();
+        q.explanation = explanation == null ? "" : explanation.trim();
+        saveOr(() -> { q.level = l0; q.topic = t0; q.text = x0; q.options = o0; q.correct = c0; q.explanation = e0; });
     }
     /** The outcome of {@link #importQuestions}: how many questions were added and why the other rows were skipped. */
     public static final class ImportResult {
@@ -166,14 +170,15 @@ public class QuestionBank {
      * @return how many questions were added and, for each skipped row, the reason
      */
     public ImportResult importQuestions(List<QuestionCsv.Row> rows) {
-        ImportResult res = new ImportResult();
+        ImportResult res = new ImportResult(); int before = questions.size();
         for (QuestionCsv.Row r : rows) {
             Problems p = check(null, r.level, r.text, r.options, r.correct, r.explanation);
+            if (r.topic.length() > MAX_TOPIC) { res.skipped.add("Line " + r.line + ": The topic can have at most " + MAX_TOPIC + " characters."); continue; }
             if (!p.ok()) { res.skipped.add("Line " + r.line + ": " + p); continue; }
             questions.add(new Question(nextId++, r.level, r.topic, r.text.trim(), trimAll(r.options), r.correct, r.explanation));
             res.added++;
         }
-        if (res.added > 0) save();
+        if (res.added > 0) saveOr(() -> questions.subList(before, questions.size()).clear());
         return res;
     }
     private static String[] trimAll(String[] a) { String[] r = new String[a.length]; for (int i = 0; i < a.length; i++) r[i] = a[i].trim(); return r; }
@@ -181,7 +186,14 @@ public class QuestionBank {
      * Deletes a question and saves the bank. The caller checks {@link #deletionBlockedReason} first (FR-QM-06).
      * @param q the question to delete
      */
-    public void delete(Question q) { questions.remove(q); save(); }
+    public void delete(Question q) {
+        int at = questions.indexOf(q); if (at < 0) return;
+        questions.remove(at); saveOr(() -> questions.add(at, q));
+    }
+    /** Saves the bank; if the database cannot be written, {@code undo} takes the change back, so the bank in memory always equals the database. */
+    private void saveOr(Runnable undo) {
+        try { save(); } catch (RuntimeException e) { undo.run(); throw e; }
+    }
 
     /** A random question of a level, without repeating until all of that level were asked (FR-QST-04). */
     public Question pick(Difficulty level, Set<Integer> used, Random rnd) {

@@ -16,7 +16,7 @@ public class QuestionFormPanel extends JPanel implements MainFrame.Screen, MainF
         Widgets.Paper paper = new Widgets.Paper(); JPanel f = Widgets.column(); paper.setLayout(new BorderLayout()); paper.add(f); paper.setAlignmentX(0);
         JTextArea text = Widgets.styleField(new JTextArea(3, 40)); text.setLineWrap(true); text.setWrapStyleWord(true);
         ((javax.swing.text.AbstractDocument) text.getDocument()).setDocumentFilter(new Widgets.MaxLen(300));
-        JTextField topic = Widgets.textField(60);
+        JTextField topic = Widgets.textField(QuestionBank.MAX_TOPIC);
         JComboBox<String> level = Widgets.combo(new String[]{"Easy", "Medium", "Hard"});
         JTextField[] opts = new JTextField[4]; JRadioButton[] corr = new JRadioButton[4]; ButtonGroup grp = new ButtonGroup();
         f.add(Widgets.left(Widgets.label("Question text (1–300 characters)", Theme.bodyBold(17), Theme.INK)));
@@ -57,8 +57,10 @@ public class QuestionFormPanel extends JPanel implements MainFrame.Screen, MainF
             eLevel.setText(pr.level == null ? " " : pr.level);
             eExpl.setText(pr.explanation == null ? " " : pr.explanation);
             if (!pr.ok()) { app.frame().toast("Not saved – fix the highlighted fields", true); return; }
-            if (q != null) { bank.update(q, lv, tp, t, o, sel, ex); app.go("questions"); app.frame().toast("Question updated", false); }
-            else { bank.add(lv, tp, t, o, sel, ex); app.go("questions"); app.frame().toast("Question added", false); }
+            try {
+                if (q != null) bank.update(q, lv, tp, t, o, sel, ex); else bank.add(lv, tp, t, o, sel, ex);
+            } catch (RuntimeException ex2) { app.frame().toast("Not saved – close the question database if it is open in Access", true); return; }
+            app.go("questions"); app.frame().toast(q != null ? "Question updated" : "Question added", false);
         });
         f.add(Widgets.row(10, cancel, Widgets.glue(), save));
         col.add(paper); add(col);

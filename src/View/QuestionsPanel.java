@@ -97,7 +97,9 @@ public class QuestionsPanel extends JPanel implements MainFrame.Screen, MainFram
         if (pr.rows.isEmpty()) { app.dialogs().info("Nothing to import", "No question could be read from this file." + problems(pr.errors)); return; }
         if (!app.dialogs().confirm("Import questions?", pr.rows.size() + " question" + (pr.rows.size() == 1 ? "" : "s") + " can be read from the file. Each one is checked with the rules of the question form."
                 + problems(pr.errors), "Cancel", "Import", false)) return;
-        QuestionBank.ImportResult r = bank.importQuestions(pr.rows);
+        QuestionBank.ImportResult r;
+        try { r = bank.importQuestions(pr.rows); }
+        catch (RuntimeException ex) { app.dialogs().info("Import failed", "Nothing was imported: the question database could not be written. Close it if it is open in Access and try again."); return; }
         fill();
         List<String> skipped = new ArrayList<>(pr.errors); skipped.addAll(r.skipped);
         if (skipped.isEmpty()) app.frame().toast(r.added + " questions imported", false);
@@ -115,7 +117,8 @@ public class QuestionsPanel extends JPanel implements MainFrame.Screen, MainFram
         String reason = bank.deletionBlockedReason(q);
         if (reason != null) { app.dialogs().info("Deletion blocked", reason); return; }
         if (app.dialogs().confirm("Delete this question?", "\"" + GameDialogs.esc(q.text) + "\"<br><span style='color:#5d4058'>This cannot be undone.</span>", "Cancel", "Delete", true)) {
-            bank.delete(q); fill(); app.frame().toast("Question deleted", false); }
+            try { bank.delete(q); } catch (RuntimeException ex) { app.frame().toast("Not deleted – close the question database if it is open in Access", true); return; }
+            fill(); app.frame().toast("Question deleted", false); }
     }
     /** Edit and Delete ticket buttons in every row (.ticket.small) */
     static class ActionsRenderer extends Widgets.CellRenderer {
