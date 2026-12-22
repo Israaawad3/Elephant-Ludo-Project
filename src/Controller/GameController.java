@@ -90,7 +90,7 @@ public class GameController {
      * happens – Roll rolls, OK – continue passes, a move uses the piece the Medium bot would choose, and the
      * "move an opponent back" choice takes the first offered piece.
      */
-    private void timeUp() {
+    private synchronized void timeUp() {
         TurnState s = state; Player p = game.current();
         if (s instanceof TurnState.RollState) { game.say(p.name + "'s time is up – the game rolls for " + p.name + "."); rollClicked(); }
         else if (s instanceof TurnState.NoMoveState) { game.say(p.name + "'s time is up – the turn continues."); passClicked(); }
@@ -100,7 +100,7 @@ public class GameController {
     /** @return the current state */
     TurnState state() { return state; }
     /** Runs {@code r} later on the game-flow thread. */
-    void runLater(Runnable r) { if (!worker.isShutdown()) { try { worker.submit(() -> safe(r)); } catch (RejectedExecutionException ignored) { } } }   // the game was left meanwhile
+    void runLater(Runnable r) { if (!worker.isShutdown()) { try { worker.submit(() -> step(r)); } catch (RejectedExecutionException ignored) { } } }   // the game was left meanwhile
     /**
      * A bot's next step, used by the entry actions of {@link TurnState}: input is blocked (BUSY), the view is
      * refreshed, and after the bot's pause {@code r} runs on the game-flow thread.
@@ -142,18 +142,32 @@ public class GameController {
         game.fire();
     }
 
-    /* ---------- actions from the view (event thread): what they do depends on the state ---------- */
+    /* ---------- actions from the view (event thread): what they do depends on the state ----------
+     * Synchronized with the turn timer: a click in the same instant as "time is up" can never roll or move twice. */
     /** The player pressed Roll: the dice are rolled on the game-flow thread (only in the Roll state). */
-    public void rollClicked() { state.roll(this); }
+    public synchronized void rollClicked() { state.roll(this); }
     /** The player confirmed that no move is possible: the turn continues on the game-flow thread (only in the No-move state). */
-    public void passClicked() { state.pass(this); }
+    public synchronized void passClicked() { state.pass(this); }
     /**
      * The player clicked a piece: either the opponent's piece chosen for the "move an opponent back"
      * surprise, or one of the current player's movable pieces.
      * @param owner the player who owns the clicked piece
      * @param k the index of the piece (0–3)
      */
-    public void pieceClicked(Player owner, int k) { state.pieceClicked(this, owner, k); }
+    public synchronized void pieceClicked(Player owner, int k) { state.pieceClicked(this, owner, k); }
+    /** One step of the turn flow. An unexpected error must never leave the game stuck in BUSY: the turn passes to the next player. */
+    private void step(Runnable r) {
+        try { r.run(); }
+        catch (Throwable t) {
+            t.printStackTrace();
+            if (!worker.isShutdown() && (state == TurnState.BUSY || state instanceof TurnState.ChooseState)) safe(this::recover);
+        }
+    }
+    private void recover() {
+        setState(TurnState.BUSY); game.chooserPlayer = null; game.chooserPieces = new ArrayList<>();
+        game.say("Something went wrong in this turn, so it ends here.");
+        advance();
+    }
     private void safe(Runnable r) { try { r.run(); } catch (Throwable t) { t.printStackTrace(); } }
 
     /* ---------- turn flow (game thread; also called directly by tests) ---------- */
