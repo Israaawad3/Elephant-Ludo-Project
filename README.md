@@ -49,7 +49,7 @@ LudoElephant/
 │   └── Controller/           Main, AppController (navigation) and GameController (turn flow)
 ├── resources/                artwork, fonts (OFL), default questions
 ├── test/                     EngineTest, SetupHistoryTest, GuiPlayTest and the JUnit 4 suite AllUnitTests (test/Model, test/Controller)
-├── docs/                     questions_Elephant.xlsx (the 40 questions), the iteration 3 report, Scrum report and tests document, and other course documents
+├── docs/                     questions_Elephant.xlsx (the 40 questions), the iteration 3 report, Scrum report and tests document, the final-project presentation and bonus summary, and other course documents
 ├── build.bat / build.sh      build the JAR
 ├── run.bat / run.sh          start the game
 └── .vscode/                  run configuration and build tasks for VS Code
@@ -106,6 +106,7 @@ the six surprise outcomes with 10/10/10/30/30/10 % probabilities, ranking and en
 ## Iteration 3
 * **Documents of Iteration 3** in `docs/`: `iteration3_report_Elephant.docx` (system report), `iteration3_scrumReport_Elephant.xlsx` (Scrum report) and `iteration3_tests_Elephant.docx` (white-box, black-box and JUnit tests of every member). Pull before you edit one of them and push right after – Word and Excel files cannot be merged by git, so only one person should edit a file at a time.
 * **Questions in a database** – the question bank is stored in the MS Access database `data/questions.accdb` (UCanAccess), and the question management screen adds, edits and deletes rows there.
+* **Documents of the final project (Exercise 7)** in `docs/`: `projectClosure_Elephant.pptx` / `.pdf` (the 5-minute project-closure presentation, with a timed script and a suggested presenter in the speaker notes of every slide) and `Elephant_bonus.docx` / `.pdf` (every bonus: what it adds, where to see it in the system, its code and its tests).
 * **Exactly 40 questions** from the course material (development methods, requirements, reviews, architecture, testing, maintenance), 13 easy, 14 medium and 13 hard – the same as in `docs/questions_Elephant.xlsx`.
 * **Bonus – explanations:** after a question is answered, the card shows *why* the correct answer is right. The administrator edits the explanation in the question form; every default question has one.
 * **Bonus – import / export questions:** the administrator can export the whole bank to a CSV file that opens in Excel, and import questions from such a file. Every row is checked with the rules of the question form; skipped rows are listed with the reason.
