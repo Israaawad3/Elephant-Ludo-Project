@@ -1,0 +1,3 @@
+# The editable presentation (speaker notes) stays in the repository but not in the submission folder (git archive)
+docs/projectClosure_Elephant.pptx export-ignore
+.gitattributes export-ignore
