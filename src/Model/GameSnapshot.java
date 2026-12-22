@@ -8,8 +8,8 @@ import java.util.*;
  * players with their pieces and statistics, whose turn it is, the dice, the rule-of-6 counters, the questions
  * already asked, the timers, the game time and the move log.
  * <p>
- * The format is one {@code key=value} line per item, so it can be read and checked by a person. Names never
- * contain commas or line breaks (setup rule), so commas and {@code |} separate the values safely.
+ * The format is one {@code key=value} line per item, so it can be read and checked by a person. {@code |} separates
+ * the values of a player; a {@code |} inside a name is written as {@code %7C} (and {@code %} as {@code %25}).
  */
 public final class GameSnapshot {
     private GameSnapshot() {}
@@ -37,7 +37,7 @@ public final class GameSnapshot {
         line(b, "sixes", g.sixes + "," + g.pendingSixRolls);
         line(b, "timers", g.turnSeconds + "," + g.questionSeconds);
         for (Player p : g.players)
-            line(b, "player", p.name + "|" + p.animal.name() + "|" + p.isBot + "|" + p.botLevel + "|" + join(p.pieces) + "|" + p.skipNextTurn
+            line(b, "player", encode(p.name) + "|" + p.animal.name() + "|" + p.isBot + "|" + p.botLevel + "|" + join(p.pieces) + "|" + p.skipNextTurn
                     + "|" + p.questionsAsked + "|" + p.questionsCorrect + "|" + p.capturesMade);
         List<String> rank = new ArrayList<>(); for (Player p : g.ranking) rank.add(String.valueOf(g.players.indexOf(p)));
         line(b, "ranking", String.join(",", rank));
@@ -80,7 +80,7 @@ public final class GameSnapshot {
         List<Player> ps = new ArrayList<>(); List<int[]> pieces = new ArrayList<>(); List<String[]> extra = new ArrayList<>();
         for (String s : players) {
             String[] f = s.split("\\|", -1); if (f.length != 9) throw new IllegalArgumentException("Bad player: " + s);
-            ps.add(new Player(f[0], Animal.valueOf(f[1]), Boolean.parseBoolean(f[2]), Integer.parseInt(f[3])));
+            ps.add(new Player(decode(f[0]), Animal.valueOf(f[1]), Boolean.parseBoolean(f[2]), Integer.parseInt(f[3])));
             pieces.add(ints(f[4], 4)); extra.add(f);
         }
         Game g = new Game(d, ps, new Random());                      // builds the board of the level; its random squares are replaced below
@@ -125,7 +125,7 @@ public final class GameSnapshot {
         String level = ""; List<String> names = new ArrayList<>();
         for (String raw : text.split("\r?\n")) {
             if (raw.startsWith("difficulty=")) try { level = Difficulty.valueOf(raw.substring(11)).label; } catch (IllegalArgumentException e) { return ""; }
-            if (raw.startsWith("player=")) names.add(raw.substring(7).split("\\|", -1)[0]);
+            if (raw.startsWith("player=")) names.add(decode(raw.substring(7).split("\\|", -1)[0]));
         }
         return level.isEmpty() ? "" : level + " · " + String.join(", ", names);
     }
@@ -139,5 +139,7 @@ public final class GameSnapshot {
         int[] r = new int[n]; for (int i = 0; i < n; i++) r[i] = Integer.parseInt(f[i].trim()); return r;
     }
     private static String need(Map<String, String> m, String k) { String v = m.get(k); if (v == null) throw new IllegalArgumentException("Missing " + k + "."); return v; }
+    private static String encode(String name) { return oneLine(name).replace("%", "%25").replace("|", "%7C"); }
+    private static String decode(String s) { return s.replace("%7C", "|").replace("%25", "%"); }
     private static String oneLine(String s) { return s.replace('\r', ' ').replace('\n', ' '); }
 }
