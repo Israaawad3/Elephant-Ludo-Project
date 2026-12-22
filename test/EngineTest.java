@@ -480,11 +480,10 @@ public class EngineTest {
         g = easy(c); Player p0 = g.players.get(0), p1 = g.players.get(1); p0.pieces[0] = 5;
         c[0].passClicked(); c[0].pieceClicked(p0, 0);
         check(g.phase == Game.Phase.ROLL && !g.rolled && p0.pieces[0] == 5, "state ROLL: OK – continue and piece clicks are ignored");
-        int[] dice = {0}; g.addObserver(e -> { if (e.type == GameEvent.Type.DICE_ROLLED) dice[0]++; });
-        c[0].rollClicked();
-        check(g.phase == Game.Phase.BUSY, "state ROLL: Roll leaves the state at once (BUSY)");
-        c[0].rollClicked(); c[0].rollClicked();                                   // a quick double click
+        int[] dice = {0}; Game.Phase[] atRoll = {null}; g.addObserver(e -> { if (e.type == GameEvent.Type.DICE_ROLLED) { dice[0]++; atRoll[0] = e.game.phase; } });
+        c[0].rollClicked(); c[0].rollClicked(); c[0].rollClicked();                // a quick double click
         waitFor(() -> g0(c).phase != Game.Phase.BUSY); Thread.sleep(50);
+        check(atRoll[0] == Game.Phase.BUSY, "state ROLL: Roll leaves the state at once (BUSY)");   // seen while the dice roll, so it does not depend on the speed of the computer
         check(dice[0] == 1, "state ROLL: pressing Roll three times quickly rolls only once (" + dice[0] + ")");
 
         // NO_MOVE: only "OK – continue" is accepted, and it passes the turn
