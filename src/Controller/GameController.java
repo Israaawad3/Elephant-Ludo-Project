@@ -158,6 +158,7 @@ public class GameController {
     /** One step of the turn flow. An unexpected error must never leave the game stuck in BUSY: the turn passes to the next player. */
     private void step(Runnable r) {
         try { r.run(); }
+        catch (GameLeft left) { /* the game was left in the middle of this step: nothing more happens */ }
         catch (Throwable t) {
             t.printStackTrace();
             if (!worker.isShutdown() && (state == TurnState.BUSY || state instanceof TurnState.ChooseState)) safe(this::recover);
@@ -348,14 +349,18 @@ public class GameController {
     private void botWait(long ms) {
         sleep(ms);
         while (game.pausedAt != 0 && !worker.isShutdown()) { pausePoint(); sleep(Math.max(ms, AFTER_RESUME_MS)); }
+        pausePoint();
     }
     /** After Resume a bot waits this long before it acts, so the players see the dice and whose turn it is. */
     private static final long AFTER_RESUME_MS = 1000;
+    /** Thrown on the game-flow thread when the game was left in the middle of a step, so that the step stops at once. */
+    private static final class GameLeft extends RuntimeException { GameLeft() { super(null, null, false, false); } }
     /** Holds the game flow while the pause menu is open: a piece stops where it is and goes on after Resume. */
     private void pausePoint() {
         while (game.pausedAt != 0 && !worker.isShutdown()) {
             try { Thread.sleep(20); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
         }
+        if (worker.isShutdown()) throw new GameLeft();
     }
     /** The time of one animation step; it also holds while the game is paused. */
     private void pace(long ms) { sleep(ms); pausePoint(); }
