@@ -361,6 +361,47 @@ public class EngineTest {
         c.shutdown();
     }
 
+    /** A two-player game (A plays first, on square {@code from}) that is paused at the {@code hop}-th step of a moving piece (0 = never). */
+    static GameController pausedInAMove(Difficulty d, boolean bot, int from, int hop, FakeUI ui) {
+        Player a = new Player("A", Animal.CAT, bot); Game g = new Game(d, List.of(a, new Player("B", Animal.BIRD)), new Random(5));
+        g.turn = g.players.indexOf(a); a.pieces[0] = from; int[] hops = {0};
+        g.addObserver(e -> { if (e.type == GameEvent.Type.PIECE_MOVED && ++hops[0] == hop) g.pausedAt = System.currentTimeMillis(); });   // on the game thread: always the same moment
+        return new GameController(g, ui, bank, repo, r -> last = r);
+    }
+    /** The pause menu holds everything: a moving piece, the end of the turn, questions and surprises; Resume goes on with the same roll. */
+    static void pauseInAMoveChecks() throws Exception {
+        for (boolean bot : new boolean[]{false, true}) {
+            GameController c = pausedInAMove(Difficulty.EASY, bot, 1, 2, new FakeUI()); Game g = c.game(); Player a = g.current();
+            c.roll(new int[]{5}); if (!bot) c.pieceClicked(a, 0);
+            waitFor(() -> g.pausedAt != 0); Thread.sleep(200);
+            check(a.pieces[0] == 3 && g.current() == a, "pause: a moving piece of a " + (bot ? "bot" : "human") + " stops and the turn does not pass");
+            g.pausedAt = 0;
+            check(waitFor(() -> g.current() != a) && a.pieces[0] == 6, "pause: after Resume the " + (bot ? "bot" : "human") + "'s piece finishes the same roll, then the turn passes");
+            c.shutdown();
+        }
+        for (Cell.Special kind : new Cell.Special[]{Cell.Special.QUESTION, Cell.Special.SURPRISE}) {
+            FakeUI ui = new FakeUI(); GameController c = pausedInAMove(Difficulty.MEDIUM, false, 0, 4, ui); Game g = c.game(); Player a = g.current();
+            int sq = 5; while (g.board.cell(g.keyOf(a, sq)).special != kind) sq++;
+            a.pieces[0] = sq - 4; c.roll(new int[]{4, 2}); c.pieceClicked(a, 0);                // 4 steps: lands on the square and is paused there
+            waitFor(() -> g.pausedAt != 0); Thread.sleep(200); boolean quiet = ui.questions + ui.surprises == 0;
+            g.pausedAt = 0;
+            check(quiet && waitFor(() -> ui.questions + ui.surprises > 0), "pause: a " + kind.name().toLowerCase() + " card opens only after Resume");
+            c.shutdown();
+        }
+        GameController b = pausedInAMove(Difficulty.EASY, true, 1, 0, new FakeUI()); Game g = b.game(); Player bot = g.current();
+        g.pausedAt = System.currentTimeMillis(); GameController.FAST = false;                    // the real speed, for this check only
+        try {
+            b.roll(new int[]{5}); Thread.sleep(700); g.pausedAt = 0; Thread.sleep(500);          // Resume, then half of the bot's second
+            check(g.current() == bot && g.roll == 5 && bot.pieces[0] == 1, "pause: after Resume a bot keeps its roll and waits before it acts");
+        } finally { GameController.FAST = true; b.shutdown(); }
+
+        GameController w = pausedInAMove(Difficulty.EASY, false, 0, 2, new FakeUI()); Game wg = w.game(); Player p = wg.current();
+        for (int i = 1; i < 4; i++) p.pieces[i] = wg.finish();
+        p.pieces[0] = wg.finish() - 4; int rows = repo.load().records.size(); w.roll(new int[]{4}); w.pieceClicked(p, 0);
+        waitFor(() -> wg.pausedAt != 0); w.shutdown(); Thread.sleep(200);
+        check(wg.phase != Game.Phase.OVER && repo.load().records.size() == rows, "pause: leaving in the middle of the winning move writes nothing to the history");
+    }
+
     /** Bot levels (Strategy pattern): the setup carries the level, each level picks differently, and stronger levels win more. */
     static void botStrategyChecks() {
         GameSetup st = new GameSetup(); st.count = 2; st.names[0] = "Ann"; st.names[1] = "Robo"; st.bots[1] = true; st.botLevels[1] = 2; st.botLevels[0] = 2;
@@ -755,6 +796,7 @@ public class EngineTest {
         clickChecks();
         timerChecks();
         botPauseChecks();
+        pauseInAMoveChecks();
         botStrategyChecks();
         HistoryRepository.LoadResult lr = repo.load();
         check(lr.records.size() == 1 && lr.records.get(0).places[0].equals("Mor"), "template CSV row is read");
