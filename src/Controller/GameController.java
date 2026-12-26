@@ -347,8 +347,10 @@ public class GameController {
      */
     private void botWait(long ms) {
         sleep(ms);
-        pausePoint();
+        while (game.pausedAt != 0 && !worker.isShutdown()) { pausePoint(); sleep(Math.max(ms, AFTER_RESUME_MS)); }
     }
+    /** After Resume a bot waits this long before it acts, so the players see the dice and whose turn it is. */
+    private static final long AFTER_RESUME_MS = 1000;
     /** Holds the game flow while the pause menu is open: a piece stops where it is and goes on after Resume. */
     private void pausePoint() {
         while (game.pausedAt != 0 && !worker.isShutdown()) {
