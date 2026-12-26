@@ -158,6 +158,7 @@ public class GameController {
     /** One step of the turn flow. An unexpected error must never leave the game stuck in BUSY: the turn passes to the next player. */
     private void step(Runnable r) {
         try { r.run(); }
+        catch (GameLeft left) { /* the game was left in the middle of this step: nothing more happens */ }
         catch (Throwable t) {
             t.printStackTrace();
             if (!worker.isShutdown() && (state == TurnState.BUSY || state instanceof TurnState.ChooseState)) safe(this::recover);
@@ -192,7 +193,7 @@ public class GameController {
         Player cur = g.current();
         if (!ultra && g.roll == 6) {
             g.sixes++;
-            if (g.sixes == 3) { setState(TurnState.BUSY); g.say(cur.name + " rolled a third 6 in a row – the roll is cancelled and the turn passes."); advance(); return; }  // FR-DIC-04
+            if (g.sixes == 3) { pausePoint(); setState(TurnState.BUSY); g.say(cur.name + " rolled a third 6 in a row – the roll is cancelled and the turn passes."); advance(); return; }  // FR-DIC-04
         }
         List<Move> mv = g.legalMoves(); g.moves = new LinkedHashMap<>(); for (Move m : mv) g.moves.put(m.piece, m);
         String rolled = cur.name + " rolled " + g.roll + (kind != null ? " and " + kind + " " + g.boost + " (steps: " + g.steps + ")" : "") + (ultra ? " – extra UltraBoost roll" : "") + ".";
@@ -215,10 +216,10 @@ public class GameController {
         Game g = game; Player p = g.current(); Move m = g.moves.get(k);
         if (m == null) { setState(new TurnState.MoveState()); return; }
         setState(TurnState.BUSY); g.moves = new LinkedHashMap<>();
-        if (m.enter) { p.pieces[k] = 0; g.say(p.name + " brought a piece out of the castle."); sleep(250); }
+        if (m.enter) { p.pieces[k] = 0; g.say(p.name + " brought a piece out of the castle."); pace(250); }
         else {
             long stepMs = Math.max(60, Math.min(180, 1800 / Math.max(1, m.target - p.pieces[k])));   // a visible hop per square; a long move still takes under 2 s
-            for (int i = p.pieces[k] + 1; i <= m.target; i++) { p.pieces[k] = i; g.notifyObservers(GameEvent.Type.PIECE_MOVED); sleep(stepMs); }
+            for (int i = p.pieces[k] + 1; i <= m.target; i++) { p.pieces[k] = i; g.notifyObservers(GameEvent.Type.PIECE_MOVED); pace(stepMs); }
             g.say(p.name + " moved piece " + (k + 1) + " " + (m.partial ? "up to the Double Block" : "by " + m.steps + " steps") + ".");
             land(p, k, 0);
         }
@@ -247,10 +248,10 @@ public class GameController {
             if (q == null) {
                 ok = true;
             } else if (p.isBot) {
-                g.say(g.message() + " " + p.name + " is thinking…"); sleep(900);
+                g.say(g.message() + " " + p.name + " is thinking…"); pace(900);
                 ok = g.random.nextBoolean(); p.questionsAsked++; if (ok) p.questionsCorrect++;
             } else {
-                ok = ui.askQuestion(q, g.questionSeconds); p.questionsAsked++; if (ok) p.questionsCorrect++;
+                pausePoint(); ok = ui.askQuestion(q, g.questionSeconds); p.questionsAsked++; if (ok) p.questionsCorrect++;
             }
             g.notifyObservers(ok ? GameEvent.Type.ANSWER_RIGHT : GameEvent.Type.ANSWER_WRONG);
             g.say(p.name + " answered " + (ok ? "correctly" : "wrongly") + " (" + (ok ? "+" : "−") + steps + ")" + (p.isBot ? " (bot)." : "."));
@@ -267,12 +268,13 @@ public class GameController {
             int next = p.pieces[k] + dir;
             if (next < 0) break;                                                            // never behind its own start square (FR-MOV-11)
             if (g.opponentBlock(g.keyOf(p, next), p.animal)) { g.say(g.message() + " A Double Block stops the piece."); break; }
-            p.pieces[k] = next; g.notifyObservers(GameEvent.Type.PIECE_MOVED); sleep(130);
+            p.pieces[k] = next; g.notifyObservers(GameEvent.Type.PIECE_MOVED); pace(130);
         }
         return p.pieces[k] != start;
     }
 
     private void surprise(Player p, int k, int depth) {
+        pausePoint();
         Surprise s = forceSurprise != null ? forceSurprise : Surprise.draw(game.random); forceSurprise = null;
         SurpriseHandler.forType(s, game, ui, this, depth).handle(p, k);
     }
@@ -282,6 +284,7 @@ public class GameController {
      * roll (UltraBoost surprise, a 6, or a 6 owed from before an UltraBoost roll) or passes the turn.
      */
     public void afterMove() {
+        pausePoint();                                                                // the turn never passes behind the pause menu
         Game g = game; Player p = g.current();
         if (g.finishedAll(p) && !g.ranking.contains(p)) { g.ranking.add(p); g.appendMessage(" " + p.name + " finished in place " + g.ranking.size() + "!"); }
         List<Player> left = new ArrayList<>(); for (Player q : g.players) if (!g.ranking.contains(q)) left.add(q);
@@ -345,9 +348,21 @@ public class GameController {
      */
     private void botWait(long ms) {
         sleep(ms);
-        while (game.pausedAt != 0 && !Thread.currentThread().isInterrupted()) {
-            try { Thread.sleep(50); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-        }
+        while (game.pausedAt != 0 && !worker.isShutdown()) { pausePoint(); sleep(Math.max(ms, AFTER_RESUME_MS)); }
+        pausePoint();
     }
+    /** After Resume a bot waits this long before it acts, so the players see the dice and whose turn it is. */
+    private static final long AFTER_RESUME_MS = 1000;
+    /** Thrown on the game-flow thread when the game was left in the middle of a step, so that the step stops at once. */
+    private static final class GameLeft extends RuntimeException { GameLeft() { super(null, null, false, false); } }
+    /** Holds the game flow while the pause menu is open: a piece stops where it is and goes on after Resume. */
+    private void pausePoint() {
+        while (game.pausedAt != 0 && !worker.isShutdown()) {
+            try { Thread.sleep(20); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+        }
+        if (worker.isShutdown()) throw new GameLeft();
+    }
+    /** The time of one animation step; it also holds while the game is paused. */
+    private void pace(long ms) { sleep(ms); pausePoint(); }
     private static void sleep(long ms) { if (FAST) return; try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
 }

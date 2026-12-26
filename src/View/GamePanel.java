@@ -883,6 +883,7 @@ public class GamePanel extends JPanel
                     showRules = false;
                     continue;
                 }
+                if (ctl.savablePhase() == null) { saveAfterThisMove(); break; }       // a piece is moving: finish the move first
                 String problem = app.saveAndLeave();                                  // saves and opens the main menu
                 if (problem == null) return;
                 app.dialogs().info("Not saved", problem);
@@ -905,7 +906,33 @@ public class GamePanel extends JPanel
             }
             break;
         }
+        endPause();
+    }
+
+    /** Resume: the time of the pause does not count as playing time. */
+    private void endPause() {
+        if (game.pausedAt == 0) return;
         game.startMillis += System.currentTimeMillis() - game.pausedAt;
         game.pausedAt = 0;
+    }
+
+    private Timer saveSoon;
+    /**
+     * Save &amp; leave in the middle of a move: the move is finished first (with its question or surprise), and as soon as
+     * the game waits for the next input it is held and saved. If the move ends the game, nothing is left to save.
+     */
+    private void saveAfterThisMove() {
+        if (saveSoon != null && saveSoon.isRunning()) return;
+        app.frame().toast("The game is saved after this move", false);
+        saveSoon = new Timer(40, e -> {
+            if (left || game.phase == Game.Phase.OVER) { saveSoon.stop(); return; }
+            if (Modal.shownCard(app.frame()) != null) return;                         // a question or surprise of this move
+            if (ctl.savablePhase() == null) { endPause(); return; }
+            if (game.pausedAt == 0) { game.pausedAt = System.currentTimeMillis(); return; }   // hold the game, save in the next tick
+            saveSoon.stop();
+            String problem = app.saveAndLeave();
+            if (problem != null) { app.dialogs().info("Not saved", problem); endPause(); }
+        });
+        saveSoon.start();
     }
 }
