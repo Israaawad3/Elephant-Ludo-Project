@@ -8,7 +8,7 @@ import java.awt.*;
 import java.awt.geom.*;
 import java.util.List;
 
-/** Game over: winner portrait, ranking, facts, and Play again / Home / History. */
+/** Game over: winner portrait, ranking, facts, the personal records of the game (bonus), and Play again / Home / History. */
 public class ResultsPanel extends JPanel implements MainFrame.Screen {
     /**
      * @param app for the Play again / Home / History buttons
@@ -42,6 +42,11 @@ public class ResultsPanel extends JPanel implements MainFrame.Screen {
                                 Theme.body(16),
                                 new Color(0xEAD6E4))));
         col.add(Box.createVerticalStrut(10));
+        List<PersonalRecords.Record> records = r.real ? app.personalRecords(h) : List.of();   // bonus: personal records
+        if (!records.isEmpty()) {
+            col.add(new RecordsBox(records));
+            col.add(Box.createVerticalStrut(10));
+        }
         Widgets.Note note =
                 new Widgets.Note(
                         r.saveError == null
@@ -85,6 +90,48 @@ public class ResultsPanel extends JPanel implements MainFrame.Screen {
         gc.gridx = 1;
         gc.insets = new Insets(0, 0, 0, 0);
         add(col, gc);
+    }
+
+    /**
+     * The personal records of the game (bonus) on a lime strip: at most {@link #SHOWN} lines, the most special
+     * first; when there are more, the tooltip lists all of them.
+     */
+    static class RecordsBox extends JComponent {
+        static final int SHOWN = 3, LINE = 22, PAD = 9;
+        private final List<PersonalRecords.Record> records;
+
+        RecordsBox(List<PersonalRecords.Record> records) {
+            this.records = records;
+            int h = PAD * 2 + LINE * Math.min(SHOWN, records.size());
+            setPreferredSize(new Dimension(600, h));
+            setMaximumSize(new Dimension(640, h));
+            setAlignmentX(0);
+            StringBuilder tip = new StringBuilder("<html>");
+            for (PersonalRecords.Record rec : records) tip.append(GameDialogs.esc(rec.text)).append("<br>");
+            setToolTipText(tip.append("</html>").toString());
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0.create();
+            Theme.quality(g);
+            g.setColor(Theme.LIME);
+            g.fill(Theme.ticket(0, 0, getWidth(), getHeight()));
+            g.setFont(Theme.bodyBold(16));
+            FontMetrics fm = g.getFontMetrics();
+            int y = PAD;
+            for (int i = 0; i < Math.min(SHOWN, records.size()); i++) {
+                Icons.symbol(g, Model.Animal.BIRD, 26, y + (LINE - 18) / 2.0, 18, Theme.INK);   // a star in front of every record
+                String text = records.get(i).text;
+                if (i == SHOWN - 1 && records.size() > SHOWN) text += "  (+" + (records.size() - SHOWN) + " more)";
+                int max = getWidth() - 60 - 36;
+                while (fm.stringWidth(text) > max && text.length() > 4) text = text.substring(0, text.length() - 2) + "…";
+                g.setColor(Theme.INK);
+                g.drawString(text, 54, y + (LINE + fm.getAscent() - fm.getDescent()) / 2);
+                y += LINE;
+            }
+            g.dispose();
+        }
     }
 
     static class Portrait extends JComponent {
