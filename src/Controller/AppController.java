@@ -53,6 +53,15 @@ public final class AppController {
     public QuestionBank bank() { return bank; }
     /** @return the game history (CSV file) */
     public HistoryRepository history() { return history; }
+    /**
+     * Personal records of a finished game (bonus), found by comparing it with the earlier games in the history file.
+     * @param game the finished game, as saved to the history
+     * @return the records, most special first; empty if there are none or the history file cannot be read
+     */
+    public List<PersonalRecords.Record> personalRecords(HistoryRecord game) {
+        HistoryRepository.LoadResult loaded = history.load();
+        return loaded.readError != null ? List.of() : PersonalRecords.forGame(loaded.records, game);
+    }
     /** @return the administrator account */
     public AdminAccount admin() { return admin; }
     /** @return the choices of the setup screen */
