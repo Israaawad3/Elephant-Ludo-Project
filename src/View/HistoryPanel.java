@@ -46,9 +46,11 @@ public class HistoryPanel extends JPanel implements MainFrame.Screen, MainFrame.
         setOpaque(false);
         setLayout(new BorderLayout(0, 10));
 
+        Widgets.Ticket stats = new Widgets.Ticket("Statistics", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.SMALL, Icons.Kind.TROPHY, false);
+        stats.addActionListener(e -> app.go("stats"));                          // bonus: statistics of these games
         Widgets.Ticket back = Widgets.back("Main menu");
         back.addActionListener(e -> app.go("home"));
-        add(Widgets.row(10, new Widgets.Scrap("Game history"), Widgets.glue(), back), BorderLayout.NORTH);
+        add(Widgets.row(10, new Widgets.Scrap("Game history"), Widgets.glue(), stats, back), BorderLayout.NORTH);
 
         Widgets.Paper paper = new Widgets.Paper();
         paper.setLayout(new BorderLayout(0, 10));

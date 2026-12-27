@@ -28,7 +28,7 @@ public class HomePanel extends JPanel implements MainFrame.Screen {
         }
     }
 
-    /** Builds the main menu: New game, Continue saved game (only when a game was saved), Game history, Game rules, Question management, Exit (FR-MNU-01). */
+    /** Builds the main menu: New game, Continue saved game (only when a game was saved), Game history and Statistics (side by side), Game rules, Question management, Exit (FR-MNU-01). */
     public HomePanel(AppController app) {
         setOpaque(false);
         setLayout(new GridBagLayout());
@@ -102,8 +102,15 @@ public class HomePanel extends JPanel implements MainFrame.Screen {
             cont.setToolTipText("Saved " + saved.savedAt + " – " + saved.summary);
             cont.addActionListener(e -> app.continueSaved());
         }
+        Widgets.Ticket stats =                                                   // bonus: statistics, next to Game history (the menu keeps its height)
+                new Widgets.Ticket(
+                        "Statistics",
+                        Widgets.Ticket.Variant.CREAM,
+                        Widgets.Ticket.Size.NORMAL);
+        stats.setToolTipText("Wins, win rates and game times of every player, from the game history");
         nw.addActionListener(e -> app.go("setup"));
         hist.addActionListener(e -> app.go("history"));
+        stats.addActionListener(e -> app.go("stats"));
         rules.addActionListener(e -> app.showRules("home"));
         admin.addActionListener(e -> app.go("login"));
         exit.addActionListener(e -> app.exitRequested());
@@ -111,9 +118,10 @@ public class HomePanel extends JPanel implements MainFrame.Screen {
         if (cont != null) buttons.add(1, cont);
         for (Widgets.Ticket t : buttons) {
             int h = t.getPreferredSize().height;
-            JPanel holder = new JPanel(new BorderLayout());
+            JPanel holder = new JPanel(t == hist ? new GridLayout(1, 2, 12, 0) : new BorderLayout());
             holder.setOpaque(false);
             holder.add(t);
+            if (t == hist) holder.add(stats);
             holder.setAlignmentX(0);
             holder.setMaximumSize(new Dimension(440, h));
             holder.setPreferredSize(new Dimension(440, h));

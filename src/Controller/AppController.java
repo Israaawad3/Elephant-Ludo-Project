@@ -75,13 +75,13 @@ public final class AppController {
     public void setQFilter(String s, String l) { qSearch = s; qLevel = l; }
 
     /* ---------- navigation ---------- */
-    private static final Map<String, String> CRUMBS = Map.of("home", "Main menu", "setup", "New game", "game", "Game board", "results", "Game over", "history", "Game history",
+    private static final Map<String, String> CRUMBS = Map.of("home", "Main menu", "setup", "New game", "game", "Game board", "results", "Game over", "history", "Game history", "stats", "Statistics",
         "rules", "Game rules", "login", "Question management › Administrator login", "questions", "Question management › Question bank", "qform", "Question management › Add / edit question");
 
     /**
      * Shows a screen. Leaving the question management screens ends the administrator session (FR-AUT-05),
      * and the management screens show the login screen unless the administrator is logged in (FR-MNU-02).
-     * @param s the screen: home, setup, game, results, history, rules, login, questions or qform
+     * @param s the screen: home, setup, game, results, history, stats, rules, login, questions or qform
      */
     public void go(String s) {
         boolean inAdmin = s.equals("questions") || s.equals("qform");
@@ -95,6 +95,7 @@ public final class AppController {
             case "game": v = new GamePanel(this, gameCtl); break;
             case "results": v = new ResultsPanel(this, lastResult); break;
             case "history": v = new HistoryPanel(this); break;
+            case "stats": v = new StatsPanel(this); break;
             case "rules": v = new RulesPanel(this); break;
             case "login": v = new LoginPanel(this); break;
             case "questions": v = new QuestionsPanel(this); break;
