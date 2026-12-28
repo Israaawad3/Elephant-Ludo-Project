@@ -23,9 +23,9 @@ public class HistoryPanel extends JPanel implements MainFrame.Screen, MainFrame.
     private static final int FIRST_PLACE_COLUMN = 4;
     private static final int LAST_PLACE_COLUMN = 7;
     /** Extra width on top of the widest text of a column, so nothing is cut at the edge. */
-    private static final int COLUMN_SLACK = 18;
+    private static final int COLUMN_SLACK = 14;
     /** A name column is never narrower than this, so short names still leave room for longer ones. */
-    private static final int MIN_NAME_COLUMN = 100;
+    private static final int MIN_NAME_COLUMN = 92;
     private static final int NOTE_WIDTH = 900;
     private static final int ROW_HEIGHT = 46;
     private static final int MAX_TABLE_HEIGHT = 520;
@@ -46,7 +46,7 @@ public class HistoryPanel extends JPanel implements MainFrame.Screen, MainFrame.
         setOpaque(false);
         setLayout(new BorderLayout(0, 10));
 
-        Widgets.Ticket stats = new Widgets.Ticket("Statistics", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.SMALL, Icons.Kind.TROPHY, false);
+        Widgets.Ticket stats = new Widgets.Ticket("Statistics", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.SMALL, Icons.Kind.CHART, false);
         stats.addActionListener(e -> app.go("stats"));                          // bonus: statistics of these games
         Widgets.Ticket back = Widgets.back("Main menu");
         back.addActionListener(e -> app.go("home"));
