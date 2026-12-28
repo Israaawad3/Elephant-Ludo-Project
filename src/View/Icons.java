@@ -14,6 +14,7 @@ public final class Icons {
         MUTE,
         DIE,
         TROPHY,
+        CHART,
         HELP,
         LOCK,
         EXIT,
@@ -69,6 +70,12 @@ public final class Icons {
                 g.draw(new Ellipse2D.Double(3, 3, 18, 18));
                 g.setFont(new Font("Arial", Font.BOLD, 14));
                 g.drawString("?", 8, 17);
+                break;
+            case CHART:
+                g.draw(new Line2D.Double(3, 21, 21, 21));
+                g.draw(new RoundRectangle2D.Double(4, 13, 4, 8, 1, 1));
+                g.draw(new RoundRectangle2D.Double(10, 4, 4, 17, 1, 1));
+                g.draw(new RoundRectangle2D.Double(16, 9, 4, 12, 1, 1));
                 break;
             case LOCK:
                 g.draw(new RoundRectangle2D.Double(5, 11, 14, 10, 4, 4));
