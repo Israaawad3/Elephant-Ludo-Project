@@ -49,9 +49,9 @@ public class GameDialogs implements GameUI {
         onEdt(
                 () -> {
                     Modal m = new Modal(frame, "Question time!");
-                    m.art("peek_frog.png", 0.90, 0.0, 190, 0, -58, 3)
-                            .art("peek_rabbit.png", 0.0, 0.93, 210, -62, 20, -2)
-                            .art("peek_bird.png", 1.0, 0.86, 120, 58, 40, 2);
+                    m.art("frog_cheer.png", 0.90, 0.0, 190, 0, -58, 3)
+                            .art("rabbit_sit.png", 0.0, 0.93, 230, -62, 0, -2)
+                            .art("bird_edge.png", 1.0, 0.86, 150, 58, 40, 2);
                     int steps = q.level.questionSteps;
                     String st = steps == 1 ? "1 step" : steps + " steps";
                     JLabel chip =

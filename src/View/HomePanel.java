@@ -33,7 +33,7 @@ public class HomePanel extends JPanel implements MainFrame.Screen {
         setOpaque(false);
         setLayout(new GridBagLayout());
 
-        Fixed left = new Fixed(450, 550);
+        Fixed left = new Fixed(436, 550);
         LudoTitle title = new LudoTitle();
         title.setBounds(15, 0, 420, 176);
         Widgets.Picture cat = new Widgets.Picture("cat_die.png", 340);
@@ -106,7 +106,9 @@ public class HomePanel extends JPanel implements MainFrame.Screen {
                 new Widgets.Ticket(
                         "Statistics",
                         Widgets.Ticket.Variant.CREAM,
-                        Widgets.Ticket.Size.NORMAL);
+                        Widgets.Ticket.Size.NORMAL,
+                        Icons.Kind.CHART,
+                        false);
         stats.setToolTipText("Wins, win rates and game times of every player, from the game history");
         nw.addActionListener(e -> app.go("setup"));
         hist.addActionListener(e -> app.go("history"));
@@ -135,16 +137,16 @@ public class HomePanel extends JPanel implements MainFrame.Screen {
             menu.add(Box.createVerticalStrut(14));
         }
         int menuH = Math.max(410, menu.getPreferredSize().height);
-        Fixed right = new Fixed(600, menuH + 20);
-        Widgets.Picture bird = new Widgets.Picture("bird_edge.png", 112);
-        bird.setBounds(0, 20, 112, bird.getPreferredSize().height);
-        menu.setBounds(140, 14, 450, menuH);
+        Fixed right = new Fixed(622, menuH + 20);
+        Widgets.Picture bird = new Widgets.Picture("bird_edge.png", 150);
+        bird.setBounds(0, 20, 150, bird.getPreferredSize().height);
+        menu.setBounds(166, 14, 450, menuH);
         right.add(bird);
         right.add(menu);
 
         GridBagConstraints gc = new GridBagConstraints();
         gc.gridx = 0;
-        gc.insets = new Insets(0, 0, 0, 20);
+        gc.insets = new Insets(0, 0, 0, 8);
         gc.anchor = GridBagConstraints.CENTER;
         add(left, gc);
         gc.gridx = 1;
