@@ -5,8 +5,13 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.geom.*;
 
-/** Main menu (FR-MNU-01): the LUDO title and the cat on the left, the bird and the menu buttons on the right. */
+/** Main menu (FR-MNU-01): the LUDO title with the menu buttons under it in the center, the cat on the left and the bird on the right. */
 public class HomePanel extends JPanel implements MainFrame.Screen {
+    private static final int MENU_WIDTH = 450;
+    /** Both sides have the same width, so the menu is exactly in the center of the window. */
+    private static final int SIDE_WIDTH = 276;
+    private static final int BIRD_WIDTH = 196;
+
     /** a panel with a fixed size and absolutely placed children, so nothing can be squeezed on small windows */
     private static class Fixed extends JPanel {
         private final Dimension size;
@@ -33,26 +38,16 @@ public class HomePanel extends JPanel implements MainFrame.Screen {
         setOpaque(false);
         setLayout(new GridBagLayout());
 
-        Fixed left = new Fixed(436, 550);
-        LudoTitle title = new LudoTitle();
-        title.setBounds(15, 0, 420, 176);
-        Widgets.Picture cat = new Widgets.Picture("cat_die.png", 340);
-        cat.setBounds(55, 190, 340, cat.getPreferredSize().height);
-        left.add(title);
-        left.add(cat);
-
         JPanel menu = Widgets.column();
-        JLabel intro =
-                Widgets.label(
-                        "<html><div style='width:"
-                                + Theme.css(430)
-                                + "px'>Educational Ludo for 2–4 players, with software engineering"
-                                + " questions.</div></html>",
-                        Theme.body(23),
-                        Theme.PAPER);
-        intro.setAlignmentX(0);
-        menu.add(intro);
-        menu.add(Box.createVerticalStrut(22));
+        JLabel intro = Widgets.label(
+                "<html><div style='text-align:center;width:" + Theme.css(MENU_WIDTH - 10) + "px'>"
+                        + "Educational Ludo for 2–4 players,<br>with software engineering questions.</div></html>",
+                Theme.body(20), Theme.PAPER);
+        intro.setHorizontalAlignment(SwingConstants.CENTER);
+        menu.add(centered(new LudoTitle()));
+        menu.add(Box.createVerticalStrut(8));
+        menu.add(centered(intro));
+        menu.add(Box.createVerticalStrut(16));
         Widgets.Ticket nw =
                 new Widgets.Ticket(
                         "New game",
@@ -125,46 +120,57 @@ public class HomePanel extends JPanel implements MainFrame.Screen {
             holder.add(t);
             if (t == hist) holder.add(stats);
             holder.setAlignmentX(0);
-            holder.setMaximumSize(new Dimension(440, h));
-            holder.setPreferredSize(new Dimension(440, h));
+            holder.setMaximumSize(new Dimension(MENU_WIDTH, h));
+            holder.setPreferredSize(new Dimension(MENU_WIDTH, h));
             menu.add(holder);
             if (t == cont) {                                                        // which game is waiting, under the button
                 JLabel info = Widgets.label("Saved " + saved.savedAt + " · " + saved.summary, Theme.body(15), Theme.LIGHT_TEXT);
-                info.setAlignmentX(0);
-                info.setBorder(BorderFactory.createEmptyBorder(4, 14, 0, 0));
-                menu.add(info);
+                info.setBorder(BorderFactory.createEmptyBorder(3, 0, 0, 0));
+                menu.add(centered(info));
             }
-            menu.add(Box.createVerticalStrut(14));
+            if (t != exit) menu.add(Box.createVerticalStrut(cont == null ? 14 : 10));
         }
-        int menuH = Math.max(410, menu.getPreferredSize().height);
-        Fixed right = new Fixed(622, menuH + 20);
-        Widgets.Picture bird = new Widgets.Picture("bird_edge.png", 150);
-        bird.setBounds(0, 20, 150, bird.getPreferredSize().height);
-        menu.setBounds(166, 14, 450, menuH);
-        right.add(bird);
-        right.add(menu);
-
         GridBagConstraints gc = new GridBagConstraints();
-        gc.gridx = 0;
-        gc.insets = new Insets(0, 0, 0, 8);
-        gc.anchor = GridBagConstraints.CENTER;
-        add(left, gc);
-        gc.gridx = 1;
-        gc.insets = new Insets(0, 0, 0, 0);
-        add(right, gc);
+        gc.insets = new Insets(0, 8, 0, 8);
+        add(side("cat_die.png", SIDE_WIDTH), gc);
+        add(menu, gc);
+        add(side("bird_edge.png", BIRD_WIDTH), gc);
+    }
+
+    /** One side of the menu: a picture of the given width in the middle of a panel that is {@link #SIDE_WIDTH} wide. */
+    private static Fixed side(String image, int width) {
+        Widgets.Picture picture = new Widgets.Picture(image, width);
+        int h = picture.getPreferredSize().height;
+        Fixed side = new Fixed(SIDE_WIDTH, h);
+        picture.setBounds((SIDE_WIDTH - width) / 2, 0, width, h);
+        side.add(picture);
+        return side;
+    }
+
+    /** Puts a component in the middle of a full-width row of the menu column. */
+    private static JPanel centered(JComponent c) {
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        row.setOpaque(false);
+        row.add(c);
+        row.setAlignmentX(0);
+        row.setMaximumSize(new Dimension(MENU_WIDTH, row.getPreferredSize().height));
+        return row;
     }
 
     /** "LUDO" in tilted pink cut-out letters (.ludo). */
     static class LudoTitle extends JComponent {
+        private static final double SCALE = 0.88;
+
         LudoTitle() {
-            setPreferredSize(new Dimension(420, 176));
-            setMaximumSize(new Dimension(420, 176));
+            setPreferredSize(new Dimension((int) (420 * SCALE), (int) (176 * SCALE)));
+            setMaximumSize(new Dimension((int) (420 * SCALE), (int) (176 * SCALE)));
         }
 
         @Override
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
             Theme.quality(g);
+            g.scale(SCALE, SCALE);
             Font f = Theme.title(170);
             g.setFont(f);
             FontMetrics fm = g.getFontMetrics();
@@ -176,7 +182,7 @@ public class HomePanel extends JPanel implements MainFrame.Screen {
                 total += cw[i] + 2;
             }
             double[] rot = {-7, 4, -3, 6}, dy = {0.05, 0, 0.08, 0};
-            int x = (getWidth() - total) / 2;
+            int x = (420 - total) / 2;
             for (int i = 0; i < 4; i++) {
                 String ch = String.valueOf(s.charAt(i));
                 int ch2 = (int) (170 * 0.86);
