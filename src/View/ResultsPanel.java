@@ -21,12 +21,14 @@ public class ResultsPanel extends JPanel implements MainFrame.Screen {
         Player w = ranked.get(0);
         JPanel col = Widgets.column();
         col.add(Widgets.left(new Cutout()));
-        col.add(Box.createVerticalStrut(18));
-        for (int i = 0; i < ranked.size(); i++) {
-            col.add(new RankRow(i + 1, ranked.get(i)));
-            col.add(Box.createVerticalStrut(10));
-        }
         HistoryRecord h = r.record;
+        List<PersonalRecords.Record> records = r.real ? app.personalRecords(h) : List.of();   // bonus: personal records
+        boolean tight = !records.isEmpty() && ranked.size() > 2;                 // smaller rows, so the buttons stay visible at 1100×700
+        col.add(Box.createVerticalStrut(tight ? 6 : 18));
+        for (int i = 0; i < ranked.size(); i++) {
+            col.add(new RankRow(i + 1, ranked.get(i), tight ? 54 : 64));
+            col.add(Box.createVerticalStrut(tight ? 5 : 10));
+        }
         col.add(
                 Widgets.left(
                         Widgets.label(
@@ -41,8 +43,7 @@ public class ResultsPanel extends JPanel implements MainFrame.Screen {
                                         + "</html>",
                                 Theme.body(16),
                                 new Color(0xEAD6E4))));
-        col.add(Box.createVerticalStrut(10));
-        List<PersonalRecords.Record> records = r.real ? app.personalRecords(h) : List.of();   // bonus: personal records
+        col.add(Box.createVerticalStrut(tight ? 6 : 10));
         if (!records.isEmpty()) {
             col.add(new RecordsBox(records));
             col.add(Box.createVerticalStrut(10));
@@ -209,11 +210,11 @@ public class ResultsPanel extends JPanel implements MainFrame.Screen {
         private final int n;
         private final Player p;
 
-        RankRow(int n, Player p) {
+        RankRow(int n, Player p, int height) {
             this.n = n;
             this.p = p;
-            setPreferredSize(new Dimension(600, 64));
-            setMaximumSize(new Dimension(640, 64));
+            setPreferredSize(new Dimension(600, height));
+            setMaximumSize(new Dimension(640, height));
             setAlignmentX(0);
         }
 
