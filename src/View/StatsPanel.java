@@ -101,8 +101,7 @@ public class StatsPanel extends JPanel implements MainFrame.Screen, MainFrame.To
             new LevelBars(s),
             new Fact("Average game", s.averageDuration(), "over " + s.games() + (s.games() == 1 ? " game" : " games")),
             new Fact("Longest game", lo.duration, "Game " + lo.gameId + " · " + lo.difficulty.label),
-            new Fact("Shortest game", sh.duration, "Game " + sh.gameId + " · " + sh.difficulty.label),
-            Widgets.glue());
+            new Fact("Shortest game", sh.duration, "Game " + sh.gameId + " · " + sh.difficulty.label));
     }
 
     /**
@@ -215,7 +214,7 @@ public class StatsPanel extends JPanel implements MainFrame.Screen, MainFrame.To
         Card(int w) {
             setPreferredSize(new Dimension(w, H));
             setMinimumSize(new Dimension(w, H));
-            setMaximumSize(new Dimension(w, H));
+            setMaximumSize(new Dimension(Integer.MAX_VALUE, H));     // the cards share the whole width, like the table under them
         }
         /** Paints the card background and the caption; returns the graphics for the content. */
         Graphics2D frame(Graphics g0, String caption) {
