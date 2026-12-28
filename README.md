@@ -73,7 +73,8 @@ LudoElephant/
 * Questions, surprises and confirmations open as **cards inside the window** (the game is dimmed behind them), so they are always centered and never hidden behind other windows.
 * Screens are centered in the window and adapt to its size. The board scales to the free space and always fits the visible area; the minimum window size is 1100 × 700 (on smaller screens the window shrinks to fit).
 * Text widths are corrected at start-up for the screen's resolution, so the layout looks the same on Windows, macOS and Linux.
-* Decorative background drawings (stars, mountain, lightning) are painted by `View/Doodles.java`; the animals peeking into the question card are in `resources/art`.
+* Decorative background drawings (stars, mountain, lightning) are painted by `View/Doodles.java`; the pictures of the four animals (cut-outs with a transparent background) are in `resources/art`.
+* The main menu has the LUDO title and the buttons in the center, with the cat on the left and the bird on the right.
 
 ## Game rules implemented
 Same rules as the HTML prototype and the SRS: entering on a 6 (multiplier forfeited), clockwise movement, arrows to the inner tracks and the home path,
