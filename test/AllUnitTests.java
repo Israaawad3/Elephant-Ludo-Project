@@ -27,7 +27,8 @@ import org.junit.runners.Suite;
     View.RaceChartTest.class,           // Samah Hammoud – bonus: race chart (RaceChart)
     View.ReplayPanelTest.class,         // Samah Hammoud – bonus: the speed of the replay (ReplayPanel)
     Model.KeyMomentTest.class,          // Samah Hammoud – bonus: key moments of the replay (KeyMoment)
-    Model.GameReportTest.class          // Samah Hammoud – bonus: game report (GameReport)
+    Model.GameReportTest.class,         // Samah Hammoud – bonus: game report (GameReport)
+    Model.ContinuedSetupTest.class      // Samah Hammoud – bug fix: Play again after a continued game (ContinuedSetup)
 })
 public class AllUnitTests {
 }
