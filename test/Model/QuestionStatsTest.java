@@ -7,8 +7,9 @@ import org.junit.Test;
 
 /**
  * JUnit 4 unit tests of {@link QuestionStats} (bonus: question statistics for the administrator): the counts,
- * the right-answer rate and its boundaries (no answers, all right, rounding) and the counts that are refused.
- * Test IDs QS-01 … QS-17, one assert each. Developer: Samar.
+ * the right-answer rate and its boundaries (no answers, all right, rounding), the counts that are refused, and
+ * the level warning at the boundaries of every level (equivalence classes and boundary values, Lecture 6).
+ * Test IDs QS-01 … QS-35, one assert each. Developer: Samar.
  */
 public class QuestionStatsTest {
     private static final int ID = 7;
@@ -136,5 +137,141 @@ public class QuestionStatsTest {
     @Test(expected = IllegalArgumentException.class)
     public void negativeCorrectIsRefused() {
         new QuestionStats(ID, 0, -1);
+    }
+
+    /* ---------- the level warning: minimum number of answers ---------- */
+
+    /** QS-18: with 9 answers (one less than MIN_ANSWERS) there is no warning, even if all are wrong. */
+    @Test
+    public void nineAnswersGiveNoWarning() {
+        QuestionStats.Warning w = new QuestionStats(ID, 9, 0).warning(Difficulty.EASY);
+        assertEquals(QuestionStats.Warning.NONE, w);
+    }
+
+    /** QS-19: with exactly 10 answers (MIN_ANSWERS) the warning starts. */
+    @Test
+    public void tenAnswersCanGiveWarning() {
+        QuestionStats.Warning w = new QuestionStats(ID, 10, 0).warning(Difficulty.EASY);
+        assertEquals(QuestionStats.Warning.TOO_HARD, w);
+    }
+
+    /* ---------- Easy: too hard below 40 %, never too easy ---------- */
+
+    /** QS-20: Easy at exactly 40 % (4 of 10) fits the level. */
+    @Test
+    public void easyAtFortyPercentFits() {
+        QuestionStats.Warning w = new QuestionStats(ID, 10, 4).warning(Difficulty.EASY);
+        assertEquals(QuestionStats.Warning.NONE, w);
+    }
+
+    /** QS-21: Easy at 39 % (390 of 1000), just below the limit, is too hard. */
+    @Test
+    public void easyBelowFortyPercentIsTooHard() {
+        QuestionStats.Warning w = new QuestionStats(ID, 1000, 390).warning(Difficulty.EASY);
+        assertEquals(QuestionStats.Warning.TOO_HARD, w);
+    }
+
+    /** QS-22: 39.5 % is shown as 40 %, so there is no warning – the table and the warning never disagree. */
+    @Test
+    public void roundedRateDecides() {
+        QuestionStats.Warning w = new QuestionStats(ID, 1000, 395).warning(Difficulty.EASY);
+        assertEquals(QuestionStats.Warning.NONE, w);
+    }
+
+    /** QS-23: an Easy question is never too easy, even at 100 % (there is no easier level). */
+    @Test
+    public void easyIsNeverTooEasy() {
+        QuestionStats.Warning w = new QuestionStats(ID, 10, 10).warning(Difficulty.EASY);
+        assertEquals(QuestionStats.Warning.NONE, w);
+    }
+
+    /* ---------- Medium: too hard below 25 %, too easy from 90 % ---------- */
+
+    /** QS-24: Medium at exactly 25 % (the chance of a random guess) fits the level. */
+    @Test
+    public void mediumAtTwentyFivePercentFits() {
+        QuestionStats.Warning w = new QuestionStats(ID, 20, 5).warning(Difficulty.MEDIUM);
+        assertEquals(QuestionStats.Warning.NONE, w);
+    }
+
+    /** QS-25: Medium at 24 %, worse than guessing, is too hard. */
+    @Test
+    public void mediumBelowTwentyFivePercentIsTooHard() {
+        QuestionStats.Warning w = new QuestionStats(ID, 100, 24).warning(Difficulty.MEDIUM);
+        assertEquals(QuestionStats.Warning.TOO_HARD, w);
+    }
+
+    /** QS-26: Medium at 89 %, just below the upper limit, fits the level. */
+    @Test
+    public void mediumBelowNinetyPercentFits() {
+        QuestionStats.Warning w = new QuestionStats(ID, 100, 89).warning(Difficulty.MEDIUM);
+        assertEquals(QuestionStats.Warning.NONE, w);
+    }
+
+    /** QS-27: Medium at exactly 90 % is too easy. */
+    @Test
+    public void mediumAtNinetyPercentIsTooEasy() {
+        QuestionStats.Warning w = new QuestionStats(ID, 10, 9).warning(Difficulty.MEDIUM);
+        assertEquals(QuestionStats.Warning.TOO_EASY, w);
+    }
+
+    /* ---------- Hard: never too hard, too easy from 80 % ---------- */
+
+    /** QS-28: a Hard question is never too hard, even at 0 % (there is no harder level). */
+    @Test
+    public void hardIsNeverTooHard() {
+        QuestionStats.Warning w = new QuestionStats(ID, 10, 0).warning(Difficulty.HARD);
+        assertEquals(QuestionStats.Warning.NONE, w);
+    }
+
+    /** QS-29: Hard at 79 %, just below the limit, fits the level. */
+    @Test
+    public void hardBelowEightyPercentFits() {
+        QuestionStats.Warning w = new QuestionStats(ID, 100, 79).warning(Difficulty.HARD);
+        assertEquals(QuestionStats.Warning.NONE, w);
+    }
+
+    /** QS-30: Hard at exactly 80 % is too easy. */
+    @Test
+    public void hardAtEightyPercentIsTooEasy() {
+        QuestionStats.Warning w = new QuestionStats(ID, 10, 8).warning(Difficulty.HARD);
+        assertEquals(QuestionStats.Warning.TOO_EASY, w);
+    }
+
+    /* ---------- the texts of the warning ---------- */
+
+    /** QS-31: the table shows "Too hard?" for a question that is too hard. */
+    @Test
+    public void tooHardLabel() {
+        String label = QuestionStats.Warning.TOO_HARD.label;
+        assertEquals("Too hard?", label);
+    }
+
+    /** QS-32: the table shows nothing when there is no warning. */
+    @Test
+    public void noWarningHasEmptyLabel() {
+        String label = QuestionStats.Warning.NONE.label;
+        assertEquals("", label);
+    }
+
+    /** QS-33: without a warning the tooltip text is empty. */
+    @Test
+    public void noWarningHasEmptyText() {
+        String text = new QuestionStats(ID, 10, 5).warningText(Difficulty.EASY);
+        assertEquals("", text);
+    }
+
+    /** QS-34: the tooltip of a too hard question gives the rate, the answers, the level and what to do. */
+    @Test
+    public void tooHardText() {
+        String text = new QuestionStats(ID, 10, 3).warningText(Difficulty.EASY);
+        assertEquals("Only 30 % of 10 answers were right – maybe too hard for Easy. Check the question and the correct answer, or choose a harder level.", text);
+    }
+
+    /** QS-35: the tooltip of a too easy question gives the rate, the answers, the level and what to do. */
+    @Test
+    public void tooEasyText() {
+        String text = new QuestionStats(ID, 10, 8).warningText(Difficulty.HARD);
+        assertEquals("80 % of 10 answers were right – maybe too easy for Hard. Consider an easier level.", text);
     }
 }
