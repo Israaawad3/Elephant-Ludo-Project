@@ -21,7 +21,7 @@ Keep `LudoElephant.jar` and the `data` folder together. The game reads and write
 
 | File in `data/` | Content |
 |---|---|
-| `History-DataBase_Tempalte - Game.csv` | The game history: the CSV file published on the course website, used **unchanged** (same 8 columns). Every finished game appends one row. |
+| `History-DataBase_Tempalte - Game.csv` | The game history: the CSV file published on the course website, with its name, header, 8 columns and first row **unchanged**. Every finished game appends one row. Rows 2–16 are **15 sample games** (4 Easy, 5 Medium, 6 Hard; 2–4 players, bots of all levels, timers, two games saved and continued): complete games in the real window at normal speed, in which a script pressed the buttons for the human players. |
 | `questions.accdb` | The question bank as an **MS Access database** (table `Questions`), read and written through UCanAccess. It holds the 40 default questions from the course material; the correct answers are stored **encrypted** (AES-GCM), so opening the database does not reveal them. Recreated from the defaults if it is missing. The same file keeps the saved game (table `SavedGames`) and the answer counts of the questions (table `QuestionStats`), so playing changes it. |
 | `admin.dat` | Only a **salted SHA-256 hash** of the administrator password. Created on the first run. |
 
