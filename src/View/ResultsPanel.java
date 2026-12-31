@@ -80,6 +80,9 @@ public class ResultsPanel extends JPanel implements MainFrame.Screen {
                         Widgets.Ticket.Size.SMALL,
                         Icons.Kind.TROPHY,
                         false);
+        Widgets.Ticket certificate = new Widgets.Ticket("Save certificate", Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.SMALL);
+        certificate.setToolTipText("Save a certificate for " + w.name + " as a picture");
+        certificate.addActionListener(e -> saveCertificate(app, new Certificate(w, h), w.animal));
         again.addActionListener(e -> app.startGame());
         home.addActionListener(e -> app.go("home"));
         hist.addActionListener(e -> app.go("history"));
@@ -87,10 +90,29 @@ public class ResultsPanel extends JPanel implements MainFrame.Screen {
         GridBagConstraints gc = new GridBagConstraints();
         gc.gridx = 0;
         gc.insets = new Insets(0, 0, 0, 40);
-        add(new Portrait(w), gc);
+        JPanel left = new JPanel(new BorderLayout());        // the winner, with the bonus buttons under the portrait
+        left.setOpaque(false);
+        left.add(new Portrait(w), BorderLayout.CENTER);
+        JPanel under = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
+        under.setOpaque(false);
+        under.add(certificate);
+        left.add(under, BorderLayout.SOUTH);
+        add(left, gc);
         gc.gridx = 1;
         gc.insets = new Insets(0, 0, 0, 0);
         add(col, gc);
+    }
+
+    /** Winner certificate (bonus): saves the picture where the user chooses, and reports the result. */
+    private void saveCertificate(AppController app, Certificate c, Animal animal) {
+        java.io.File file = Widgets.chooseFile(this, "Save certificate", true, c.fileName(), "png");
+        if (file == null) return;
+        try {
+            if (!javax.imageio.ImageIO.write(CertificateImage.draw(c, animal), "png", file)) throw new java.io.IOException("PNG is not supported");
+            app.frame().toast("Certificate saved", false);
+        } catch (Exception ex) {
+            app.frame().toast("The certificate could not be saved: " + ex.getMessage(), true);
+        }
     }
 
     /**
