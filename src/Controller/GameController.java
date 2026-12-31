@@ -252,6 +252,7 @@ public class GameController {
                 ok = g.random.nextBoolean(); p.questionsAsked++; if (ok) p.questionsCorrect++;
             } else {
                 pausePoint(); ok = ui.askQuestion(q, g.questionSeconds); p.questionsAsked++; if (ok) p.questionsCorrect++;
+                if (!worker.isShutdown()) bank.recordAnswer(q, ok);   // question statistics (bonus): human answers only, never a left game
             }
             g.notifyObservers(ok ? GameEvent.Type.ANSWER_RIGHT : GameEvent.Type.ANSWER_WRONG);
             g.say(p.name + " answered " + (ok ? "correctly" : "wrongly") + " (" + (ok ? "+" : "−") + steps + ")" + (p.isBot ? " (bot)." : "."));
