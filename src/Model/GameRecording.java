@@ -30,6 +30,11 @@ public final class GameRecording implements GameObserver {
             this.message = message;
             this.moment = moment;
         }
+
+        /** @return the position of piece {@code k} (0–3) of a player: −1 = castle, as in {@link Player#pieces} */
+        public int position(int player, int k) {
+            return pieces[player][k];
+        }
     }
 
     private final Game game;
