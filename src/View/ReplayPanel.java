@@ -3,8 +3,10 @@ package View;
 import Controller.AppController;
 import Model.Game;
 import Model.GameRecording;
+import Model.KeyMoment;
 import Model.Player;
 import java.awt.*;
+import java.util.List;
 import javax.swing.*;
 
 /**
@@ -23,8 +25,9 @@ public class ReplayPanel extends JPanel implements MainFrame.Screen {
     private final JLabel message = Widgets.label(" ", Theme.body(16), Theme.INK), leader = Widgets.label(" ", Theme.bodyBold(16), Theme.INK);
     private final JLabel[] percents;
     private final JPanel controls = Widgets.row(6);
-    private final Timer timer = new Timer(TICK, e -> tick());
+    private final javax.swing.Timer timer = new javax.swing.Timer(TICK, e -> tick());
     private final int leadChanges;
+    private final List<KeyMoment> moments;
     private int index;
     private double speed = 8;
     private double waited;
@@ -37,6 +40,7 @@ public class ReplayPanel extends JPanel implements MainFrame.Screen {
         this.recording = recording;
         this.copy = recording.copyOfGame();
         this.leadChanges = recording.leadChanges();
+        this.moments = KeyMoment.of(recording, copy);
         this.percents = new JLabel[copy.players.size()];
         setOpaque(false);
         setLayout(new GridBagLayout());
@@ -48,8 +52,8 @@ public class ReplayPanel extends JPanel implements MainFrame.Screen {
         boardPaper.add(board);
 
         chart = new RaceChart(recording, copy, i -> { pause(); show(i); });
-        chart.setPreferredSize(new Dimension(SIDE, 190));
-        chart.setMaximumSize(new Dimension(SIDE, 190));
+        chart.setPreferredSize(new Dimension(SIDE, 165));
+        chart.setMaximumSize(new Dimension(SIDE, 165));
         chart.setAlignmentX(0);
         message.setVerticalAlignment(SwingConstants.TOP);
         message.setPreferredSize(new Dimension(SIDE, 62));
@@ -78,6 +82,11 @@ public class ReplayPanel extends JPanel implements MainFrame.Screen {
         side.add(sidePaper);
         side.add(Box.createVerticalStrut(12));
         side.add(controls);
+        JPanel extras = Widgets.row(6);
+        extras.add(button("Next highlight", "Jump to the next capture, finished piece or new leader", false, this::nextHighlight));
+        extras.add(Widgets.glue());
+        side.add(Box.createVerticalStrut(6));
+        side.add(extras);
 
         GridBagConstraints gc = new GridBagConstraints();
         gc.gridx = 0;
@@ -163,6 +172,16 @@ public class ReplayPanel extends JPanel implements MainFrame.Screen {
         waited = 0;
         timer.start();
         buildControls();
+    }
+
+    /** Jumps to the next key moment (bonus) and says what happened; after the last one it starts again with the first. */
+    private void nextHighlight() {
+        pause();
+        KeyMoment next = KeyMoment.next(moments, index);
+        if (next == null) next = KeyMoment.next(moments, -1);
+        if (next == null) return;
+        show(next.frame);
+        message.setText("<html><b>" + GameDialogs.esc(next.text) + ".</b><br>" + GameDialogs.esc(recording.frame(index).message) + "</html>");
     }
 
     private void pause() {
