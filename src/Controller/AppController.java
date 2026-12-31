@@ -194,6 +194,7 @@ public final class AppController {
         }
         if (gameCtl != null) gameCtl.shutdown();
         recording = new GameRecording(r.game);   // bonus: game replay
+        ContinuedSetup.fill(r.game, setup);   // Play again: the same players as in the continued game
         gameCtl = new GameController(r.game, frame.dialogs(), bank, history, res -> SwingUtilities.invokeLater(() -> { lastResult = res; go("results"); }));
         go("game");
         gameCtl.resume(r.phase);
