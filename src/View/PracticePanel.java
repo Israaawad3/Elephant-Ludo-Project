@@ -34,7 +34,7 @@ public class PracticePanel extends JPanel implements MainFrame.Screen {
         Widgets.Paper paper = new Widgets.Paper() { @Override public Dimension getPreferredSize() { Dimension d = super.getPreferredSize(); return new Dimension(Math.max(d.width, 600), d.height); } };
         JPanel f = Widgets.column(); paper.setLayout(new BorderLayout()); paper.add(f); paper.setAlignmentX(0); paper.setMaximumSize(new Dimension(640, 600));
         f.add(Widgets.left(Widgets.label("<html><div style='width:" + Theme.css(540) + "px'>Answer " + PracticeSession.LENGTH + " questions of one level, without a game. "
-                + "After each answer you see the correct answer and why it is right.</div></html>", Theme.body(17), Theme.INK)));
+                + "After each answer you see the correct answer and why it is right. You can stop at any question.</div></html>", Theme.body(17), Theme.INK)));
         f.add(Box.createVerticalStrut(16));
         f.add(Widgets.left(levels));
         f.add(Box.createVerticalStrut(8));
@@ -53,7 +53,7 @@ public class PracticePanel extends JPanel implements MainFrame.Screen {
 
     /**
      * Plays rounds: the question cards one after another (each card waits for the answer, like a modal dialog),
-     * then the result card; Try again starts a new round of the same level. Nothing is saved: practice answers are
+     * then the result card – also after Stop practice, with the score so far; Try again starts a new round of the same level. Nothing is saved: practice answers are
      * not counted in the question statistics.
      */
     private void play() {
@@ -61,10 +61,8 @@ public class PracticePanel extends JPanel implements MainFrame.Screen {
         while (again) {
             PracticeSession round = new PracticeSession(bank.all(), level, new Random());
             if (round.size() == 0) { app.frame().toast("There are no " + level.label.toLowerCase() + " questions to practise", true); return; }
-            while (!round.finished()) {
-                Question q = round.current();
-                round.answer(app.dialogs().practiceQuestion(q, "question " + round.number() + " of " + round.size()));
-            }
+            while (!round.finished()) app.dialogs().practiceQuestion(round);
+            if (round.answered() == 0) return;   // stopped at the first question: there is no score to show
             again = showResult(round);
         }
     }
@@ -78,7 +76,7 @@ public class PracticePanel extends JPanel implements MainFrame.Screen {
      */
     private boolean showResult(PracticeSession round) {
         boolean[] again = {false};
-        Modal m = new Modal(app.frame(), "Practice finished", Theme.LIME, 40);
+        Modal m = new Modal(app.frame(), round.stopped() ? "Practice stopped" : "Practice finished", Theme.LIME, 40);
         m.body.add(Modal.text("<b>" + round.scoreText() + "</b>", Theme.bodyBold(26), Theme.INK, 520));
         m.body.add(Box.createVerticalStrut(4));
         m.body.add(Modal.text(round.verdict(), Theme.body(18), Theme.INK, 520));

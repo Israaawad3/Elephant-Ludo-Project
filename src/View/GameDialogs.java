@@ -108,23 +108,30 @@ public class GameDialogs implements GameUI {
      * @return true if the answer was right
      */
     @Override
-    public boolean askQuestion(Question q, int seconds) { return ask(q, seconds, null); }
+    public boolean askQuestion(Question q, int seconds) { return ask(q, seconds, null, null); }
 
     /**
      * Shows the question card for practice mode (bonus): the same card as in a game, with the explanation after the
-     * answer, but no piece moves, so the card says nothing about steps. There is no time limit.
-     * @param q the question
-     * @param counter the place in the round, for example "Question 3 of 10"
-     * @return true if the answer was right
+     * answer, but no piece moves, so the card says nothing about steps. There is no time limit. The answer is recorded
+     * in the round; <i>Stop practice</i> (or Esc) ends the round, before or after answering the question.
+     * @param round the practice round; its current question is shown
      */
-    public boolean practiceQuestion(Question q, String counter) { return ask(q, 0, counter); }
+    public void practiceQuestion(PracticeSession round) {
+        AtomicBoolean answered = new AtomicBoolean(), stop = new AtomicBoolean();
+        boolean right = ask(round.current(), 0, round, new AtomicBoolean[]{answered, stop});
+        if (answered.get()) round.answer(right);
+        if (stop.get()) round.stop();
+    }
 
-    /** The question card of a game ({@code practice} null) or of practice mode ({@code practice} = "Question 3 of 10"). */
-    private boolean ask(Question q, int seconds, String practice) {
+    /**
+     * The question card of a game ({@code practice} null) or of a practice round.
+     * @param flags practice only: [0] is set when the question was answered, [1] when the player stopped the round
+     */
+    private boolean ask(Question q, int seconds, PracticeSession practice, AtomicBoolean[] flags) {
         AtomicBoolean result = new AtomicBoolean();
         onEdt(
                 () -> {
-                    Modal m = new Modal(frame, practice == null ? "Question time!" : "Practice – " + practice);
+                    Modal m = new Modal(frame, practice == null ? "Question time!" : "Practice – question " + practice.number() + " of " + practice.size());
                     m.art("frog_cheer.png", 0.90, 0.0, 190, 0, -58, 3)
                             .art("rabbit_sit.png", 0.0, 0.93, 230, -62, 0, -2)
                             .art("bird_edge.png", 1.0, 0.86, 150, 58, 40, 2);
@@ -208,9 +215,18 @@ public class GameDialogs implements GameUI {
                     if (seconds > 0) { m.body.add(countdown); m.body.add(Box.createVerticalStrut(6)); }
                     m.body.add(fb);
                     m.body.add(Box.createVerticalStrut(14));
-                    m.body.add(Widgets.row(0, Widgets.glue(), confirm, Widgets.glue()));
+                    Widgets.Ticket stop = new Widgets.Ticket("Stop practice", Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.NORMAL).onPaper();
+                    if (practice == null) m.body.add(Widgets.row(0, Widgets.glue(), confirm, Widgets.glue()));
+                    else {                                                      // a practice round can be left at any question
+                        Runnable leave = () -> { flags[1].set(true); m.dispose(); };
+                        stop.setToolTipText("End this round and see your score so far (Esc)");
+                        stop.addActionListener(e -> leave.run());
+                        m.onEscape(leave);
+                        m.body.add(Widgets.row(10, stop, Widgets.glue(), confirm));
+                    }
                     m.body.add(Box.createVerticalStrut(8));
-                    JLabel keys = Widgets.label("Keyboard: A–D or 1–4 choose · Enter confirms", Theme.body(15), Theme.MUTED);
+                    String escHint = practice == null ? "" : " · Esc stops";
+                    JLabel keys = Widgets.label("Keyboard: A–D or 1–4 choose · Enter confirms" + escHint, Theme.body(15), Theme.MUTED);
                     m.body.add(Widgets.row(0, Widgets.glue(), keys, Widgets.glue()));
                     answerKeys(m, opts);
                     m.onKey(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0, true), enter::released);
@@ -231,6 +247,10 @@ public class GameDialogs implements GameUI {
                                 if (clock[0] != null) clock[0].stop();
                                 boolean ok = chosen.get() == q.correct;
                                 result.set(ok);
+                                if (practice != null) {
+                                    flags[0].set(true);
+                                    stop.setVisible(practice.number() < practice.size());   // after the last question Continue already ends the round
+                                }
                                 for (int i = 0; i < 4; i++) {
                                     opts[i].lock();
                                     if (i == q.correct) opts[i].mark(true);
@@ -259,7 +279,7 @@ public class GameDialogs implements GameUI {
                                                 : "<br><b>Why:</b> " + esc(q.explanation)));   // the educational part: why the answer is right
                                 fb.setVisible(true);
                                 confirm.setText("CONTINUE");
-                                keys.setText("Keyboard: Enter continues");
+                                keys.setText("Keyboard: Enter continues" + escHint);
                                 enter.pause();
                                 m.pack();
                                 m.setLocationRelativeTo(frame);
