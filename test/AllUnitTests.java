@@ -15,7 +15,8 @@ import org.junit.runners.Suite;
     Model.HistoryStatsTest.class,       // Israa Awad – bonus: statistics of the saved games (HistoryStats)
     Model.PersonalRecordsTest.class,    // Israa Awad – bonus: personal records on the game-over screen (PersonalRecords)
     Model.QuestionStatsTest.class,      // Samar – bonus: question statistics for the administrator (QuestionStats)
-    Model.QuestionStatsStoreTest.class  // Samar – bonus: the QuestionStats table of the database (QuestionStatsStore)
+    Model.QuestionStatsStoreTest.class, // Samar – bonus: the QuestionStats table of the database (QuestionStatsStore)
+    Controller.QuestionCountingTest.class // Samar – bonus: the game counts human answers, not bots' (GameController.land)
 })
 public class AllUnitTests {
 }
