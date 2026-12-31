@@ -13,7 +13,8 @@ import java.util.List;
 
 /**
  * Question bank management: view, search, filter, add, edit, delete (FR-QM-01…08), change password, log out.
- * The column "Answered right" shows how players answered each question in games (bonus: question statistics).
+ * The column "Answered right" shows how players answered each question in games (bonus: question statistics);
+ * after enough answers it also warns when a question looks too hard or too easy for its level ("Too hard?").
  */
 public class QuestionsPanel extends JPanel implements MainFrame.Screen, MainFrame.FillHeight {
     private final AppController app; private final QuestionBank bank = AppController.get().bank();
@@ -53,6 +54,7 @@ public class QuestionsPanel extends JPanel implements MainFrame.Screen, MainFram
         table.getColumnModel().getColumn(ANSWERED).setMinWidth(150); table.getColumnModel().getColumn(ANSWERED).setMaxWidth(170);
         table.getColumnModel().getColumn(3).setMinWidth(158); table.getColumnModel().getColumn(3).setCellRenderer(new Widgets.LevelPill());
         table.getColumnModel().getColumn(ACTIONS).setCellRenderer(new ActionsRenderer());
+        table.getColumnModel().getColumn(ANSWERED).setCellRenderer(new AnsweredRenderer());
         table.addMouseListener(new MouseAdapter() { public void mouseClicked(MouseEvent e) {
             int r = table.rowAtPoint(e.getPoint()), c = table.columnAtPoint(e.getPoint()); if (r < 0) return;
             Question q = shown.get(table.convertRowIndexToModel(r));
@@ -130,6 +132,26 @@ public class QuestionsPanel extends JPanel implements MainFrame.Screen, MainFram
         if (app.dialogs().confirm("Delete this question?", "\"" + GameDialogs.esc(q.text) + "\"<br><span style='color:#5d4058'>This cannot be undone.</span>", "Cancel", "Delete", true)) {
             try { bank.delete(q); } catch (RuntimeException ex) { app.frame().toast("Not deleted – close the question database if it is open in Access", true); return; }
             reload(); app.frame().toast("Question deleted", false); }
+    }
+    /**
+     * The "Answered right" cell (bonus: question statistics): the rate and the counts, and under them "Too hard?" or
+     * "Too easy?" when the answers do not fit the level ({@link QuestionStats#warning}); the tooltip explains it.
+     * The warning is a word, not only a color, so it can be read without seeing colors.
+     */
+    private class AnsweredRenderer extends Widgets.CellRenderer {
+        @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int r, int c) {
+            JLabel l = (JLabel) super.getTableCellRendererComponent(t, v, s, f, r, c);
+            Question q = shown.get(t.convertRowIndexToModel(r));
+            QuestionStats st = stats.getOrDefault(q.id, QuestionStats.none(q.id));
+            QuestionStats.Warning w = st.warning(q.level);
+            if (w == QuestionStats.Warning.NONE) {
+                l.setToolTipText(st.hasAnswers() ? st.correct + " of " + st.asked + " answers were right." : "Not answered in a game yet.");
+            } else {
+                l.setText("<html>" + st.text() + "<br><b style='color:" + String.format("#%06X", Theme.BAD.getRGB() & 0xFFFFFF) + "'>" + w.label + "</b></html>");
+                l.setToolTipText("<html><div style='width:" + Theme.css(300) + "px'>" + GameDialogs.esc(st.warningText(q.level)) + "</div></html>");
+            }
+            return l;
+        }
     }
     /** Edit and Delete ticket buttons in every row (.ticket.small) */
     static class ActionsRenderer extends Widgets.CellRenderer {
