@@ -93,10 +93,22 @@ public class ResultsPanel extends JPanel implements MainFrame.Screen {
         JPanel left = new JPanel(new BorderLayout());        // the winner, with the bonus buttons under the portrait
         left.setOpaque(false);
         left.add(new Portrait(w), BorderLayout.CENTER);
-        JPanel under = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
+        JPanel under = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0)), more = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
         under.setOpaque(false);
+        more.setOpaque(false);
         under.add(certificate);
-        left.add(under, BorderLayout.SOUTH);
+        List<Question> asked = app.gameController() == null ? List.of() : QuestionReview.of(app.bank().all(), app.gameController().game().usedQuestions);
+        if (!asked.isEmpty()) {                              // an Easy game has no questions
+            Widgets.Ticket review = new Widgets.Ticket("Review questions (" + asked.size() + ")", Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.SMALL);
+            review.setToolTipText("Read the questions of this game again, with the correct answers");
+            review.addActionListener(e -> new QuestionReviewCard(app.frame(), asked).open());
+            more.add(review);
+        }
+        JPanel buttons = new JPanel(new GridLayout(0, 1, 0, 4));
+        buttons.setOpaque(false);
+        buttons.add(under);
+        if (more.getComponentCount() > 0) buttons.add(more);
+        left.add(buttons, BorderLayout.SOUTH);
         add(left, gc);
         gc.gridx = 1;
         gc.insets = new Insets(0, 0, 0, 0);
