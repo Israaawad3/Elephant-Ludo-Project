@@ -46,7 +46,7 @@ public class RulesPanel extends JPanel implements MainFrame.Screen, MainFrame.To
             + "<ul><li>A multiple-choice question on software engineering of the square's level appears. Choose an answer and press <b>Confirm</b>; the correct answer and a short explanation (&#8220;Why&#8221;) are shown, then press <b>Continue</b>.</li>"
             + "<li>A question is not repeated in the same game until all questions of its level were used. A forward move that would pass the finish is not made.</li>"
             + "<li>If the piece lands on another question or surprise square after moving, that square works too. A capture on the square happens before the question.</li>"
-            + "<li><b>Practice</b> (main menu): answer 10 questions of one level without a game, each with its explanation. No piece moves, nothing is saved, and the answers do not count in the question statistics. At the end you see your score and the correct answers of the questions you missed; <b>Try again</b> starts a new round.</li></ul>"
+            + "<li><b>Practice</b> (main menu): answer 10 questions of one level without a game, each with its explanation. No piece moves, nothing is saved, and the answers do not count in the question statistics. At the end you see your score and the correct answers of the questions you missed; <b>Try again</b> starts a new round. <b>Stop practice</b> (or Esc) ends a round early.</li></ul>"
             + ""
             + "<h3>7. Surprise squares <img src=\"GIFT\" width=\"22\" height=\"22\"> (Medium and Hard)</h3><table><tr><th>Surprise</th><th>Chance</th><th>What happens</th></tr>"
             + "<tr><td>Move to finish</td><td>10%</td><td>The piece goes straight into the finish.</td></tr>"
