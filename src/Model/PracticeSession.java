@@ -20,6 +20,7 @@ public final class PracticeSession {
     private final List<Question> questions;
     private final List<Question> wrong = new ArrayList<>();
     private int index, correct;
+    private boolean stopped;
 
     /**
      * @param all the questions to choose from, for example {@link QuestionBank#all()}; only those of {@code level} are used
@@ -40,8 +41,14 @@ public final class PracticeSession {
     /** @return the questions of this round, in the order they are asked (read-only) */
     public List<Question> questions() { return questions; }
 
-    /** @return true when every question was answered (also true at once if the level has no questions) */
-    public boolean finished() { return index >= questions.size(); }
+    /** @return true when every question was answered or the round was stopped (also true at once if the level has no questions) */
+    public boolean finished() { return stopped || index >= questions.size(); }
+
+    /** Ends the round before its last question; the answers given so far still count. Does nothing if every question was answered. */
+    public void stop() { if (index < questions.size()) stopped = true; }
+
+    /** @return true if the player ended the round before its last question */
+    public boolean stopped() { return stopped; }
 
     /** @return the question to answer now, or null when the round is finished */
     public Question current() { return finished() ? null : questions.get(index); }
@@ -76,9 +83,11 @@ public final class PracticeSession {
     public String scoreText() { return correct + " of " + index + " right (" + scorePercent() + " %)"; }
 
     /**
-     * @return a short comment on the score: from 80 % "Great …", from 50 % "Good …", below 50 % "Keep practising …"
+     * @return a short comment on the score: from 80 % "Great …", from 50 % "Good …", below 50 % "Keep practising …";
+     *     for a stopped round, how many questions were answered (a few answers are too little for a comment)
      */
     public String verdict() {
+        if (stopped) return "You stopped after " + index + " of " + questions.size() + " questions.";
         int s = scorePercent();
         if (s >= 80) return "Great – you know the " + level.label + " questions well.";
         if (s >= 50) return "Good – read the explanations of the questions you missed.";
