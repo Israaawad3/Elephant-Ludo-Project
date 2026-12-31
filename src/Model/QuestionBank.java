@@ -23,6 +23,8 @@ public class QuestionBank {
     public static final int MAX_TOPIC = 60;
     private final List<Question> questions = new ArrayList<>();
     private final Path file;
+    /** How players answered each question (bonus: question statistics), in the same database file. */
+    private final QuestionStatsStore stats;
     private int nextId = 1;
     private static final byte[] KEY = sha256("Elephant-Ludo-2026-question-bank".getBytes(StandardCharsets.UTF_8), 16);
 
@@ -30,7 +32,7 @@ public class QuestionBank {
      * Loads the question bank from the database {@code file}, or creates it from the default questions.
      * @param file the question database (data/questions.accdb)
      */
-    public QuestionBank(Path file) { this.file = file; load(); }
+    public QuestionBank(Path file) { this.file = file; this.stats = new QuestionStatsStore(file); load(); }
 
     /** @return all questions (read-only) */
     public List<Question> all() { return Collections.unmodifiableList(questions); }
@@ -138,6 +140,7 @@ public class QuestionBank {
         Problems p = check(null, level, text, opts, correct, explanation);
         if (!p.ok()) throw new IllegalArgumentException(p.toString());
         questions.add(new Question(nextId++, level, topic, text.trim(), trimAll(opts), correct, explanation)); saveOr(() -> questions.remove(questions.size() - 1));
+        forgetStats(nextId - 1);
     }
     /**
      * Changes an existing question and saves the bank.
@@ -156,6 +159,7 @@ public class QuestionBank {
         q.level = level; q.topic = topic; q.text = text.trim(); q.options = trimAll(opts); q.correct = correct;
         q.explanation = explanation == null ? "" : explanation.trim();
         saveOr(() -> { q.level = l0; q.topic = t0; q.text = x0; q.options = o0; q.correct = c0; q.explanation = e0; });
+        if (!q.text.equals(x0) || !Arrays.equals(q.options, o0) || q.correct != c0) forgetStats(q.id);   // a different question now
     }
     /** The outcome of {@link #importQuestions}: how many questions were added and why the other rows were skipped. */
     public static final class ImportResult {
@@ -179,6 +183,7 @@ public class QuestionBank {
             res.added++;
         }
         if (res.added > 0) saveOr(() -> questions.subList(before, questions.size()).clear());
+        for (int i = before; i < questions.size(); i++) forgetStats(questions.get(i).id);
         return res;
     }
     private static String[] trimAll(String[] a) { String[] r = new String[a.length]; for (int i = 0; i < a.length; i++) r[i] = a[i].trim(); return r; }
@@ -189,10 +194,46 @@ public class QuestionBank {
     public void delete(Question q) {
         int at = questions.indexOf(q); if (at < 0) return;
         questions.remove(at); saveOr(() -> questions.add(at, q));
+        forgetStats(q.id);
     }
     /** Saves the bank; if the database cannot be written, {@code undo} takes the change back, so the bank in memory always equals the database. */
     private void saveOr(Runnable undo) {
         try { save(); } catch (RuntimeException e) { undo.run(); throw e; }
+    }
+
+    // ---- question statistics (bonus) ----
+
+    /**
+     * Counts the answer of a human player in a game (bots answer at random and are not counted).
+     * @param q the question that was answered
+     * @param right true if the answer was right
+     * @return true if the answer was counted; false if the database cannot be written – the game goes on anyway
+     */
+    public boolean recordAnswer(Question q, boolean right) {
+        try { stats.record(q.id, right); return true; } catch (SQLException e) { return false; }
+    }
+    /** @return how players answered each question, by question id (a question without answers is missing) */
+    public Map<Integer, QuestionStats> stats() { return stats.loadAll(); }
+    /**
+     * @param q a question
+     * @return how players answered it ({@link QuestionStats#none(int)} if it has no answers yet)
+     */
+    public QuestionStats stats(Question q) { return stats.get(q.id); }
+    /**
+     * Removes the counts of all questions (the administrator's Reset statistics).
+     * @return true if they were removed; false if the database cannot be written
+     */
+    public boolean resetStats() {
+        try { stats.resetAll(); return true; } catch (SQLException e) { return false; }
+    }
+    /**
+     * Removes the counts of a question that was deleted or became a different question (new text, answers or correct
+     * answer), and of a new question, so it never gets the counts of an old question with the same id. A change of
+     * level, topic or explanation keeps the counts – changing the level is what the warning suggests. If the database
+     * cannot be written the counts stay; the question itself is already saved.
+     */
+    private void forgetStats(int id) {
+        try { stats.remove(id); } catch (SQLException ignored) { }
     }
 
     /** A random question of a level, without repeating until all of that level were asked (FR-QST-04). */
