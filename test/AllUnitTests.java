@@ -19,6 +19,7 @@ import org.junit.runners.Suite;
     Controller.QuestionCountingTest.class, // Samar – bonus: the game counts human answers, not bots' (GameController.land)
     Model.PracticeSessionTest.class,    // Samar – bonus: practice mode (PracticeSession)
     Model.CertificateTest.class,        // Samah Hammoud – bonus: winner certificate (Certificate)
+    View.CertificateImageTest.class,    // Samah Hammoud – bonus: the certificate picture (CertificateImage)
 })
 public class AllUnitTests {
 }
