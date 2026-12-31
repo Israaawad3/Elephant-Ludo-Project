@@ -11,15 +11,22 @@ import java.awt.event.*;
 import java.util.*;
 import java.util.List;
 
-/** Question bank management: view, search, filter, add, edit, delete (FR-QM-01…08), change password, log out. */
+/**
+ * Question bank management: view, search, filter, add, edit, delete (FR-QM-01…08), change password, log out.
+ * The column "Answered right" shows how players answered each question in games (bonus: question statistics).
+ */
 public class QuestionsPanel extends JPanel implements MainFrame.Screen, MainFrame.FillHeight {
     private final AppController app; private final QuestionBank bank = AppController.get().bank();
     private final JTextField search = Widgets.textField(100);
     private final JComboBox<String> level = Widgets.combo(new String[]{"All levels", "Easy", "Medium", "Hard"});
-    private final DefaultTableModel model = new DefaultTableModel(new String[]{"ID", "Question", "Topic", "Level", "Correct answer", "Actions"}, 0) { public boolean isCellEditable(int r, int c) { return false; } };
+    private final DefaultTableModel model = new DefaultTableModel(new String[]{"ID", "Question", "Topic", "Level", "Correct answer", "Answered right", "Actions"}, 0) { public boolean isCellEditable(int r, int c) { return false; } };
     private final JTable table = new JTable(model);
     private final JLabel counts = Widgets.label("", Theme.body(17), Theme.INK);
     private final List<Question> shown = new ArrayList<>();
+    /** Columns of the answer counts (bonus) and of the Edit / Delete buttons. */
+    private static final int ANSWERED = 5, ACTIONS = 6;
+    /** How players answered each question (bonus: question statistics), read when the screen opens and after a change. */
+    private Map<Integer, QuestionStats> stats = Map.of();
 
     public QuestionsPanel(AppController app) {
         this.app = app; setOpaque(false); setLayout(new BorderLayout(0, 12));
@@ -41,20 +48,21 @@ public class QuestionsPanel extends JPanel implements MainFrame.Screen, MainFram
         top.add(Widgets.row(10, Widgets.label("Search:", Theme.bodyBold(17), Theme.INK), search, level, add, imp, exp));
         paper.add(top, BorderLayout.NORTH);
         JScrollPane sp = Widgets.paperTable(table, 56, 400);
-        int[] wd = {60, 470, 150, 140, 220, 210}; for (int i = 0; i < wd.length; i++) table.getColumnModel().getColumn(i).setPreferredWidth(wd[i]);
-        table.getColumnModel().getColumn(0).setMaxWidth(70); table.getColumnModel().getColumn(5).setMinWidth(200); table.getColumnModel().getColumn(5).setMaxWidth(220);
+        int[] wd = {60, 430, 140, 140, 200, 150, 210}; for (int i = 0; i < wd.length; i++) table.getColumnModel().getColumn(i).setPreferredWidth(wd[i]);
+        table.getColumnModel().getColumn(0).setMaxWidth(70); table.getColumnModel().getColumn(ACTIONS).setMinWidth(200); table.getColumnModel().getColumn(ACTIONS).setMaxWidth(220);
+        table.getColumnModel().getColumn(ANSWERED).setMinWidth(150); table.getColumnModel().getColumn(ANSWERED).setMaxWidth(170);
         table.getColumnModel().getColumn(3).setMinWidth(158); table.getColumnModel().getColumn(3).setCellRenderer(new Widgets.LevelPill());
-        table.getColumnModel().getColumn(5).setCellRenderer(new ActionsRenderer());
+        table.getColumnModel().getColumn(ACTIONS).setCellRenderer(new ActionsRenderer());
         table.addMouseListener(new MouseAdapter() { public void mouseClicked(MouseEvent e) {
             int r = table.rowAtPoint(e.getPoint()), c = table.columnAtPoint(e.getPoint()); if (r < 0) return;
             Question q = shown.get(table.convertRowIndexToModel(r));
-            if (c == 5) { Rectangle cell = table.getCellRect(r, c, false); int x = e.getX() - cell.x;
+            if (c == ACTIONS) { Rectangle cell = table.getCellRect(r, c, false); int x = e.getX() - cell.x;
                 if (x >= ActionsRenderer.EDIT_X && x <= ActionsRenderer.EDIT_X + ActionsRenderer.EDIT_W) { Sound.play(Sound.Effect.CLICK); app.editQuestion(q.id); }
                 else if (x >= ActionsRenderer.DEL_X && x <= ActionsRenderer.DEL_X + ActionsRenderer.DEL_W) { Sound.play(Sound.Effect.CLICK); delete(q); } }
             else if (e.getClickCount() == 2) app.editQuestion(q.id);
         } });
         table.addMouseMotionListener(new MouseMotionAdapter() { public void mouseMoved(MouseEvent e) {
-            table.setCursor(Cursor.getPredefinedCursor(table.columnAtPoint(e.getPoint()) == 5 ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR)); } });
+            table.setCursor(Cursor.getPredefinedCursor(table.columnAtPoint(e.getPoint()) == ACTIONS ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR)); } });
         paper.add(sp, BorderLayout.CENTER);
         add(paper, BorderLayout.CENTER);
         Widgets.Ticket home = Widgets.back("Main menu (ends session)"); home.addActionListener(e -> app.go("home"));
@@ -63,13 +71,16 @@ public class QuestionsPanel extends JPanel implements MainFrame.Screen, MainFram
         search.getDocument().addDocumentListener(new DocumentListener() { void c() { app.setQFilter(search.getText(), (String) level.getSelectedItem()); fill(); }
             public void insertUpdate(DocumentEvent e) { c(); } public void removeUpdate(DocumentEvent e) { c(); } public void changedUpdate(DocumentEvent e) { c(); } });
         level.addActionListener(e -> { app.setQFilter(search.getText(), (String) level.getSelectedItem()); fill(); });
-        fill();
+        reload();
     }
+    /** Reads the answer counts again (the database is read once here, not on every key of the search field), then fills the table. */
+    private void reload() { stats = bank.stats(); fill(); }
     private void fill() {
         model.setRowCount(0); shown.clear();
         String s = search.getText().toLowerCase(), l = (String) level.getSelectedItem();
         for (Question q : bank.all()) if ((l.equals("All levels") || q.level.label.equals(l)) && (s.isEmpty() || q.text.toLowerCase().contains(s))) {
-            shown.add(q); model.addRow(new Object[]{q.id, q.text, q.topic, q.level.letter + " · " + q.level.label, q.options[q.correct], ""}); }
+            QuestionStats st = stats.getOrDefault(q.id, QuestionStats.none(q.id));
+            shown.add(q); model.addRow(new Object[]{q.id, q.text, q.topic, q.level.letter + " · " + q.level.label, q.options[q.correct], st.text(), ""}); }
         counts.setText("<html>" + bank.all().size() + " questions: " + bank.count(Difficulty.EASY) + " easy, " + bank.count(Difficulty.MEDIUM) + " medium, " + bank.count(Difficulty.HARD)
             + " hard. A deletion is blocked if fewer than 30 questions in total, or fewer than 5 in a level, would remain." + (shown.isEmpty() ? "<br><i>No questions match your search.</i>" : "") + "</html>");
     }
@@ -100,7 +111,7 @@ public class QuestionsPanel extends JPanel implements MainFrame.Screen, MainFram
         QuestionBank.ImportResult r;
         try { r = bank.importQuestions(pr.rows); }
         catch (RuntimeException ex) { app.dialogs().info("Import failed", "Nothing was imported: the question database could not be written. Close it if it is open in Access and try again."); return; }
-        fill();
+        reload();
         List<String> skipped = new ArrayList<>(pr.errors); skipped.addAll(r.skipped);
         if (skipped.isEmpty()) app.frame().toast(r.added + " questions imported", false);
         else app.dialogs().info("Import finished", r.added + " question" + (r.added == 1 ? "" : "s") + " imported, " + skipped.size() + " skipped." + problems(skipped));
@@ -118,7 +129,7 @@ public class QuestionsPanel extends JPanel implements MainFrame.Screen, MainFram
         if (reason != null) { app.dialogs().info("Deletion blocked", reason); return; }
         if (app.dialogs().confirm("Delete this question?", "\"" + GameDialogs.esc(q.text) + "\"<br><span style='color:#5d4058'>This cannot be undone.</span>", "Cancel", "Delete", true)) {
             try { bank.delete(q); } catch (RuntimeException ex) { app.frame().toast("Not deleted – close the question database if it is open in Access", true); return; }
-            fill(); app.frame().toast("Question deleted", false); }
+            reload(); app.frame().toast("Question deleted", false); }
     }
     /** Edit and Delete ticket buttons in every row (.ticket.small) */
     static class ActionsRenderer extends Widgets.CellRenderer {
