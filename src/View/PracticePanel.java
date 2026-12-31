@@ -7,6 +7,7 @@ import Model.QuestionBank;
 import Model.Question;
 import javax.swing.*;
 import java.awt.*;
+import java.util.List;
 import java.util.Random;
 
 /**
@@ -51,17 +52,56 @@ public class PracticePanel extends JPanel implements MainFrame.Screen {
     }
 
     /**
-     * Plays one round: the question cards one after another (each card waits for the answer, like a modal dialog),
-     * then the score. Nothing is saved: practice answers are not counted in the question statistics.
+     * Plays rounds: the question cards one after another (each card waits for the answer, like a modal dialog),
+     * then the result card; Try again starts a new round of the same level. Nothing is saved: practice answers are
+     * not counted in the question statistics.
      */
     private void play() {
-        PracticeSession round = new PracticeSession(bank.all(), level, new Random());
-        if (round.size() == 0) { app.frame().toast("There are no " + level.label.toLowerCase() + " questions to practise", true); return; }
-        while (!round.finished()) {
-            Question q = round.current();
-            round.answer(app.dialogs().practiceQuestion(q, "question " + round.number() + " of " + round.size()));
+        boolean again = true;
+        while (again) {
+            PracticeSession round = new PracticeSession(bank.all(), level, new Random());
+            if (round.size() == 0) { app.frame().toast("There are no " + level.label.toLowerCase() + " questions to practise", true); return; }
+            while (!round.finished()) {
+                Question q = round.current();
+                round.answer(app.dialogs().practiceQuestion(q, "question " + round.number() + " of " + round.size()));
+            }
+            again = showResult(round);
         }
-        app.frame().toast("Practice finished: " + round.scoreText(), false);
+    }
+
+    /** How many missed questions the result card lists (the rest are counted). */
+    private static final int MAX_LISTED = 4;
+
+    /**
+     * Shows the result card: the score, a comment, and the questions answered wrongly with their correct answers.
+     * @return true if the player chose Try again (a new round of the same level)
+     */
+    private boolean showResult(PracticeSession round) {
+        boolean[] again = {false};
+        Modal m = new Modal(app.frame(), "Practice finished", Theme.LIME, 40);
+        m.body.add(Modal.text("<b>" + round.scoreText() + "</b>", Theme.bodyBold(26), Theme.INK, 520));
+        m.body.add(Box.createVerticalStrut(4));
+        m.body.add(Modal.text(round.verdict(), Theme.body(18), Theme.INK, 520));
+        List<Question> wrong = round.wrong();
+        if (!wrong.isEmpty()) {
+            StringBuilder sb = new StringBuilder("<b>The correct answers of the questions you missed:</b>");
+            for (int i = 0; i < Math.min(MAX_LISTED, wrong.size()); i++) {
+                Question q = wrong.get(i);
+                sb.append("<br>• ").append(GameDialogs.esc(q.text)).append(" <b>→ ").append(GameDialogs.esc(q.options[q.correct])).append("</b>");
+            }
+            if (wrong.size() > MAX_LISTED) sb.append("<br>… and ").append(wrong.size() - MAX_LISTED).append(" more");
+            m.body.add(Box.createVerticalStrut(14));
+            m.body.add(Modal.text(sb.toString(), Theme.body(16), Theme.INK, 520));
+        }
+        m.body.add(Box.createVerticalStrut(20));
+        Widgets.Ticket close = new Widgets.Ticket("Close", Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.NORMAL).onPaper();
+        Widgets.Ticket retry = new Widgets.Ticket("Try again", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.NORMAL);
+        close.addActionListener(e -> m.dispose());
+        retry.addActionListener(e -> { again[0] = true; m.dispose(); });
+        m.body.add(Widgets.row(10, close, Widgets.glue(), retry));
+        m.onEscape(m::dispose);   // Esc = Close
+        m.open(600);
+        return again[0];
     }
 
     /** Shows the three level buttons (the chosen one pressed) and how many questions the chosen level has. */
