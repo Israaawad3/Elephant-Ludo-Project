@@ -68,7 +68,10 @@ public class QuestionsPanel extends JPanel implements MainFrame.Screen, MainFram
         paper.add(sp, BorderLayout.CENTER);
         add(paper, BorderLayout.CENTER);
         Widgets.Ticket home = Widgets.back("Main menu (ends session)"); home.addActionListener(e -> app.go("home"));
-        add(Widgets.row(0, home, Widgets.glue()), BorderLayout.SOUTH);
+        Widgets.Ticket reset = new Widgets.Ticket("Reset statistics", Widgets.Ticket.Variant.CREAM, Widgets.Ticket.Size.SMALL);
+        reset.setToolTipText("Delete the answer counts of all questions (for example after the questions were improved)");
+        reset.addActionListener(e -> resetStats());
+        add(Widgets.row(0, home, Widgets.glue(), reset), BorderLayout.SOUTH);
         search.setText(app.qSearch()); level.setSelectedItem(app.qLevel());
         search.getDocument().addDocumentListener(new DocumentListener() { void c() { app.setQFilter(search.getText(), (String) level.getSelectedItem()); fill(); }
             public void insertUpdate(DocumentEvent e) { c(); } public void removeUpdate(DocumentEvent e) { c(); } public void changedUpdate(DocumentEvent e) { c(); } });
@@ -125,6 +128,15 @@ public class QuestionsPanel extends JPanel implements MainFrame.Screen, MainFram
         for (int i = 0; i < Math.min(6, list.size()); i++) sb.append("• ").append(GameDialogs.esc(list.get(i))).append("<br>");
         if (list.size() > 6) sb.append("… and ").append(list.size() - 6).append(" more");
         return sb.toString();
+    }
+    /** Deletes the answer counts of all questions after the administrator confirms (bonus: question statistics). The questions are not changed. */
+    private void resetStats() {
+        int answers = 0; for (QuestionStats st : stats.values()) answers += st.asked;
+        if (answers == 0) { app.frame().toast("No answers to reset", false); return; }
+        if (!app.dialogs().confirm("Reset statistics?", "The " + answers + " counted answer" + (answers == 1 ? "" : "s") + " of all questions are deleted, so every question starts again from zero. "
+                + "The questions themselves are not changed.<br><span style='color:#5d4058'>This cannot be undone.</span>", "Cancel", "Reset", true)) return;
+        if (!bank.resetStats()) { app.frame().toast("Not reset – close the question database if it is open in Access", true); return; }
+        reload(); app.frame().toast("Statistics reset", false);
     }
     private void delete(Question q) {
         String reason = bank.deletionBlockedReason(q);
