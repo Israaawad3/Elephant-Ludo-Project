@@ -41,9 +41,11 @@ public class BoardView3D extends JComponent implements GameObserver {
 
     /** How a piece moves on the screen: from where it was drawn to its new spot, in a hop (or a slide when only its place on a shared square changed). */
     private static final class Motion {
-        double fx, fy, fz, fs, tx, ty, tz, ts, h, dur = 1; long t0, changed, landed = -1; String key;
+        double fx, fy, fz, fs, tx, ty, tz, ts, h, dur = 1; long t0, changed, landed = -1; String key; int pos;
     }
     private final Map<String, Motion> motion = new HashMap<>();
+    /** Up to so many squares between two paints are steps of a normal move; more is a jump (sent to the finish). */
+    private static final int STEPS_BEHIND = 5;
 
     // ---------- camera ----------
     static final double TABLE = Math.toRadians(60), TOP = Math.toRadians(89.4);
@@ -406,19 +408,19 @@ public class BoardView3D extends JComponent implements GameObserver {
             for (int k = 0; k < 4; k++) {
                 int pos = p.pieces[k];
                 String key = pos < 0 ? "C-" + p.animal + k : game.keyOf(p, pos);
-                groups.computeIfAbsent(key, x -> new ArrayList<>()).add(new Object[]{p, k});
+                groups.computeIfAbsent(key, x -> new ArrayList<>()).add(new Object[]{p, k, pos});
             }
         double wave = (1 - Math.cos((now % 1000) / 1000.0 * 2 * Math.PI)) / 2;
         moving = false;
         for (Map.Entry<String, List<Object[]>> e : groups.entrySet()) {
             List<Object[]> ps = e.getValue(); String key = e.getKey();
             for (int j = 0; j < ps.size(); j++) {
-                Player p = (Player) ps.get(j)[0]; int k = (Integer) ps.get(j)[1];
+                Player p = (Player) ps.get(j)[0]; int k = (Integer) ps.get(j)[1], pos = (Integer) ps.get(j)[2];
                 double[] at = spot(p, k, key, j, ps.size());
                 if (at == null) continue;
                 boolean block = false;
                 if (!key.startsWith("C-") && !Board.isFinishKey(key)) { int same = 0; for (Object[] x : ps) if (x[0] == p) same++; block = same >= 2; }
-                double[] m = animate(p.animal.name() + k, key, at, now);
+                double[] m = animate(p.animal.name() + k, key, pos, at, now);
                 boolean still = m[6] >= 1, can = still && canMove(p, k);
                 if (!still) moving = true;
                 double x = m[0], y = m[1], z = m[2], sc = m[3], lift = m[4];
@@ -460,14 +462,16 @@ public class BoardView3D extends JComponent implements GameObserver {
     /**
      * The position at which a piece is drawn now. When the game moves a piece (one square per step), the piece hops
      * there; a long move (leaving the castle, a capture, a surprise) is one high arc; a piece that only shifts on a
-     * shared square slides. The game itself is not slowed down: this only follows what the game already did.
+     * shared square slides. The game itself is not slowed down: this only follows what the game already did. On a long
+     * move (6 and 6 = 30 squares) the drawing can be a few squares behind; that is still a step, never an arc.
+     * A jump to the finish is always longer than {@link #STEPS_BEHIND}, because the home path is in between.
      *
      * @return {x, y, z, size, lift, squash, progress 0–1}
      */
-    private double[] animate(String id, String key, double[] at, long now) {
+    private double[] animate(String id, String key, int pos, double[] at, long now) {
         Motion m = motion.get(id);
         if (m == null) {
-            m = new Motion(); m.fx = m.tx = at[0]; m.fy = m.ty = at[1]; m.fz = m.tz = at[2]; m.fs = m.ts = at[3]; m.key = key; m.t0 = now - 10_000;
+            m = new Motion(); m.fx = m.tx = at[0]; m.fy = m.ty = at[1]; m.fz = m.tz = at[2]; m.fs = m.ts = at[3]; m.key = key; m.pos = pos; m.t0 = now - 10_000;
             motion.put(id, m);
         }
         if (at[0] != m.tx || at[1] != m.ty || at[2] != m.tz || at[3] != m.ts) {
@@ -478,10 +482,12 @@ public class BoardView3D extends JComponent implements GameObserver {
             boolean moved = !key.equals(m.key);
             long gap = now - m.changed;
             if (!moved) { m.dur = 220; m.h = 0; }                                                // shifted on a shared square
-            else if (dist <= 1.6) { m.dur = gap < 400 ? Math.max(60, Math.min(200, gap * .95)) : 170; m.h = .5; }   // one step: as fast as the game steps
+            else if (pos >= 0 && m.pos >= 0 && Math.abs(pos - m.pos) <= STEPS_BEHIND) {          // steps: as fast as the game steps, with a lower hop on a fast (long) move
+                m.dur = gap < 400 ? Math.max(60, Math.min(200, gap * .95)) : 170; m.h = .5 * Math.min(1, m.dur / 170);
+            }
             else { m.dur = Math.min(800, 300 + dist * 45); m.h = Math.min(3.2, .6 + dist * .3); }     // a jump over many squares
             if (moved) m.changed = now;
-            m.key = key; m.t0 = now; m.landed = -1;
+            m.key = key; m.pos = pos; m.t0 = now; m.landed = -1;
         }
         return position(m, now);
     }
