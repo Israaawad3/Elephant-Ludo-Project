@@ -22,6 +22,7 @@ import org.junit.runners.Suite;
     View.CertificateImageTest.class,    // Samah Hammoud – bonus: the certificate picture (CertificateImage)
     Model.QuestionReviewTest.class,     // Samah Hammoud – bonus: question review (QuestionReview)
     View.QuestionReviewCardTest.class,  // Samah Hammoud – bonus: the text of the review card (QuestionReviewCard)
+    Model.GameHighlightsTest.class,     // Samah Hammoud – bonus: game highlights (GameHighlights)
 })
 public class AllUnitTests {
 }
