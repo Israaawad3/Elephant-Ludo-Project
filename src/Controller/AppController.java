@@ -64,6 +64,10 @@ public final class AppController {
     }
     /** @return the administrator account */
     public AdminAccount admin() { return admin; }
+    /** The recording of the last started game (bonus: game replay), or null before the first game. */
+    private GameRecording recording;
+    /** @return the recording of the last started game, or null */
+    public GameRecording recording() { return recording; }
     /** @return the choices of the setup screen */
     public Setup setup() { return setup; }
     /** @return the difficulty filter last chosen on the history screen */
@@ -84,14 +88,14 @@ public final class AppController {
     public void setQFilter(String s, String l) { qSearch = s; qLevel = l; }
 
     /* ---------- navigation ---------- */
-    private static final Map<String, String> CRUMBS = Map.ofEntries(Map.entry("home", "Main menu"), Map.entry("setup", "New game"), Map.entry("game", "Game board"), Map.entry("results", "Game over"),
+    private static final Map<String, String> CRUMBS = Map.ofEntries(Map.entry("home", "Main menu"), Map.entry("setup", "New game"), Map.entry("game", "Game board"), Map.entry("results", "Game over"), Map.entry("replay", "Game over › Replay"),
         Map.entry("history", "Game history"), Map.entry("stats", "Statistics"), Map.entry("practice", "Practice questions"), Map.entry("rules", "Game rules"),
         Map.entry("login", "Question management › Administrator login"), Map.entry("questions", "Question management › Question bank"), Map.entry("qform", "Question management › Add / edit question"));
 
     /**
      * Shows a screen. Leaving the question management screens ends the administrator session (FR-AUT-05),
      * and the management screens show the login screen unless the administrator is logged in (FR-MNU-02).
-     * @param s the screen: home, setup, game, results, history, stats, practice, rules, login, questions or qform
+     * @param s the screen: home, setup, game, results, replay, history, stats, practice, rules, login, questions or qform
      */
     public void go(String s) {
         boolean inAdmin = s.equals("questions") || s.equals("qform");
@@ -104,6 +108,7 @@ public final class AppController {
             case "setup": v = new SetupPanel(this); break;
             case "game": v = new GamePanel(this, gameCtl); break;
             case "results": v = new ResultsPanel(this, lastResult); break;
+            case "replay": v = new ReplayPanel(this, recording); break;   // bonus: game replay
             case "history": v = new HistoryPanel(this); break;
             case "stats": v = new StatsPanel(this); break;
             case "practice": v = new PracticePanel(this); break;   // bonus: practice mode
@@ -136,6 +141,7 @@ public final class AppController {
     public void startGame() {
         Game game = new Game(setup.difficulty, setup.players(), new Random());
         game.turnSeconds = setup.turnSeconds; game.questionSeconds = setup.questionSeconds;   // optional timers (bonus)
+        recording = new GameRecording(game);   // bonus: game replay
         if (gameCtl != null) gameCtl.shutdown();
         gameCtl = new GameController(game, frame.dialogs(), bank, history, r -> SwingUtilities.invokeLater(() -> { lastResult = r; go("results"); }));
         go("game");
@@ -187,6 +193,7 @@ public final class AppController {
             return;
         }
         if (gameCtl != null) gameCtl.shutdown();
+        recording = new GameRecording(r.game);   // bonus: game replay
         gameCtl = new GameController(r.game, frame.dialogs(), bank, history, res -> SwingUtilities.invokeLater(() -> { lastResult = res; go("results"); }));
         go("game");
         gameCtl.resume(r.phase);
