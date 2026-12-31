@@ -14,7 +14,8 @@ import org.junit.runners.Suite;
     Model.BoardCreatorTest.class,       // Samar – unit tests of the Factory Method boards (BoardCreator)
     Model.HistoryStatsTest.class,       // Israa Awad – bonus: statistics of the saved games (HistoryStats)
     Model.PersonalRecordsTest.class,    // Israa Awad – bonus: personal records on the game-over screen (PersonalRecords)
-    Model.QuestionStatsTest.class       // Samar – bonus: question statistics for the administrator (QuestionStats)
+    Model.QuestionStatsTest.class,      // Samar – bonus: question statistics for the administrator (QuestionStats)
+    Model.QuestionStatsStoreTest.class  // Samar – bonus: the QuestionStats table of the database (QuestionStatsStore)
 })
 public class AllUnitTests {
 }
