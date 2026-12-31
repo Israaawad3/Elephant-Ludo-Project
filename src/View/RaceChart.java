@@ -55,6 +55,37 @@ class RaceChart extends JComponent {
         return a == Animal.RABBIT ? new Color(0xA87800) : Theme.board(a);
     }
 
+    /**
+     * Draws the chart of the whole game for the report (bonus).
+     *
+     * @return the picture as a Base64 PNG
+     */
+    static String png(GameRecording recording, Game game) throws java.io.IOException {
+        RaceChart chart = new RaceChart(recording, game, i -> { });
+        chart.setSize(1200, 480);
+        chart.index = recording.size() - 1;
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(1200, 530, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        g.setColor(Theme.PAPER);
+        g.fillRect(0, 0, 1200, 530);
+        chart.paintComponent(g);
+        Theme.quality(g);
+        g.setFont(Theme.body(20));
+        for (int p = 0; p < game.players.size(); p++) {     // whose line is whose
+            int left = LEFT + p * 285;
+            Widgets.paintBadge(g, game.players.get(p).animal, left, 490, 30, true);
+            g.setColor(color(game.players.get(p).animal));
+            g.setStroke(new BasicStroke(3.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10, DASHES[game.players.get(p).animal.ordinal()], 0));
+            g.draw(new Line2D.Double(left + 38, 505, left + 84, 505));
+            g.setColor(Theme.INK);
+            g.drawString(game.players.get(p).name, left + 94, 512);
+        }
+        g.dispose();
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "png", out);
+        return java.util.Base64.getEncoder().encodeToString(out.toByteArray());
+    }
+
     /** Moves the playhead. */
     void setIndex(int index) {
         this.index = index;
