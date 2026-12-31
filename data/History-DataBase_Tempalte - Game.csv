@@ -1,2 +1,17 @@
 gameID,difficulty,timestamp(DD/MM/YYYY; HH:MM:SS),1st_place_name,2nd_place_name,3rd_place_name,4rd_place_name,game_duration(HH:MM:SS)
 1,hard,19/10/2026;12:01:00 ,Mor,Noy,Safa,Muhammed,01:05:04
+2,easy,31/12/2026;15:30:45,Israa,Habib,,,00:04:27
+3,hard,31/12/2026;15:33:06,Samar,Samah,,,00:06:48
+4,medium,31/12/2026;15:35:34,Israa,Samah,,,00:09:17
+5,medium,31/12/2026;15:42:32,Habib,Rex,Samar,,00:11:40
+6,hard,31/12/2026;15:42:32,Max,Israa,,,00:06:51
+7,hard,31/12/2026;15:44:15,Lina,Adam,Noa,Omar,00:17:57
+8,hard,31/12/2026;15:44:35,Samar,Samah,Israa,Habib,00:18:18
+9,easy,31/12/2026;15:45:06,Noa,Zoe,Tiny,Max,00:11:53
+10,easy,31/12/2026;15:53:32,Samah,Samar,Robo,,00:09:10
+11,hard,31/12/2026;15:57:54,Yara,Habib,Rex,,00:13:07
+12,hard,31/12/2026;15:59:05,Samah,Tiny,Hard Bot,Israa,00:16:26
+13,medium,31/12/2026;16:00:14,Omar,Noa,Lina,,00:17:31
+14,easy,31/12/2026;16:05:49,Adam,Omar,Yara,Lina,00:12:09
+15,medium,31/12/2026;16:14:26,Habib,Samah,Samar,Israa,00:29:11
+16,medium,31/12/2026;16:16:49,Habib,Hard Bot,Medium Bot,Easy Bot,00:18:46
