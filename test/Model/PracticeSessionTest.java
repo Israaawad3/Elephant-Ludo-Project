@@ -21,6 +21,7 @@ import org.junit.Test;
  * only the chosen level, mixed and without repeats, moving from question to question, the score and its comment at their
  * boundaries (80 % and 50 %), and what is refused. The questions are made in memory – no database.
  * Test IDs PS-01 … PS-28, one assert each. Developer: Samar.
+ * PS-29 … PS-36, stopping a round before its end. Developer: Habib.
  */
 public class PracticeSessionTest {
     private static final long SEED = 2026;
@@ -262,5 +263,66 @@ public class PracticeSessionTest {
     public void wrongListIsReadOnly() {
         easy.answer(false);
         easy.wrong().clear();
+    }
+
+    /* ---------- stopping a round ---------- */
+
+    /** PS-29: a stopped round is finished. */
+    @Test
+    public void stoppedRoundIsFinished() {
+        easy.stop();
+        assertTrue(easy.finished());
+    }
+
+    /** PS-30: a stopped round has no current question. */
+    @Test
+    public void stoppedRoundHasNoCurrentQuestion() {
+        easy.stop();
+        assertNull(easy.current());
+    }
+
+    /** PS-31: the score of a stopped round counts only the answered questions. */
+    @Test
+    public void stoppedRoundScoresTheAnswersSoFar() {
+        PracticeSession s = answered(4, 3);
+        s.stop();
+        assertEquals("3 of 4 right (75 %)", s.scoreText());
+    }
+
+    /** PS-32: the comment of a stopped round says how far the player came. */
+    @Test
+    public void stoppedRoundSaysHowManyWereAnswered() {
+        PracticeSession s = answered(4, 3);
+        s.stop();
+        assertEquals("You stopped after 4 of 10 questions.", s.verdict());
+    }
+
+    /** PS-33: a new round is not stopped. */
+    @Test
+    public void newRoundIsNotStopped() {
+        assertFalse(easy.stopped());
+    }
+
+    /** PS-34: stopping with one question left (9 of 10 answered) counts as stopped. */
+    @Test
+    public void stopBeforeTheLastQuestionCounts() {
+        PracticeSession s = answered(9, 9);
+        s.stop();
+        assertTrue(s.stopped());
+    }
+
+    /** PS-35: stopping after the last question changes nothing: the round was completed. */
+    @Test
+    public void stopAfterTheLastQuestionIsNotStopped() {
+        PracticeSession s = answered(10, 8);
+        s.stop();
+        assertFalse(s.stopped());
+    }
+
+    /** PS-36: a stopped round takes no more answers. */
+    @Test(expected = IllegalStateException.class)
+    public void stoppedRoundRefusesAnswers() {
+        easy.stop();
+        easy.answer(true);
     }
 }
