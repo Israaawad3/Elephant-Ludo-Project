@@ -96,6 +96,12 @@ public class ResultsPanel extends JPanel implements MainFrame.Screen {
         JPanel under = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0)), more = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
         under.setOpaque(false);
         more.setOpaque(false);
+        if (app.recording() != null) {
+            Widgets.Ticket replay = new Widgets.Ticket("Watch replay", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.SMALL);
+            replay.setToolTipText("Watch this game again, with the race chart");
+            replay.addActionListener(e -> app.go("replay"));
+            under.add(replay);
+        }
         under.add(certificate);
         List<Question> asked = app.gameController() == null ? List.of() : QuestionReview.of(app.bank().all(), app.gameController().game().usedQuestions);
         if (!asked.isEmpty()) {                              // an Easy game has no questions
