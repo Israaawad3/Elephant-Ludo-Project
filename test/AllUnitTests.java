@@ -23,6 +23,7 @@ import org.junit.runners.Suite;
     Model.QuestionReviewTest.class,     // Samah Hammoud – bonus: question review (QuestionReview)
     View.QuestionReviewCardTest.class,  // Samah Hammoud – bonus: the text of the review card (QuestionReviewCard)
     Model.GameHighlightsTest.class,     // Samah Hammoud – bonus: game highlights (GameHighlights)
+    Model.GameRecordingTest.class,      // Samah Hammoud – bonus: game replay (GameRecording)
 })
 public class AllUnitTests {
 }
