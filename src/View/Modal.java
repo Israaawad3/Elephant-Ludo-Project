@@ -32,6 +32,23 @@ public class Modal {
     private Component previousGlass;
     private SecondaryLoop loop;
     private boolean closed, entered, coversCard;
+    /** back from another window: the keys must reach the card on top, also if it changed meanwhile (time ran out) */
+    private final WindowAdapter onReturn =
+            new WindowAdapter() {
+                @Override
+                public void windowGainedFocus(WindowEvent e) {
+                    SwingUtilities.invokeLater(Modal.this::focusCard);
+                }
+            };
+
+    /** the focus never stays on a button behind the card (it can jump there when the focused answer is locked) */
+    private final java.beans.PropertyChangeListener focusGuard =
+            e -> {
+                Object now = e.getNewValue();
+                if (now instanceof Component && SwingUtilities.getWindowAncestor((Component) now) == SwingUtilities.getWindowAncestor(this.overlay))
+                    SwingUtilities.invokeLater(this::focusCard);
+            };
+
     /** an animal picture drawn behind the card, positioned relative to the paper */
     private static class Art {
         String image;
@@ -127,6 +144,9 @@ public class Modal {
                     if (f != null) f.requestFocusInWindow();
                 });
         if (closed) return;
+        frame.addWindowFocusListener(onReturn);
+        KeyboardFocusManager focus = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+        focus.addPropertyChangeListener("permanentFocusOwner", focusGuard);
         loop = Toolkit.getDefaultToolkit().getSystemEventQueue().createSecondaryLoop();
         entered = true;
         loop.enter();
@@ -148,6 +168,8 @@ public class Modal {
     public void dispose() {
         if (closed) return;
         closed = true;
+        frame.removeWindowFocusListener(onReturn);
+        KeyboardFocusManager.getCurrentKeyboardFocusManager().removePropertyChangeListener("permanentFocusOwner", focusGuard);
         overlay.setVisible(false);
         JRootPane root = frame.getRootPane();
         if (previousGlass != null) {
@@ -162,9 +184,18 @@ public class Modal {
         frame.repaint();
     }
 
+    /** Gives the focus to the first usable button, unless something on this card already has it. */
+    private void focusCard() {
+        if (closed || !overlay.isShowing()) return;
+        Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        if (owner != null && owner.isFocusable() && SwingUtilities.isDescendingFrom(owner, overlay)) return;
+        Component f = firstButton(card);
+        if (f != null) f.requestFocusInWindow();
+    }
+
     private static Component firstButton(Container c) {
         for (Component x : c.getComponents()) {
-            if (x instanceof AbstractButton && x.isEnabled() && x.isShowing()) return x;
+            if (x instanceof AbstractButton && x.isEnabled() && x.isFocusable() && x.isShowing()) return x;
             if (x instanceof Container) {
                 Component r = firstButton((Container) x);
                 if (r != null) return r;
