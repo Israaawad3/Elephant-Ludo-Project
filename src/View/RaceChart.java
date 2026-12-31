@@ -3,9 +3,11 @@ package View;
 import Model.Animal;
 import Model.Game;
 import Model.GameRecording;
+import Model.KeyMoment;
 import java.awt.*;
 import java.awt.event.*;
 import java.awt.geom.*;
+import java.util.List;
 import java.util.function.IntConsumer;
 import javax.swing.*;
 
@@ -19,6 +21,7 @@ class RaceChart extends JComponent {
     private static final float[][] DASHES = {null, {10, 4}, {3, 3}, {14, 4, 3, 4}};
     private final GameRecording recording;
     private final Game game;
+    private final List<KeyMoment> moments;
     private int index;
 
     /**
@@ -29,6 +32,7 @@ class RaceChart extends JComponent {
     RaceChart(GameRecording recording, Game game, IntConsumer jump) {
         this.recording = recording;
         this.game = game;
+        this.moments = KeyMoment.of(recording, game);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         setToolTipText("Click or drag to jump to a moment of the game");
         MouseAdapter mouse = new MouseAdapter() {
@@ -89,12 +93,30 @@ class RaceChart extends JComponent {
             line(g, p, index, recording.size() - 1, new Color(c.getRed(), c.getGreen(), c.getBlue(), 70)); // still to come
             line(g, p, 0, index, c);
         }
+        for (KeyMoment m : moments) mark(g, m);
         g.setColor(Theme.INK);
         g.setStroke(new BasicStroke(1.5f));
         g.draw(new Line2D.Double(x(index), TOP - 6, x(index), getHeight() - BOTTOM + 6));
         for (int p = 0; p < game.players.size(); p++)
             Widgets.paintBadge(g, game.players.get(p).animal, x(index) - BADGE / 2.0, y(recording.percent(index, p)) - BADGE / 2.0, BADGE, true);
         g.dispose();
+    }
+
+    /** Marks a key moment (bonus): a dot on the player's line (filled = home, open = lost), a small tick at the bottom for a new leader. */
+    private void mark(Graphics2D g, KeyMoment m) {
+        Color c = color(game.players.get(m.player).animal);
+        double mx = x(m.frame), my = y(recording.percent(m.frame, m.player));
+        g.setStroke(new BasicStroke(2));
+        if (m.type == KeyMoment.Type.NEW_LEADER) {
+            g.setColor(c);
+            g.draw(new Line2D.Double(mx, getHeight() - BOTTOM + 2, mx, getHeight() - 2));
+            return;
+        }
+        Shape dot = new Ellipse2D.Double(mx - 3.5, my - 3.5, 7, 7);
+        g.setColor(m.type == KeyMoment.Type.FINISH ? c : Theme.PAPER);
+        g.fill(dot);
+        g.setColor(c);
+        g.draw(dot);
     }
 
     private void line(Graphics2D g, int player, int from, int to, Color color) {
