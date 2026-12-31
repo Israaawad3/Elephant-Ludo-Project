@@ -20,6 +20,7 @@ import org.junit.runners.Suite;
     Model.PracticeSessionTest.class,    // Samar – bonus: practice mode (PracticeSession)
     Model.CertificateTest.class,        // Samah Hammoud – bonus: winner certificate (Certificate)
     View.CertificateImageTest.class,    // Samah Hammoud – bonus: the certificate picture (CertificateImage)
+    Model.QuestionReviewTest.class,     // Samah Hammoud – bonus: question review (QuestionReview)
 })
 public class AllUnitTests {
 }
