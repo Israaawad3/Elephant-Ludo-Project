@@ -3,8 +3,10 @@ package View;
 import Controller.AppController;
 import Model.Game;
 import Model.GameRecording;
+import Model.GameReport;
 import Model.KeyMoment;
 import Model.Player;
+import Model.QuestionReview;
 import java.awt.*;
 import java.util.List;
 import javax.swing.*;
@@ -84,6 +86,8 @@ public class ReplayPanel extends JPanel implements MainFrame.Screen {
         side.add(controls);
         JPanel extras = Widgets.row(6);
         extras.add(button("Next highlight", "Jump to the next capture, finished piece or new leader", false, this::nextHighlight));
+        extras.add(Box.createHorizontalStrut(6));
+        extras.add(button("Save report", "Save this game as a web page: ranking, race chart, key moments and questions", false, () -> saveReport(app)));
         extras.add(Widgets.glue());
         side.add(Box.createVerticalStrut(6));
         side.add(extras);
@@ -105,6 +109,21 @@ public class ReplayPanel extends JPanel implements MainFrame.Screen {
     public void leaving() {
         timer.stop();
         board.stop();
+    }
+
+    /** Game report (bonus): saves the page where the user chooses, and reports the result. */
+    private void saveReport(AppController app) {
+        pause();
+        java.io.File file = Widgets.chooseFile(this, "Save game report", true, "ludo_game_report.html", "html");
+        if (file == null) return;
+        try {
+            Game game = app.gameController().game();
+            String html = GameReport.html(game, recording, QuestionReview.of(app.bank().all(), game.usedQuestions), RaceChart.png(recording, copy));
+            java.nio.file.Files.writeString(file.toPath(), html);
+            app.frame().toast("Report saved – open it in a browser", false);
+        } catch (Exception ex) {
+            app.frame().toast("The report could not be saved: " + ex.getMessage(), true);
+        }
     }
 
     /** @return the players in two columns: symbol, name and how far they are */
