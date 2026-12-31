@@ -123,6 +123,30 @@ public class Modal {
     }
 
     /**
+     * Lets a key do something on this card, wherever the keyboard focus is in the window. It works only while this card
+     * is the one on top, and not together with Ctrl, Alt or Cmd (so Cmd+C is never taken for the letter C).
+     *
+     * @param stroke the key
+     * @param action what it does
+     * @return this card, for chaining
+     */
+    public Modal onKey(KeyStroke stroke, Runnable action) {
+        String name = "modal-key-" + stroke;
+        overlay.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(stroke, name);
+        overlay.getActionMap()
+                .put(
+                        name,
+                        new AbstractAction() {
+                            @Override
+                            public void actionPerformed(ActionEvent e) {
+                                int other = ActionEvent.CTRL_MASK | ActionEvent.ALT_MASK | ActionEvent.META_MASK;
+                                if (!closed && (e.getModifiers() & other) == 0) action.run();
+                            }
+                        });
+        return this;
+    }
+
+    /**
      * Shows the card and <b>blocks until {@link #dispose()} is called</b> (by one of its buttons), like a modal
      * dialog. The window keeps repainting meanwhile. Must be called on the Swing event thread.
      *

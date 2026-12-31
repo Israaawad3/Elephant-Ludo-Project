@@ -5,6 +5,7 @@ import Model.*;
 import javax.swing.*;
 import javax.swing.border.*;
 import java.awt.*;
+import java.awt.event.KeyEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.util.List;
 import java.util.concurrent.atomic.*;
@@ -33,6 +34,69 @@ public class GameDialogs implements GameUI {
     }
 
     /* ---------- question ---------- */
+
+    /** The letters that choose an answer: a–d, A–D and the letters the same keys type with a Hebrew layout (ש, נ, ב, ג). */
+    private static final String[] ANSWER_LETTERS = {"aA\u05E9", "bB\u05E0", "cC\u05D1", "dD\u05D2"};
+    /** After the answer is shown, Enter waits this long (ms), so a double press cannot skip the explanation. */
+    private static final int ENTER_PAUSE = 600;
+
+    /**
+     * Which answer a key chooses on the question card (bonus: keyboard).
+     *
+     * @param keyCode the key code ({@code KeyEvent.VK_…}), or VK_UNDEFINED for a typed character
+     * @param ch the character it types, or {@code KeyEvent.CHAR_UNDEFINED}
+     * @return 0–3 for A–D, 1–4 (also on the numeric keypad) and the same keys with a Hebrew layout, otherwise −1
+     */
+    public static int answerKey(int keyCode, char ch) {
+        for (int i = 0; i < 4; i++)
+            if (ANSWER_LETTERS[i].indexOf(ch) >= 0 || ch == '1' + i) return i;
+        if (keyCode >= KeyEvent.VK_A && keyCode <= KeyEvent.VK_D) return keyCode - KeyEvent.VK_A;
+        if (keyCode >= KeyEvent.VK_1 && keyCode <= KeyEvent.VK_4) return keyCode - KeyEvent.VK_1;
+        if (keyCode >= KeyEvent.VK_NUMPAD1 && keyCode <= KeyEvent.VK_NUMPAD4) return keyCode - KeyEvent.VK_NUMPAD1;
+        return -1;
+    }
+
+    /** Connects A–D and 1–4 to the four answers: by key code and by typed character, so every keyboard layout works. */
+    private static void answerKeys(Modal m, Option[] opts) {
+        int[] codes = {
+            KeyEvent.VK_A, KeyEvent.VK_B, KeyEvent.VK_C, KeyEvent.VK_D, KeyEvent.VK_1, KeyEvent.VK_2, KeyEvent.VK_3, KeyEvent.VK_4,
+            KeyEvent.VK_NUMPAD1, KeyEvent.VK_NUMPAD2, KeyEvent.VK_NUMPAD3, KeyEvent.VK_NUMPAD4
+        };
+        for (int code : codes) {
+            Option o = opts[answerKey(code, KeyEvent.CHAR_UNDEFINED)];
+            m.onKey(KeyStroke.getKeyStroke(code, 0), o::choose);
+        }
+        for (char ch : (String.join("", ANSWER_LETTERS) + "1234").toCharArray()) {
+            Option o = opts[answerKey(KeyEvent.VK_UNDEFINED, ch)];
+            m.onKey(KeyStroke.getKeyStroke(ch), o::choose);
+        }
+    }
+
+    /** Tells a real press of Enter from the repeats of a key that is held down, so one press never does two things. */
+    private static final class EnterKey {
+        private boolean down;
+        private long last = -10_000, blockedUntil;
+
+        /** @return true if this is a new press that may act now */
+        boolean pressed() {
+            long now = System.nanoTime() / 1_000_000;
+            boolean repeat = down && now - last < 2_000 || now - last < 60;    // some systems send release + press while a key is held
+            down = true;
+            last = now;
+            return !repeat && now >= blockedUntil;
+        }
+
+        void released() {
+            down = false;
+            last = System.nanoTime() / 1_000_000;
+        }
+
+        /** Enter does nothing for a moment (the answer has just appeared). */
+        void pause() {
+            blockedUntil = System.nanoTime() / 1_000_000 + ENTER_PAUSE;
+        }
+    }
+
     @Override
     public boolean askQuestion(Question q) { return askQuestion(q, 0); }
 
@@ -104,6 +168,7 @@ public class GameDialogs implements GameUI {
                     m.body.add(Box.createVerticalStrut(12));
                     Option[] opts = new Option[4];
                     AtomicInteger chosen = new AtomicInteger(-1);
+                    EnterKey enter = new EnterKey();
                     Widgets.Ticket confirm =
                             new Widgets.Ticket(
                                     "Confirm",
@@ -132,6 +197,18 @@ public class GameDialogs implements GameUI {
                     m.body.add(fb);
                     m.body.add(Box.createVerticalStrut(14));
                     m.body.add(Widgets.row(0, Widgets.glue(), confirm, Widgets.glue()));
+                    m.body.add(Box.createVerticalStrut(8));
+                    JLabel keys = Widgets.label("Keyboard: A–D or 1–4 choose · Enter confirms", Theme.body(15), Theme.MUTED);
+                    m.body.add(Widgets.row(0, Widgets.glue(), keys, Widgets.glue()));
+                    answerKeys(m, opts);
+                    m.onKey(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0, true), enter::released);
+                    m.onKey(
+                            KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0),
+                            () -> {
+                                if (!enter.pressed() || !confirm.isEnabled()) return;   // nothing chosen yet, or the key is held down
+                                Sound.play(Sound.Effect.CLICK);
+                                confirm.doClick(0);
+                            });
                     confirm.addActionListener(
                             e -> {
                                 if (confirm.getText().equals("CONTINUE")) {
@@ -168,6 +245,8 @@ public class GameDialogs implements GameUI {
                                                 : "<br><b>Why:</b> " + esc(q.explanation)));   // the educational part: why the answer is right
                                 fb.setVisible(true);
                                 confirm.setText("CONTINUE");
+                                keys.setText("Keyboard: Enter continues");
+                                enter.pause();
                                 m.pack();
                                 m.setLocationRelativeTo(frame);
                                 confirm.requestFocusInWindow();
@@ -189,6 +268,8 @@ public class GameDialogs implements GameUI {
                             fb.setVisible(true);
                             confirm.setEnabled(true);
                             confirm.setText("CONTINUE");
+                            keys.setText("Keyboard: Enter continues");
+                            enter.pause();                                     // an Enter meant as Confirm must not skip the explanation
                             m.pack();
                             m.setLocationRelativeTo(frame);
                             confirm.requestFocusInWindow();
@@ -220,6 +301,14 @@ public class GameDialogs implements GameUI {
             setAlignmentX(0);
             setMaximumSize(new Dimension(Integer.MAX_VALUE, 80));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        }
+
+        /** Chooses this answer from the keyboard, like a click; does nothing once the question is answered. */
+        void choose() {
+            if (getActionListeners().length == 0 || sel) return;                // locked, or already chosen (the key is held down)
+            Sound.play(Sound.Effect.CLICK);
+            requestFocusInWindow();                                             // Space and Tab go on from the chosen answer
+            doClick(0);
         }
 
         void setSelectedState(boolean b) {
