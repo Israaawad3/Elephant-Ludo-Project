@@ -4,8 +4,10 @@ import Controller.AppController;
 import Model.Difficulty;
 import Model.PracticeSession;
 import Model.QuestionBank;
+import Model.Question;
 import javax.swing.*;
 import java.awt.*;
+import java.util.Random;
 
 /**
  * Practice screen (bonus: practice mode): the player chooses a question level and practises up to
@@ -38,12 +40,28 @@ public class PracticePanel extends JPanel implements MainFrame.Screen {
         f.add(Widgets.left(info));
         f.add(Box.createVerticalStrut(18));
         Widgets.Ticket back = Widgets.back("Main menu"); back.onPaper(); back.addActionListener(e -> app.go("home"));
-        f.add(Widgets.row(10, back, Widgets.glue()));
+        Widgets.Ticket start = new Widgets.Ticket("Start practice", Widgets.Ticket.Variant.LIME, Widgets.Ticket.Size.NORMAL);
+        start.addActionListener(e -> play());
+        f.add(Widgets.row(10, back, Widgets.glue(), start));
         col.add(paper);
         GridBagConstraints gc = new GridBagConstraints(); gc.gridx = 0; gc.insets = new Insets(0, 0, 0, 40);
         add(new Widgets.Picture("rabbit_sit.png", 230), gc);
         gc.gridx = 1; gc.insets = new Insets(0, 0, 0, 0); add(col, gc);
         showLevels();
+    }
+
+    /**
+     * Plays one round: the question cards one after another (each card waits for the answer, like a modal dialog),
+     * then the score. Nothing is saved: practice answers are not counted in the question statistics.
+     */
+    private void play() {
+        PracticeSession round = new PracticeSession(bank.all(), level, new Random());
+        if (round.size() == 0) { app.frame().toast("There are no " + level.label.toLowerCase() + " questions to practise", true); return; }
+        while (!round.finished()) {
+            Question q = round.current();
+            round.answer(app.dialogs().practiceQuestion(q, "question " + round.number() + " of " + round.size()));
+        }
+        app.frame().toast("Practice finished: " + round.scoreText(), false);
     }
 
     /** Shows the three level buttons (the chosen one pressed) and how many questions the chosen level has. */

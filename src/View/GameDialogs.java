@@ -108,11 +108,23 @@ public class GameDialogs implements GameUI {
      * @return true if the answer was right
      */
     @Override
-    public boolean askQuestion(Question q, int seconds) {
+    public boolean askQuestion(Question q, int seconds) { return ask(q, seconds, null); }
+
+    /**
+     * Shows the question card for practice mode (bonus): the same card as in a game, with the explanation after the
+     * answer, but no piece moves, so the card says nothing about steps. There is no time limit.
+     * @param q the question
+     * @param counter the place in the round, for example "Question 3 of 10"
+     * @return true if the answer was right
+     */
+    public boolean practiceQuestion(Question q, String counter) { return ask(q, 0, counter); }
+
+    /** The question card of a game ({@code practice} null) or of practice mode ({@code practice} = "Question 3 of 10"). */
+    private boolean ask(Question q, int seconds, String practice) {
         AtomicBoolean result = new AtomicBoolean();
         onEdt(
                 () -> {
-                    Modal m = new Modal(frame, "Question time!");
+                    Modal m = new Modal(frame, practice == null ? "Question time!" : "Practice – " + practice);
                     m.art("frog_cheer.png", 0.90, 0.0, 190, 0, -58, 3)
                             .art("rabbit_sit.png", 0.0, 0.93, 230, -62, 0, -2)
                             .art("bird_edge.png", 1.0, 0.86, 150, 58, 40, 2);
@@ -156,7 +168,7 @@ public class GameDialogs implements GameUI {
                     m.body.add(Box.createVerticalStrut(6));
                     m.body.add(
                             Modal.text(
-                                    "Correct: "
+                                    practice != null ? "Practice: no piece moves · No time limit" : "Correct: "
                                             + st
                                             + " forward · Wrong: "
                                             + st
@@ -227,7 +239,9 @@ public class GameDialogs implements GameUI {
                                 fb.setKind(ok ? "info" : "err");
                                 String check = Theme.symbolHtml("✓"), cross = Theme.symbolHtml("✗");
                                 fb.setText(
-                                        (ok
+                                        (practice != null
+                                                ? (ok ? "<b>" + check + " Correct!</b>" : "<b>" + cross + " Wrong. The correct answer is marked " + check + ".</b>")
+                                                : ok
                                                 ? "<b>"
                                                         + check
                                                         + " Correct! The piece moves "
