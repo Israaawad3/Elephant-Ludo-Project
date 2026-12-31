@@ -799,7 +799,7 @@ public class EngineTest {
         pauseInAMoveChecks();
         botStrategyChecks();
         HistoryRepository.LoadResult lr = repo.load();
-        check(lr.records.size() == 1 && lr.records.get(0).places[0].equals("Mor"), "template CSV row is read");
+        check(lr.invalidRows == 0 && !lr.records.isEmpty() && lr.records.get(0).places[0].equals("Mor"), "template CSV row is read, and every played game after it is valid");
 
         // board geometry per level
         for (Difficulty d : Difficulty.values()) {
