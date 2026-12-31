@@ -31,8 +31,7 @@ public class Modal {
     private final List<Art> arts = new ArrayList<>();
     private Component previousGlass;
     private SecondaryLoop loop;
-    private boolean closed, entered;
-
+    private boolean closed, entered, coversCard;
     /** an animal picture drawn behind the card, positioned relative to the paper */
     private static class Art {
         String image;
@@ -117,6 +116,7 @@ public class Modal {
         if (closed) return;
         JRootPane root = frame.getRootPane();
         previousGlass = root.getGlassPane();
+        coversCard = previousGlass instanceof Overlay && previousGlass.isVisible();   // "Exit Ludo?" over an open question
         root.setGlassPane(overlay);
         overlay.setVisible(true);
         overlay.revalidate();
@@ -152,7 +152,11 @@ public class Modal {
         JRootPane root = frame.getRootPane();
         if (previousGlass != null) {
             root.setGlassPane(previousGlass);
-            previousGlass.setVisible(false);
+            previousGlass.setVisible(coversCard);                      // the card below comes back, so it can still be answered
+            if (coversCard) {
+                Component f = firstButton((Container) previousGlass);
+                if (f != null) f.requestFocusInWindow();
+            }
         }
         if (loop != null && entered) loop.exit();
         frame.repaint();
