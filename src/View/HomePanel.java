@@ -105,9 +105,18 @@ public class HomePanel extends JPanel implements MainFrame.Screen {
                         Icons.Kind.CHART,
                         false);
         stats.setToolTipText("Wins, win rates and game times of every player, from the game history");
+        Widgets.Ticket practice =                                                // bonus: practice mode, next to Game rules (the menu keeps its height)
+                new Widgets.Ticket(
+                        "Practice",
+                        Widgets.Ticket.Variant.CREAM,
+                        Widgets.Ticket.Size.NORMAL,
+                        Icons.Kind.BOOK,
+                        false);
+        practice.setToolTipText("Answer 10 questions of one level without a game, with the explanation after each answer");
         nw.addActionListener(e -> app.go("setup"));
         hist.addActionListener(e -> app.go("history"));
         stats.addActionListener(e -> app.go("stats"));
+        practice.addActionListener(e -> app.go("practice"));
         rules.addActionListener(e -> app.showRules("home"));
         admin.addActionListener(e -> app.go("login"));
         exit.addActionListener(e -> app.exitRequested());
@@ -115,10 +124,11 @@ public class HomePanel extends JPanel implements MainFrame.Screen {
         if (cont != null) buttons.add(1, cont);
         for (Widgets.Ticket t : buttons) {
             int h = t.getPreferredSize().height;
-            JPanel holder = new JPanel(t == hist ? new GridLayout(1, 2, 12, 0) : new BorderLayout());
+            JPanel holder = new JPanel(t == hist || t == rules ? new GridLayout(1, 2, 12, 0) : new BorderLayout());
             holder.setOpaque(false);
             holder.add(t);
             if (t == hist) holder.add(stats);
+            if (t == rules) holder.add(practice);
             holder.setAlignmentX(0);
             holder.setMaximumSize(new Dimension(MENU_WIDTH, h));
             holder.setPreferredSize(new Dimension(MENU_WIDTH, h));

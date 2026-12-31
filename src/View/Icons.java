@@ -15,6 +15,7 @@ public final class Icons {
         DIE,
         TROPHY,
         CHART,
+        BOOK,
         HELP,
         LOCK,
         EXIT,
@@ -76,6 +77,15 @@ public final class Icons {
                 g.draw(new RoundRectangle2D.Double(4, 13, 4, 8, 1, 1));
                 g.draw(new RoundRectangle2D.Double(10, 4, 4, 17, 1, 1));
                 g.draw(new RoundRectangle2D.Double(16, 9, 4, 12, 1, 1));
+                break;
+            case BOOK:   // an open book: the practice button (bonus: practice mode)
+                {
+                    Path2D p = new Path2D.Double();
+                    p.moveTo(12, 6); p.curveTo(9, 4, 5, 4, 3, 5); p.lineTo(3, 19); p.curveTo(5, 18, 9, 18, 12, 20);
+                    p.curveTo(15, 18, 19, 18, 21, 19); p.lineTo(21, 5); p.curveTo(19, 4, 15, 4, 12, 6); p.closePath();
+                    g.draw(p);
+                    g.draw(new Line2D.Double(12, 6, 12, 20));
+                }
                 break;
             case LOCK:
                 g.draw(new RoundRectangle2D.Double(5, 11, 14, 10, 4, 4));
