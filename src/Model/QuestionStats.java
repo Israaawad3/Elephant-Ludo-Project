@@ -43,4 +43,62 @@ public final class QuestionStats {
 
     /** @return the text for the question bank table, for example "60 % (12/20)", or "–" when there are no answers */
     public String text() { return asked == 0 ? "–" : ratePercent() + " % (" + correct + "/" + asked + ")"; }
+
+    // ---- level warning: does the question fit its level? ----
+
+    /** A question gets a warning only after this many answers, so that a few guesses do not decide. */
+    public static final int MIN_ANSWERS = 10;
+
+    /** What the answers say about the level of a question. */
+    public enum Warning {
+        /** No warning: too few answers, or the rate fits the level. */
+        NONE(""),
+        /** Fewer players answer it right than its level expects. */
+        TOO_HARD("Too hard?"),
+        /** More players answer it right than its level expects. */
+        TOO_EASY("Too easy?");
+        /** The short text for the question bank table (empty for {@link #NONE}). */
+        public final String label;
+        Warning(String label) { this.label = label; }
+    }
+
+    /**
+     * Below this rate (in %) a question is too hard for its level: Easy 40, Medium 25 (a random guess of
+     * four answers is right 25 % of the time), Hard 0 (a hard question may be hard).
+     * @param level the level of the question
+     * @return the lowest rate that fits the level
+     */
+    public static int tooHardBelow(Difficulty level) { return level == Difficulty.EASY ? 40 : level == Difficulty.MEDIUM ? 25 : 0; }
+
+    /**
+     * From this rate (in %) on a question is too easy for its level: Easy never (101), Medium 90, Hard 80.
+     * @param level the level of the question
+     * @return the rate from which the question is too easy for the level
+     */
+    public static int tooEasyFrom(Difficulty level) { return level == Difficulty.EASY ? 101 : level == Difficulty.MEDIUM ? 90 : 80; }
+
+    /**
+     * Compares the rounded rate ({@link #ratePercent()}, the number the administrator sees) with the limits of the level.
+     * @param level the level of the question
+     * @return the warning, or {@link Warning#NONE} with fewer than {@link #MIN_ANSWERS} answers
+     */
+    public Warning warning(Difficulty level) {
+        if (asked < MIN_ANSWERS) return Warning.NONE;
+        int rate = ratePercent();
+        if (rate < tooHardBelow(level)) return Warning.TOO_HARD;
+        if (rate >= tooEasyFrom(level)) return Warning.TOO_EASY;
+        return Warning.NONE;
+    }
+
+    /**
+     * @param level the level of the question
+     * @return the explanation of the warning for the tooltip, or "" when there is no warning
+     */
+    public String warningText(Difficulty level) {
+        switch (warning(level)) {
+            case TOO_HARD: return "Only " + ratePercent() + " % of " + asked + " answers were right – maybe too hard for " + level.label + ". Check the question and the correct answer, or choose a harder level.";
+            case TOO_EASY: return ratePercent() + " % of " + asked + " answers were right – maybe too easy for " + level.label + ". Consider an easier level.";
+            default: return "";
+        }
+    }
 }
