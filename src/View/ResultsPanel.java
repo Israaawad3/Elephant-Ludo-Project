@@ -26,7 +26,7 @@ public class ResultsPanel extends JPanel implements MainFrame.Screen {
         boolean tight = !records.isEmpty() && ranked.size() > 2;                 // smaller rows, so the buttons stay visible at 1100×700
         col.add(Box.createVerticalStrut(tight ? 6 : 18));
         for (int i = 0; i < ranked.size(); i++) {
-            col.add(new RankRow(i + 1, ranked.get(i), tight ? 54 : 64));
+            col.add(new RankRow(i + 1, ranked.get(i), GameHighlights.of(ranked.get(i), ranked), tight ? 54 : 64));
             col.add(Box.createVerticalStrut(tight ? 5 : 10));
         }
         col.add(
@@ -243,10 +243,13 @@ public class ResultsPanel extends JPanel implements MainFrame.Screen {
     static class RankRow extends JComponent {
         private final int n;
         private final Player p;
+        private final List<String> awards;
 
-        RankRow(int n, Player p, int height) {
+        RankRow(int n, Player p, List<String> awards, int height) {
             this.n = n;
             this.p = p;
+            this.awards = awards;                    // bonus: game highlights
+            if (!awards.isEmpty()) setToolTipText(String.join(" · ", awards));
             setPreferredSize(new Dimension(600, height));
             setMaximumSize(new Dimension(640, height));
             setAlignmentX(0);
@@ -290,7 +293,8 @@ public class ResultsPanel extends JPanel implements MainFrame.Screen {
                 sw = g.getFontMetrics().stringWidth(stats);
             }
             int statsX = right - sw;
-            g.drawString(stats, statsX, h / 2 + 11);
+            g.drawString(stats, statsX, awards.isEmpty() ? h / 2 + 11 : h / 2 + 17);
+            paintAwards(g, right, h / 2 - 18, nameEnd + 16);
             if (n == 1)
                 Icons.symbol(
                         g,
@@ -300,6 +304,26 @@ public class ResultsPanel extends JPanel implements MainFrame.Screen {
                         30,
                         new Color(0xB8860B));
             g.dispose();
+        }
+
+        /**
+         * The awards (bonus) as small lime labels above the statistics, right-aligned. An award that would reach the
+         * name is left out; the tooltip of the row lists all of them.
+         */
+        private void paintAwards(Graphics2D g, int right, int y, int minX) {
+            g.setFont(Theme.bodyBold(12));
+            FontMetrics fm = g.getFontMetrics();
+            int x = right;
+            for (String award : awards) {
+                int w = fm.stringWidth(award) + 16;
+                if (x - w < minX) break;
+                x -= w;
+                g.setColor(Theme.LIME);
+                g.fill(new RoundRectangle2D.Double(x, y, w, 18, 18, 18));
+                g.setColor(Theme.INK);
+                g.drawString(award, x + 8, y + 13);
+                x -= 6;
+            }
         }
     }
 }
