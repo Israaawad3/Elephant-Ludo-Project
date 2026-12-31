@@ -17,7 +17,8 @@ import org.junit.runners.Suite;
     Model.QuestionStatsTest.class,      // Samar – bonus: question statistics for the administrator (QuestionStats)
     Model.QuestionStatsStoreTest.class, // Samar – bonus: the QuestionStats table of the database (QuestionStatsStore)
     Controller.QuestionCountingTest.class, // Samar – bonus: the game counts human answers, not bots' (GameController.land)
-    Model.PracticeSessionTest.class     // Samar – bonus: practice mode (PracticeSession)
+    Model.PracticeSessionTest.class,    // Samar – bonus: practice mode (PracticeSession)
+    Model.CertificateTest.class,        // Samah Hammoud – bonus: winner certificate (Certificate)
 })
 public class AllUnitTests {
 }
