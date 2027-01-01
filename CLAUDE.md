@@ -158,7 +158,7 @@ LudoElephant/
 | `GameRecording` | **Game replay (bonus)**: **Concrete Observer** of `Game`; adds a `Frame` (pieces, turn, message) on `PIECE_MOVED` / `MESSAGE` and unregisters on `GAME_OVER`. `copyOfGame()` (through `GameSnapshot`) + `show(copy, i)` put a frame on a copy, never on the real game; `percent`, `leader`, `leadChanges` for the race chart. Kept in memory only. |
 | `KeyMoment` | **Highlights of the replay (bonus)**: `of(recording, game)` compares every frame with the one before: a piece lost, a piece at the finish, a new leader; `next(moments, frame)`. |
 | `GameReport` | **Game report (bonus)**: `html(...)` = the finished game as one web page without other files; all names and questions are escaped. |
-| `QuestionReview`, `GameHighlights` | **End-of-game summary (bonus)**: the questions of a game (from `Game.usedQuestions`), and the awards *Most captures*, *Quiz master* (≥ 2 questions), *All answers right*; no award on a tie. |
+| `QuestionReview`, `GameHighlights` | **End-of-game summary (bonus)**: the questions of a game (from `Game.usedQuestions`), and the awards *Most captures*, *Quiz master*, *All answers right* (≥ 2 questions); no award on a tie. |
 | `Certificate` | **Winner certificate (bonus)**: its texts and a safe file name. |
 | `ContinuedSetup` | Fills the setup with the players, level and timers of a continued game, so *Play again* works. |
 | `AdminAccount` | Admin login: salted SHA-256, lockout after 3 failures, password rule. |
